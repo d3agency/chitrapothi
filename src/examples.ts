@@ -1,3 +1,4 @@
+import authScreens from '../examples/auth-screens.json' with { type: 'json' }
 import designSystem from '../examples/design-system.json' with { type: 'json' }
 import pricingCard from '../examples/pricing-card.json' with { type: 'json' }
 import { indexDesign, parseDesign, type Design } from './model.ts'
@@ -19,6 +20,11 @@ export const examples: readonly Example[] = [
     id: 'design-system', name: 'Design system',
     description: 'One sheet of color ramps, type scale, buttons, inputs, badges, avatars, cards, a table and a toast for a finance app.',
     document: parseDesign(designSystem),
+  },
+  {
+    id: 'auth-screens', name: 'Auth screens',
+    description: 'Sign in and sign up with a brand panel, a reset password card and a mobile sign in for a finance app, with error, focus and password rule states.',
+    document: parseDesign(authScreens),
   },
 ]
 

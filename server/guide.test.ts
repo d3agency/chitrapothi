@@ -33,7 +33,7 @@ test('the guide fits an agent context budget and asks for check_design before do
 })
 
 test('the guide names every registered example by ID and points to list_examples', () => {
-  assert.deepEqual(guide.examples.map(({ id }) => id), examples.map(({ id }) => id))
+  assert.deepEqual(guide.examples, examples.map(({ id }) => id))
   assert(guide.workflow.some(step => step.includes('list_examples') && step.includes('insert_example')))
 })
 
