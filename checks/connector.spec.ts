@@ -145,7 +145,6 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     await expect(canvas.getByText('Design review')).toBeVisible()
     await expect(page.getByRole('status')).toHaveText('Saved')
     expect(revision.parse(await read(client, 'get_tree', { fileId })).revision).toBe(3)
-    await expect.poll(async () => z.object({ busy: z.boolean().optional() }).parse(await read(client, 'get_selection', { fileId })).busy).toBe(false)
     const restored = await read(client, 'restore_revision', { fileId, revision: 3, targetRevision: 2 })
     expect(revision.parse(restored).revision).toBe(4)
     await expect(canvas.getByText('Monthly overview')).toBeVisible()
@@ -218,12 +217,7 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     const first = review.parse(await read(client, 'check_design', { fileId, nodeId }))
     expect(first.passed).toBe(false)
     expect(first.findings.map(f => f.rule)).toContain('default-name')
-    const fixes = { fileId, revision: 5, operations: first.findings.map(f => f.fix) }
-    await expect.poll(async () => {
-      const res = await call(client, 'batch_edit', fixes)
-      const text = res.content[0]?.type === 'text' ? res.content[0].text : ''
-      return res.isError && text.includes('unsaved changes') ? 'busy' : res.isError ? text : 'applied'
-    }).toBe('applied')
+    await read(client, 'batch_edit', { fileId, revision: 5, operations: first.findings.map(f => f.fix) })
     expect(review.parse(await read(client, 'check_design', { fileId, nodeId }))).toEqual({ passed: true, findings: [] })
     await page.getByTitle('MCP connections').click()
     await expect(page.getByRole('dialog').getByText(`${url}/mcp`, { exact: true })).toBeVisible()
