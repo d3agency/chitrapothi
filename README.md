@@ -18,7 +18,7 @@ To work on the client with hot reload, run `npm start` in one terminal and `npm 
 
 ## What the editor does
 
-- **Files.** Create a blank file or the pricing card sample. Rename, duplicate, move to trash, and restore. Files and uploaded images stay in SQLite on the server.
+- **Files.** Create a blank file or start from an example in the New file gallery. Each example shows a preview and its artboard sizes; see [examples/README.md](examples/README.md) for the quality bar they meet. Rename, duplicate, move to trash, and restore. Files and uploaded images stay in SQLite on the server.
 - **Canvas.** Draw frames (`F`), rectangles (`R`), and text (`T`). Select (`V`), pan with Space or `H`, and zoom with Ctrl or Cmd and the scroll wheel. `Shift+1` fits everything and `Shift+2` fits the selection.
 - **Layers.** Select nested layers on the canvas or in the tree, and Shift-click siblings. Move, resize, nudge, duplicate (`Cmd+D`), delete, align, and snap to sibling edges. Rename, hide, lock, reorder, and drag layers into or out of frames.
 - **Layout.** A frame is free, row, or column. Set gap, padding, alignment, and justification. Each child is fixed, fits its content, or fills the space. Edits to text reflow the layout.
@@ -60,7 +60,7 @@ A read-only client sees only the read and look tools. A failed batch changes not
 `npm test` builds the app and runs three suites:
 
 - `server/*.test.ts` runs 22 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, and `operations.test.ts` covers batch edits and rollback.
-- `checks/studio.spec.ts` runs 6 Chrome tests against a temporary server: drawing and undo, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, and PNG and offline ZIP export. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
+- `checks/studio.spec.ts` runs 9 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, live inspector edits, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
 - `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
 
 On 14 December 2026, all 36 tests passed on macOS 26.6.2, Apple M5, Chrome 159.0.8154.58.

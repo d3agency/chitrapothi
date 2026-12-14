@@ -10,7 +10,8 @@
     "lab": "vite build lab && vite preview lab --host 127.0.0.1 --strictPort",
     "test": "npm run build && node --test server/*.test.ts && npm run test:studio && playwright test --grep-invert @measure",
     "test:studio": "playwright test -c studio.config.ts",
-    "measure": "playwright test --grep @measure"
+    "measure": "playwright test --grep @measure",
+    "examples": "vite build && node scripts/render-examples.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

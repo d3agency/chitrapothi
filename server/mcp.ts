@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { indexDesign, newFrame, parseDesign, sampleDesign, type Design, type Layer } from '../src/model.ts'
+import { exampleDocument } from '../src/examples.ts'
+import { indexDesign, newFrame, parseDesign, type Design, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { encodeDesign, type fileApi } from './files.ts'
 import { importHtml } from './html.ts'
@@ -255,7 +256,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   }, ({ name, html, layers, sample }) => {
     if ([html, layers, sample || undefined].filter(v => v !== undefined).length > 1) throw new Error('Choose one of html, layers or sample.')
     const parsed = html ? htmlLayers(html) : undefined
-    const document: Design = sample ? sampleDesign() : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? []) }
+    const document: Design = sample ? exampleDocument('pricing-card') : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? []) }
     const file = files.write('POST', '/api/files', '', { name, document })
     if (!('id' in file)) throw new Error('Could not create file.')
     return result({ ...file, fileId: file.id, url: `${origin}/#file/${file.id}`, layers: document.layers.map(summary), warnings: parsed?.warnings ?? [] })

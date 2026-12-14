@@ -33,7 +33,7 @@ const test = base.extend<{ studio: Page }>({
 })
 
 async function open(page: Page, sample = false) {
-  await page.getByRole('button', { name: sample ? 'Pricing card Open a sample design' : 'Blank file Start from scratch', exact: true }).click()
+  await page.getByRole('button', { name: sample ? 'Pricing card 420 × 564' : 'Blank file Start from scratch', exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByLabel('Canvas', { exact: true })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -99,10 +99,30 @@ test('draw, select siblings, move, undo one drag, redo, lock, resize and duplica
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 
+test('create a file from an example in the gallery with its bundled preview and fresh layer IDs', async ({ studio: page }) => {
+  const stored = JSON.parse(await readFile('examples/pricing-card.json', 'utf8'))
+  const card = page.getByRole('button', { name: 'Pricing card 420 × 564', exact: true })
+  const preview = card.locator('img')
+  await expect(preview).toHaveJSProperty('complete', true)
+  expect(await preview.evaluate(img => img instanceof HTMLImageElement && img.naturalWidth === 640 &&
+    new URL(img.src).origin === location.origin)).toBe(true)
+  await card.click()
+  await expect(page.getByLabel('File name')).toHaveValue('Pricing card')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  const frame = page.locator('.plane > div')
+  await expect(frame.getByText('Studio Pro', { exact: true })).toBeVisible()
+  await expect(frame).toHaveCSS('width', '420px')
+  await expect(frame).toHaveCSS('height', '564px')
+  expect(await frame.getAttribute('data-id')).not.toBe(stored.layers[0].id)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await page.getByTitle('All files').click()
+  await expect(page.getByRole('link', { name: 'Pricing card' })).toBeVisible()
+})
+
 test('inline editing reflows a flex card and keeps nested hits at three zoom levels', async ({ studio: page }) => {
   await open(page, true)
   const price = page.locator('.plane').getByText('$24')
-  const button = page.locator('.plane').getByText('Get started', { exact: false })
+  const button = page.locator('.plane').getByText('Start free trial', { exact: true })
   const title = page.locator('.plane').getByText('Studio Pro', { exact: true })
   const before = { price: await rect(price), button: await rect(button) }
   await title.dblclick()
@@ -318,12 +338,14 @@ test('dragging an auto layout child follows the pointer and can leave its frame'
   await page.mouse.up()
   await expect(page.locator('.ghost')).toHaveCount(0)
   expect(await rect(price)).toEqual(start)
+  await page.keyboard.down('Alt')
   await drag(page, start.x + 10, start.y + 10, card.x + card.width + 120 - start.x, 0)
+  await page.keyboard.up('Alt')
   await expect(page.locator('.plane > [data-id]')).toHaveCount(2)
   const dropped = await rect(price)
   expect(dropped.x).toBeCloseTo(card.x + card.width + 120, 0)
   expect(dropped.y).toBeCloseTo(start.y, 0)
-  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('$24')
+  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('Amount')
   await page.keyboard.press('Meta+z')
   await expect(page.locator('.plane > [data-id]')).toHaveCount(1)
   expect(await rect(price)).toEqual(start)
