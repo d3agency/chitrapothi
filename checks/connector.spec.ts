@@ -142,6 +142,7 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     await expect(canvas.getByText('Design review')).toBeVisible()
     await expect(page.getByRole('status')).toHaveText('Saved')
     expect(revision.parse(await read(client, 'get_tree', { fileId })).revision).toBe(3)
+    await expect.poll(async () => z.object({ busy: z.boolean().optional() }).parse(await read(client, 'get_selection', { fileId })).busy).toBe(false)
     const restored = await read(client, 'restore_revision', { fileId, revision: 3, targetRevision: 2 })
     expect(revision.parse(restored).revision).toBe(4)
     await expect(canvas.getByText('Monthly overview')).toBeVisible()
