@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { indexDesign, sampleDesign, type Layer } from '../src/model.ts'
+import { exampleDocument } from '../src/examples.ts'
+import { indexDesign, type Layer } from '../src/model.ts'
 import { checkLayers, type Finding, type Rule } from './check.ts'
 import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
 import { renderFrame } from './render.ts'
@@ -33,7 +34,7 @@ async function applyFixes(root: Layer, findings: Finding[], rule: Rule) {
 const text = (name: string, value: string, extra: object = {}) => ({ kind: 'text', name, text: value, fontSize: 16, ...extra })
 
 test('the pricing card sample passes with zero findings', async () => {
-  const [card] = sampleDesign().layers
+  const [card] = exampleDocument('pricing-card').layers
   assert(card)
   assert.deepEqual(await check(card), [])
 })
