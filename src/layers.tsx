@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
 import cover from './cover.svg?raw'
@@ -58,7 +58,9 @@ type Props = {
   finish?: (value: string) => void
 }
 
-export function LayerView({ layer, parent, root = false, editing, finish }: Props) {
+export const LayerView = memo(LayerNode)
+
+function LayerNode({ layer, parent, root = false, editing, finish }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const edit = editing === layer.id
   useLayoutEffect(() => {

@@ -248,6 +248,12 @@ export function Studio(options: EditorOptions) {
   }
 
   const panel = { session, plane, zoom }
+  const latest = useRef({ zoom, openMenu })
+  latest.current = { zoom, openMenu }
+  const [treeView] = useState(() => ({
+    zoom: () => latest.current.zoom,
+    menu: (id: string, at: Point) => latest.current.openMenu(id, at),
+  }))
   const exported = menu ? targets.flatMap(layer => output(layer) ?? []) : []
   const [single] = exported.length === 1 ? exported : []
   const batch = `ZIP of ${exported.length}`
@@ -284,7 +290,7 @@ export function Studio(options: EditorOptions) {
       </div>
     </header>
     <main>
-      <Tree {...panel} menu={openMenu}/>
+      <Tree session={session} current={session.current} plane={plane} {...treeView}/>
       <div className="viewport">
         <Stage {...panel} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
           space={space} zoomAt={zoomAt} upload={upload} menu={openMenu}/>

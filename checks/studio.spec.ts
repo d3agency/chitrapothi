@@ -1090,3 +1090,90 @@ test('dragging an auto layout child follows the pointer and can leave its frame'
   expect(await rect(price)).toEqual(start)
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
+
+test('a file with 80 artboards and 16,000 layers pans and zooms at interactive speed', async ({ studio: page }) => {
+  test.setTimeout(60_000)
+  const layers = Array.from({ length: 80 }, (_, i) => {
+    const board = { ...newFrame(`Page ${i + 1}`), layout: 'column' as const, x: i * 1560, w: 1440, h: 2400, padding: 24, gap: 12 }
+    board.children = Array.from({ length: 40 }, (_, j) => {
+      const card = { ...newFrame(`Card ${j + 1}`), layout: 'row' as const, w: 1392, h: 44, padding: 8, gap: 8 }
+      card.children = Array.from({ length: 4 }, (_, k) => newText(`Item ${k + 1}`, 16))
+      return card
+    })
+    return board
+  })
+  const origin = new URL(page.url()).origin
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Large file', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator('[data-id]')).toHaveCount(16080)
+  const msPerFrame = (zoom: boolean) => page.evaluate(async zoom => {
+    const stage = document.querySelector('.stage')
+    if (!stage) throw new Error('Missing canvas')
+    const { x, y, width, height } = stage.getBoundingClientRect()
+    const frames = 30
+    const start = performance.now()
+    for (let i = 0; i < frames; i++) {
+      await new Promise(done => requestAnimationFrame(done))
+      stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x + width / 2, clientY: y + height / 2,
+        ctrlKey: zoom, deltaX: zoom ? 0 : 6, deltaY: zoom ? -4 : 10 }))
+    }
+    await new Promise(done => requestAnimationFrame(done))
+    return (performance.now() - start) / (frames + 1)
+  }, zoom)
+  const before = await plane.getAttribute('style')
+  expect(await msPerFrame(false)).toBeLessThan(50)
+  const panned = await plane.getAttribute('style')
+  expect(panned).not.toEqual(before)
+  expect(await msPerFrame(true)).toBeLessThan(50)
+  expect(await plane.getAttribute('style')).not.toEqual(panned)
+})
+
+test('the layer tree unfolds to a canvas selection, folds, and dims and locks descendants', async ({ studio: page }) => {
+  const text = (value: string) => ({ ...newText(value, 20), name: 'Text' })
+  const frame = (name: string, children: ReturnType<typeof newFrame>['children']) =>
+    ({ ...newFrame(name), layout: 'column' as const, width: 'fit' as const, height: 'fit' as const, padding: 12, children })
+  const board = { ...newFrame('Board'), w: 600, h: 400 }
+  board.children = [{ ...frame('Section', [frame('Group', [frame('Card', [text('Deep text')])]), text('Side note')]), x: 40, y: 40 }]
+  const origin = new URL(page.url()).origin
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Nested', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [board] })
+  await page.goto(`${origin}/#file/${id}`)
+  const tree = page.locator('.tree')
+  const row = (name: string) => tree.locator('.layer-row').filter({ has: page.getByText(name, { exact: true }) })
+  await expect(row('Card')).toHaveCount(1)
+  await expect(row('Deep text')).toHaveCount(0)
+
+  await page.locator('.plane').getByText('Deep text', { exact: true }).click()
+  await expect(tree.locator('.chosen .layer-name')).toHaveText('Deep text')
+  await row('Card').getByTitle('Toggle children').click()
+  await expect(row('Deep text')).toHaveCount(0)
+  await row('Card').getByTitle('Toggle children').click()
+  await expect(row('Deep text')).toHaveClass(/chosen/)
+
+  await row('Section').hover()
+  await row('Section').getByTitle('Hide', { exact: true }).click()
+  for (const name of ['Section', 'Group', 'Card', 'Deep text', 'Side note']) await expect(row(name)).toHaveClass(/dim/)
+  await expect(row('Board')).not.toHaveClass(/dim/)
+  await expect(page.locator('.plane').getByText('Side note')).toHaveCount(0)
+  await page.keyboard.press('Meta+z')
+  await expect(tree.locator('.layer-row.dim')).toHaveCount(0)
+
+  await row('Board').hover()
+  await row('Board').getByTitle('Lock', { exact: true }).click()
+  for (const name of ['Section', 'Card', 'Side note']) await expect(row(name).getByTitle(/^(Lock|Unlock|Hide|Show)$/)).toHaveCount(0)
+  await row('Board').getByTitle('Unlock', { exact: true }).click()
+  await expect(row('Card').getByTitle('Lock', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
