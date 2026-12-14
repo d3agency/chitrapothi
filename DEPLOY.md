@@ -200,13 +200,15 @@ Back up first (see below). Then pull the new code and rebuild on the VPS:
 ```sh
 cd /opt/chitrapothi
 git pull --ff-only
-docker compose up -d --build
+docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:3000/api/session
 ```
 
-If the build fails, `docker compose up` stops before it replaces the container, and the previous version keeps serving. Check that the update actually went live with `docker compose ps`: the container's creation time must be after the rebuild.
+If the build fails, `docker compose up` stops before it replaces the container, and the previous version keeps serving. With `--wait`, the command also fails when the new container does not pass its health check within the start period. The image checks itself every 30 seconds by requesting `/api/session`. Check that the update actually went live with `docker compose ps`: the container must show `(healthy)`, and its creation time must be after the rebuild.
 
-The image is built from an allowlist. `.dockerignore` excludes everything, then lets in only the files the build needs, and the `Dockerfile` copies only listed folders into the final image. When a change adds a top-level folder that the build imports or the server reads at runtime, such as `examples/`, add it to both files in the same PR. CI builds the image on every push, so a missing entry fails the PR instead of the next deploy.
+The image is built from an allowlist. `.dockerignore` excludes everything, then lets in only the files the build needs, and the `Dockerfile` copies only listed folders into the final image. When a change adds a top-level folder that the build imports or the server reads at runtime, such as `examples/`, add it to both files in the same PR. CI builds the image and smoke-tests it on every push, so a missing entry fails the PR instead of the next deploy.
+
+To run the same smoke test before a deploy, run `scripts/docker-smoke.sh` from the project directory on any computer with Docker. It builds the image and starts it with `compose.yaml` as a separate Compose project, `chitrapothi-smoke`, on `127.0.0.1:3099`. Set `SMOKE_PORT` to use another port. It waits for the health check, then checks the editor page, `/api/session`, and a New file gallery preview image. Afterward it removes its own container and volume. It never touches the `designs` volume.
 
 The `designs` volume keeps files, images, the password, and AI app connections. Keep the directory name `/opt/chitrapothi`, because Compose names the volume after it. Never run `docker compose down -v`, which deletes the volume.
 
