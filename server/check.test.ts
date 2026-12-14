@@ -73,6 +73,21 @@ test('clipped: a child outside its free-layout frame is moved back inside', asyn
   assert.deepEqual(await applyFixes(root, findings, 'clipped'), [])
 })
 
+test('clipped: an absolute child past an auto layout frame suggests clip off, and a frame with clip off reports nothing', async () => {
+  const { root, id } = build({ kind: 'frame', name: 'Avatars', layout: 'row', w: 200, h: 60, children: [
+    { kind: 'frame', name: 'Avatar', layout: 'column', w: 40, h: 40, radius: 20, children: [
+      { kind: 'rect', name: 'Badge', position: 'absolute', right: -4, y: -4, w: 12, h: 12 },
+    ] },
+    { kind: 'frame', name: 'Open avatar', layout: 'column', w: 40, h: 40, radius: 20, clip: false, children: [
+      { kind: 'rect', name: 'Open badge', position: 'absolute', right: -4, y: -4, w: 12, h: 12 },
+    ] },
+  ] })
+  const findings = await check(root)
+  assert.deepEqual(only(findings, 'clipped'), [id('Badge')])
+  assert.deepEqual(findings.find(f => f.rule === 'clipped')?.fix, { op: 'update', id: id('Avatar'), props: { clip: false } })
+  assert.deepEqual(await applyFixes(root, findings, 'clipped'), [])
+})
+
 test('fixed-height-overflow: a fixed-height stack reports the frame, not each cut-off child', async () => {
   const { root, id } = build({ kind: 'frame', name: 'Panel', layout: 'column', w: 300, h: 80, padding: { top: 20, right: 0, bottom: 20, left: 0 }, gap: 12, children: [
     text('First', 'One'), text('Second', 'Two'), text('Third', 'Three'),

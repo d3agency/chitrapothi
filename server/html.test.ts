@@ -165,6 +165,31 @@ test('border-radius imports one to four values, 50% and per-corner longhands', (
   assert.equal(importHtml('<div style="border-radius:8px / 4px">A</div>').warnings[0]?.property, 'border-radius')
 })
 
+test('position:absolute imports with top/left as x/y and right/bottom as anchors, and overflow:visible turns clip off', () => {
+  const { layers, warnings } = importHtml(`
+    <div layer-name="Avatar" style="display:flex;position:relative;width:40px;height:40px;overflow:visible">
+      <img src="sunset" style="width:40px;height:40px">
+      <span layer-name="Badge" style="position:absolute;top:-4px;right:-4px;width:12px;height:12px;background:#e5484d;border-radius:50%"></span>
+      <p layer-name="Count" style="position:absolute;left:2px;bottom:0">3</p>
+      <div layer-name="Stretch" style="display:flex;position:absolute;left:0;right:0;top:0;width:100%"><span>A</span></div>
+    </div>
+    <div layer-name="Sticky" style="display:flex;position:sticky;top:0;overflow:scroll"><span>A</span></div>`)
+  const [avatar, sticky] = layers
+  assert(avatar?.kind === 'frame')
+  const pick = (layer: Layer | undefined) => layer && Object.fromEntries(Object.entries(layer)
+    .filter(([key]) => ['kind', 'name', 'position', 'x', 'y', 'right', 'bottom', 'clip', 'width'].includes(key)))
+  assert.deepEqual([avatar, ...avatar.children].map(pick), [
+    { kind: 'frame', name: 'Avatar', x: 0, y: 0, width: 'fixed', clip: false },
+    { kind: 'image', name: 'Image', x: 0, y: 0, width: 'fixed' },
+    { kind: 'frame', name: 'Badge', position: 'absolute', x: 0, y: -4, right: -4, width: 'fixed' },
+    { kind: 'text', name: 'Count', position: 'absolute', x: 2, y: 0, bottom: 0, width: 'fit' },
+    { kind: 'frame', name: 'Stretch', position: 'absolute', x: 0, y: 0, width: 'fit' },
+  ])
+  assert.equal(sticky?.kind === 'frame' && sticky.clip, undefined)
+  assert.deepEqual(warnings.map(w => [w.property, w.value]), [['right', undefined], ['position', 'sticky'], ['overflow', 'scroll'], ['top', '0']])
+  assert.deepEqual(parseDesign({ version: formatVersion, layers }).layers, layers)
+})
+
 test('Lucide svg, data-icon and data-lucide import as icon layers with color, size and stroke width', () => {
   const [button, bell, edit, link] = editable(`
     <button layer-name="Next" style="display:flex;gap:8px;align-items:center;color:#2f5bea"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Next</button>

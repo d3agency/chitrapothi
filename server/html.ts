@@ -41,15 +41,15 @@ const harmless = new Set(['cursor', 'transition', 'animation', 'outline', 'user-
 const propertyHints: [RegExp, string][] = [
   [/^(min|max)-(width|height)$/, 'Min and max sizes are not supported. Use width:100% (fill) inside a fixed-width parent, or a fixed px size.'],
   [/^margin/, 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.'],
-  [/^(top|left|right|bottom|inset)$/, 'Offsets are not supported in HTML import. Lay out with flex, or place the layer in a free-layout frame with batch_edit x and y.'],
-  [/^position$/, 'Positioning is not supported in HTML import. Lay out with flex, or use a free-layout frame with batch_edit x and y.'],
+  [/^(top|left|right|bottom)$/, 'Offsets apply only with position:absolute. Lay out with flex otherwise.'],
+  [/^inset$/, 'Use top, right, bottom and left longhands in px with position:absolute.'],
   [/^z-index$/, 'Paint order follows layer order. Reorder with a batch_edit move.'],
   [/^flex-wrap$/, 'Wrapping rows are not supported. Split the items into several rows.'],
   [/^(row-gap|column-gap)$/, 'Use gap with one px value.'],
   [/^(grid|grid-.*|place-.*|align-self|align-content|justify-self|justify-items|order)$/, 'Use nested flex rows and columns with align-items and justify-content.'],
   [/^font-variant.*$/, 'Type the text in the case you want, or use text-transform.'],
   [/^(white-space|overflow-wrap|word-break|word-wrap|hyphens)$/, 'Text always wraps to its width. For one truncated line use white-space:nowrap with text-overflow:ellipsis; for more lines use -webkit-line-clamp.'],
-  [/^overflow(-x|-y)?$/, 'Frames always clip their children. Remove the property.'],
+  [/^overflow-(x|y)$/, 'Use overflow hidden or visible, which applies to both axes.'],
   [/^(transform|rotate|scale|translate|transform-origin)$/, 'Transforms are not supported. Lay out with flex, or use x and y in a free-layout frame.'],
   [/^(filter|backdrop-filter|mix-blend-mode)$/, 'Filters and blend modes are not supported. Use a solid fill, gradient, shadow or opacity.'],
   [/^(aspect-ratio|object-position)$/, 'Set width and height in px and use object-fit cover or contain.'],
@@ -95,7 +95,9 @@ const valueHints: Record<string, string> = {
   ])),
   ...Object.fromEntries(['top-left', 'top-right', 'bottom-right', 'bottom-left'].map(corner => [`border-${corner}-radius`, 'Use one px value or 50%.'])),
   'box-sizing': 'Layers are always border-box. Remove it.',
-  overflow: 'Frames always clip their children. Remove it.',
+  overflow: 'Use hidden (the default) or visible to let children, shadows and badges show outside.',
+  position: 'Use static, relative or absolute. fixed and sticky are not supported.',
+  ...Object.fromEntries(['top', 'right', 'bottom', 'left'].map(key => [key, 'Use px (negative is fine) or auto. Percentages are not supported.'])),
   margin: 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.',
   'object-fit': 'Use cover or contain.',
   'text-decoration': 'Use underline and/or line-through, with an optional solid, double, dotted, dashed or wavy style, color and px thickness.',
@@ -261,6 +263,9 @@ function values<T>(value: string, max: number, parse: (part: string) => T | unde
   const [first, second = first, third = first, fourth = second] = parts as T[]
   return max === 4 ? [first!, second!, third!, fourth!] : parts as T[]
 }
+
+const placement = ({ position, x, y, right, bottom }: Frame) => position === 'absolute'
+  ? Object.fromEntries(Object.entries({ position, x, y, right, bottom }).filter(([, value]) => value !== undefined)) : {}
 
 const uniform = <T,>(items: T[] | undefined) => items?.every(item => item === items[0]) ? items[0] : undefined
 
@@ -501,6 +506,21 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   }
   const grow = read('flex', v => /^1(?: 1 0(?:px|%)?)?$/.test(v) ? 1 : undefined) ?? read('flex-grow', v => numeric(v, 0, 1))
   if (grow && parent) frame[parent.frame.layout === 'row' ? 'width' : 'height'] = 'fill'
+  if (read('position', v => ['static', 'relative', 'absolute'].includes(v) ? v : undefined) === 'absolute') {
+    frame.position = 'absolute'
+    const offset = (v: string): { px?: number } | undefined => v === 'auto' ? {} : (n => n === undefined ? undefined : { px: n })(pixels(v, -1000000, 1000000))
+    const [top, right, bottom, left] = (['top', 'right', 'bottom', 'left'] as const).map(key => read(key, offset)?.px)
+    frame.x = left ?? 0
+    frame.y = top ?? 0
+    if (left === undefined && right !== undefined) frame.right = right
+    if (top === undefined && bottom !== undefined) frame.bottom = bottom
+    for (const [key, both] of [['right', left !== undefined && right !== undefined], ['bottom', top !== undefined && bottom !== undefined]] as const) {
+      if (both) warn({ severity: 'dropped', property: key, message: `Kept ${key === 'right' ? 'left' : 'top'} and dropped ${key}; an absolute layer pins to one edge per axis.`,
+        suggestion: 'Set width or height in px instead of stretching between both edges.' })
+    }
+    if (frame.width === 'fill') frame.width = 'fit'
+    if (frame.height === 'fill') frame.height = 'fit'
+  }
 
   frame.transparent = true
   for (const key of ['background-color', 'background', 'background-image']) {
@@ -554,7 +574,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   }
   frame.radius = compact(radius)
   read('box-sizing', v => v === 'border-box' ? v : undefined)
-  read('overflow', v => v === 'hidden' ? v : undefined)
+  if (read('overflow', v => v === 'hidden' || v === 'clip' || v === 'visible' ? v : undefined) === 'visible') frame.clip = false
   read('margin', v => pixels(v) === 0 ? 0 : undefined)
   for (const [key, value] of style) {
     const property = key.slice(0, 40)
@@ -669,7 +689,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
         if (width === undefined) warn({ severity: 'dropped', attribute: 'stroke-width', value: vector.attrs.get('stroke-width'), message: 'Unsupported stroke-width; used 2.', suggestion: 'Use a number from 0.25 to 6, in the 24-unit icon box.' })
         layer.strokeWidth = width ?? 2
         layer.name = name || `${vector.name} icon`
-        Object.assign(layer, { width: frame.width, height: frame.height, w: frame.w, h: frame.h, hidden: frame.hidden, opacity: frame.opacity })
+        Object.assign(layer, { width: frame.width, height: frame.height, w: frame.w, h: frame.h, hidden: frame.hidden, opacity: frame.opacity }, placement(frame))
         if (frame.shadow) layer.shadow = frame.shadow
         site.layer = layer
         layers.push(layer)
@@ -722,6 +742,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       layer.hidden = frame.hidden
       layer.opacity = frame.opacity
       if (frame.shadow) layer.shadow = frame.shadow
+      Object.assign(layer, placement(frame))
       site.layer = layer
       layers.push(layer)
     }

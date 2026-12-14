@@ -19,13 +19,16 @@ export const fieldNotes: Record<FieldName, string> = {
   name: 'Name the layer for its role (Sidebar, Primary button, Price). Never Frame, Rectangle or Image.',
   hidden: 'Hidden layers are left out of screenshots and exports.',
   locked: 'Locked layers cannot be edited until {"locked":false}.',
-  x: 'Position in px from the parent\'s padding box. Used only in free layout and for top-level artboards.',
+  x: 'Position in px from the parent\'s padding box. Used in free layout, for absolute children and for top-level artboards.',
   y: 'Same as x, vertically.',
   w: 'Width in px, used when width is fixed (or for images and rects unless fill).',
   h: 'Height in px, used when height is fixed.',
   width: 'fixed uses w. fit hugs the content (text and row/column frames). fill takes the remaining space in a row or column parent.',
   height: 'Same as width, vertically. Content frames and text should be fit.',
   opacity: 'Applies to the layer and its children. For a see-through fill, border or text only, use a #rrggbbaa color.',
+  position: 'absolute takes a child of a row or column out of the flow, placed by x/y or right/bottom (badges, close buttons).',
+  right: 'Absolute and free children: px from the parent\'s right edge, instead of x.',
+  bottom: 'Same as right, from the bottom edge instead of y.',
   shadow: 'One outer drop shadow. Keep it subtle: y 1 to 8, blur 2 to 24, opacity up to 0.12. opacity multiplies any alpha in color.',
   fill: 'Background color; #rrggbbaa adds alpha (#0f172a80 is 50% slate).',
   border: 'Border color, drawn when stroke is above 0.',
@@ -39,7 +42,8 @@ export const fieldNotes: Record<FieldName, string> = {
   justify: 'Main-axis distribution of children in row and column frames.',
   gap: 'Space between children in px, from the 4/8 scale.',
   padding: 'Padding in px inside row and column frames.',
-  children: 'Child layers, painted in order (later on top). Frames clip their children.',
+  children: 'Child layers, painted in order (later on top). Frames clip their children unless clip is false.',
+  clip: 'false lets children, shadows and badges show outside the frame.',
   text: 'The text. Use \\n for line breaks. One style per layer.',
   font: 'A bundled family from fonts. In HTML, font-family takes the first bundled family in the stack; system stacks map to Inter, Source Serif 4 or JetBrains Mono with a warning.',
   weight: 'Inside the family\'s weight range; outside values are clamped with a warning.',
@@ -139,12 +143,10 @@ export const recipes: Recipe[] = [
     html: '<div layer-name="Invite dialog" style="display:flex;flex-direction:column;width:480px;background:#ffffff;border:1px solid #e3e6ec;border-radius:16px;box-shadow:0 8px 24px rgba(20, 22, 28, 0.12)"><div layer-name="Header" style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px"><h2 style="font-size:18px;font-weight:600;color:#14161c">Invite teammates</h2><span layer-name="Close" style="font-size:20px;color:#5f6573">×</span></div><p layer-name="Body" style="padding:0 24px;font-size:14px;line-height:1.5;color:#3b404c">Teammates can view invoices and log time. You have 3 seats left on the Studio plan.</p><div layer-name="Footer" style="display:flex;justify-content:end;gap:12px;padding:24px"><button layer-name="Secondary button" style="background:#ffffff;color:#1f2330;border:1px solid #cfd3dc;padding:9px 15px;border-radius:8px;font-size:14px;font-weight:600">Cancel</button><button layer-name="Primary button" style="background:#2f5bea;color:#ffffff;padding:10px 16px;border-radius:8px;font-size:14px;font-weight:600">Send invites</button></div></div>',
   },
   {
-    name: 'Avatar with badge', use: 'Free layout for an overlap that auto layout cannot express: a status dot pinned inside the avatar corner. Pass to create_artboard children or batch_edit insert.',
-    layers: [{ kind: 'frame', name: 'Avatar / Maya Okafor', layout: 'free', w: 40, h: 40, transparent: true, children: [
-      { kind: 'frame', name: 'Avatar', layout: 'column', align: 'center', justify: 'center', w: 40, h: 40, radius: 20, fill: '#dfe7fd', children: [
-        { kind: 'text', name: 'Initials', text: 'MO', fontSize: 14, weight: 600, color: '#1f3a99' },
-      ] },
-      { kind: 'rect', name: 'Online badge', x: 28, y: 28, w: 12, h: 12, radius: 6, fill: '#1f9d55', stroke: 2, border: '#ffffff' },
+    name: 'Avatar with badge', use: 'A status dot pinned to the corner with position absolute; clip false keeps it whole on the round avatar. Pass to create_artboard children or batch_edit insert.',
+    layers: [{ kind: 'frame', name: 'Avatar / Maya Okafor', layout: 'column', align: 'center', justify: 'center', w: 40, h: 40, radius: 20, fill: '#dfe7fd', clip: false, children: [
+      { kind: 'text', name: 'Initials', text: 'MO', fontSize: 14, weight: 600, color: '#1f3a99' },
+      { kind: 'rect', name: 'Online badge', position: 'absolute', right: 0, bottom: 0, w: 12, h: 12, radius: 6, fill: '#1f9d55', stroke: 2, border: '#ffffff' },
     ] }],
   },
 ]
@@ -156,7 +158,7 @@ const quality = [
   'At most 2 families and one type scale of up to 7 sizes. Body 14 to 16 px in apps, 16 to 18 px on marketing pages, nothing under 12 px. Weights 400, 500 and 600 or 700.',
   'One neutral ramp plus one brand color. Green, amber and red only for status. Text contrast at least 4.5:1, or 3:1 at 24 px and up.',
   'Real, specific copy and consistent data: totals add up, one number and date format. Buttons say what they do.',
-  'Build with row and column frames, fill and fit. Use free layout only for decorative art, chart plots and corner badges. Text height is fit; wrapping text is width fill.',
+  'Build with row and column frames, fill and fit. Use free layout only for decorative art and chart plots; pin corner badges with position absolute. Text height is fit; wrapping text is width fill.',
   'Every layer is named for its role. No empty wrapper frames.',
 ]
 
@@ -173,8 +175,8 @@ const workflow = [
 const html = {
   elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br', 'svg'] },
   attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, data-icon on svg (a find_icons name).',
-  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
-  notSupported: 'Dotted, double and multi-color borders, elliptical radius, margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each one returns a warning with a suggestion.',
+  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, position:absolute with top, right, bottom and left in px, overflow hidden or visible, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
+  notSupported: 'Dotted, double and multi-color borders, elliptical radius, margins, fixed and sticky positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each one returns a warning with a suggestion.',
 }
 
 export function designGuide(instructions: string, editable: boolean) {

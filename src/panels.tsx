@@ -3,8 +3,8 @@ import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEn
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
-import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
-import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, textTransforms, sideKeys, withAlpha, type Layer } from './model'
+import { bounds, free, origin, planeBox, size, type Axis, type Point } from './geometry'
+import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, shift, sidesOf, textTransforms, sideKeys, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
@@ -449,6 +449,41 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
   const patch = (changes: Partial<Layer>) => session.modify(item => {
     if (item.kind === layer.kind || !rest.length) Object.assign(item, changes)
   }, pending.current)
+  function position(mode: 'flow' | 'absolute') {
+    const root = plane.current
+    const own = root && planeBox(layer.id, root, zoom)
+    const at = root && origin(entry?.parent, root, zoom)
+    session.modify(item => {
+      delete item.right
+      delete item.bottom
+      if (mode === 'flow') return void delete item.position
+      item.position = 'absolute'
+      if (!own || !at) return
+      item.x = Math.round(own.x - at.x)
+      item.y = Math.round(own.y - at.y)
+      if (item.width === 'fill') { item.width = 'fixed'; item.w = size(own.w) }
+      if (item.height === 'fill') { item.height = 'fixed'; item.h = size(own.h) }
+    })
+  }
+  function pin(axis: Axis, end: boolean) {
+    const root = plane.current
+    const parent = entry?.parent
+    const own = root && planeBox(layer.id, root, zoom)
+    const box = root && parent && planeBox(parent.id, root, zoom)
+    if (!own || !box || !parent) return
+    const stroke = sidesOf(parent.stroke)
+    session.modify(item => {
+      if (axis === 'x') {
+        item.x = Math.round(own.x - box.x - stroke.left)
+        if (end) item.right = Math.round(box.x + box.w - stroke.right - own.x - own.w)
+        else delete item.right
+      } else {
+        item.y = Math.round(own.y - box.y - stroke.top)
+        if (end) item.bottom = Math.round(box.y + box.h - stroke.bottom - own.y - own.h)
+        else delete item.bottom
+      }
+    })
+  }
   function align(axis: Axis, fraction: number) {
     const root = plane.current
     if (!root) return
@@ -457,7 +492,8 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
     const dim = axis === 'x' ? 'w' : 'h'
     session.modify(item => {
       const rect = planeBox(item.id, root, zoom)
-      if (rect) item[axis] += Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction)
+      const by = rect ? Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction) : 0
+      shift(item, axis === 'x' ? by : 0, axis === 'y' ? by : 0)
     })
   }
   const canFit = layer.kind === 'text' || layer.kind === 'frame' && layer.layout !== 'free'
@@ -489,9 +525,19 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
         <>
           <section>
             <h3>Geometry</h3>
+            {entry.parent && entry.parent.layout !== 'free' &&
+              <Choice label="Position" value={layer.position ?? 'flow'} options={['flow', 'absolute']} onChange={position}/>}
             {free(entry) && <div className="pair">
-              <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
-              <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+              {layer.right === undefined
+                ? <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
+                : <Value label="Right" min={-1000000} max={1000000} value={layer.right} onChange={right => patch({ right })}/>}
+              {layer.bottom === undefined
+                ? <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+                : <Value label="Bottom" min={-1000000} max={1000000} value={layer.bottom} onChange={bottom => patch({ bottom })}/>}
+            </div>}
+            {free(entry) && entry.parent && <div className="pair">
+              <Choice label="Pin X" value={layer.right === undefined ? 'left' : 'right'} options={['left', 'right']} onChange={edge => pin('x', edge === 'right')}/>
+              <Choice label="Pin Y" value={layer.bottom === undefined ? 'top' : 'bottom'} options={['top', 'bottom']} onChange={edge => pin('y', edge === 'bottom')}/>
             </div>}
             <div className="pair">
               <Value label="W" min={1} value={layer.width === 'fixed' ? layer.w : measured?.w ?? layer.w} onChange={w => patch({ w, width: 'fixed' })}/>
@@ -582,6 +628,8 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           <section>
             <h3>Appearance</h3>
             <Value label="Opacity %" value={layer.opacity * 100} max={100} onChange={n => patch({ opacity: n / 100 })}/>
+            {layer.kind === 'frame' && <Choice label="Overflow" value={layer.clip === false ? 'visible' : 'clip'} options={['clip', 'visible']}
+              onChange={overflow => patch({ clip: overflow === 'visible' ? false : undefined })}/>}
             {(layer.kind === 'frame' || layer.kind === 'rect') && <>
               <Choice label="Background" value={layer.gradient ? 'gradient' : layer.transparent ? 'none' : 'solid'}
                 options={['solid', 'gradient', 'none']} onChange={mode => patch({

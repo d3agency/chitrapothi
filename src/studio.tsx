@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { bounds, free, measured, origin, pixels, planeBox, type Camera, type Point } from './geometry'
 import { copyMarkup } from './markup'
-import { layerName, newImage, type Layer } from './model'
+import { layerName, newImage, shift, type Layer } from './model'
 import type { EditorOptions } from './workspace'
 import './studio.css'
 
@@ -134,8 +134,8 @@ export function Studio(options: EditorOptions) {
         const step = event.shiftKey ? 10 : 1
         const delta = (key === 'arrowup' || key === 'arrowleft') ? -1 : 1
         if (free(selected)) session.modify(layer => {
-          if (key === 'arrowup' || key === 'arrowdown') layer.y += delta * step
-          else layer.x += delta * step
+          if (key === 'arrowup' || key === 'arrowdown') shift(layer, 0, delta * step)
+          else shift(layer, delta * step, 0)
         })
         else session.reorder(selected.layer.id, delta)
       } else {

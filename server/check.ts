@@ -1,4 +1,4 @@
-import { colorAlpha, indexDesign, sidesOf, type Entry, type Frame, type Layer, type Sides } from '../src/model.ts'
+import { colorAlpha, indexDesign, inFlow, sidesOf, type Entry, type Frame, type Layer, type Sides } from '../src/model.ts'
 import type { z } from 'zod'
 import { describeCharacters, uncoveredCharacters } from './coverage.ts'
 import type { operationsSchema } from './operations.ts'
@@ -52,7 +52,7 @@ export function contrast(a: Rgb, b: Rgb) {
 
 function usesSize(layer: Layer, parent: Frame | undefined, axis: 'width' | 'height') {
   const auto = layer.kind === 'text' || (layer.kind === 'frame' && layer.layout !== 'free')
-  return !(layer[axis] === 'fit' && auto) && !(layer[axis] === 'fill' && parent && parent.layout !== 'free')
+  return !(layer[axis] === 'fit' && auto) && !(layer[axis] === 'fill' && inFlow(layer, parent))
 }
 
 function firstText(layer: Layer): string | undefined {
@@ -127,24 +127,27 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
       report(entry, 'fixed-height-overflow', `Content is ${content.h} px tall but the frame is fixed at ${content.clientH} px, so the bottom is cut off.`, update(layer.id, { height: 'fit' }))
     }
 
-    if (parent && !has(parent.id, 'fixed-height-overflow', 'zero-size')) {
+    if (parent && parent.clip !== false && !has(parent.id, 'fixed-height-overflow', 'zero-size')) {
       const parentBox = box(parent.id)
       const clip = parentBox && inset(parentBox, sidesOf(parent.stroke))
       if (clip && !(b.w < tolerance || b.h < tolerance) && !contains(clip, b)) {
         const horizontal = b.x < clip.x - tolerance || b.x + b.w > clip.x + clip.w + tolerance
         const vertical = b.y < clip.y - tolerance || b.y + b.h > clip.y + clip.h + tolerance
         let fix: Operation | undefined
-        if (parent.layout === 'free') {
+        if (!inFlow(layer, parent)) {
           const props: Props = {}
-          if (horizontal) {
-            const x = clamp(layer.x, 0, clip.w - Math.min(b.w, clip.w))
-            if (x !== layer.x) props.x = round(x)
-            if (b.w > clip.w - x + tolerance) Object.assign(props, layer.kind === 'text' ? { width: 'fixed', w: round(clip.w - x), height: 'fit' } : { width: 'fixed', w: round(clip.w - x) })
-          }
-          if (vertical) {
-            const y = clamp(layer.y, 0, clip.h - Math.min(b.h, clip.h))
-            if (y !== layer.y) props.y = round(y)
-            if (b.h > clip.h - y + tolerance && layer.kind !== 'text') Object.assign(props, { height: 'fixed', h: round(clip.h - y) })
+          if (layer.position === 'absolute') fix = update(parent.id, { clip: false })
+          else if (layer.right === undefined && layer.bottom === undefined) {
+            if (horizontal) {
+              const x = clamp(layer.x, 0, clip.w - Math.min(b.w, clip.w))
+              if (x !== layer.x) props.x = round(x)
+              if (b.w > clip.w - x + tolerance) Object.assign(props, layer.kind === 'text' ? { width: 'fixed', w: round(clip.w - x), height: 'fit' } : { width: 'fixed', w: round(clip.w - x) })
+            }
+            if (vertical) {
+              const y = clamp(layer.y, 0, clip.h - Math.min(b.h, clip.h))
+              if (y !== layer.y) props.y = round(y)
+              if (b.h > clip.h - y + tolerance && layer.kind !== 'text') Object.assign(props, { height: 'fixed', h: round(clip.h - y) })
+            }
           }
           if (Object.keys(props).length) fix = update(layer.id, props)
         } else if (vertical && parent.height !== 'fit') {
@@ -220,7 +223,7 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
     }
 
     const geometry: Props = {}
-    if (!parent || parent.layout === 'free') {
+    if (!inFlow(layer, parent)) {
       if (parent && !Number.isInteger(layer.x)) geometry.x = round(layer.x)
       if (parent && !Number.isInteger(layer.y)) geometry.y = round(layer.y)
     }
