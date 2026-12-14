@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { examples } from '../src/examples.ts'
 import { indexDesign, parseDesign } from '../src/model.ts'
 import { exampleAsset, examplesDir, renderPreview } from '../server/examples.ts'
-import { renderFrame } from '../server/render.ts'
+import { closeRenderer, renderFrame } from '../server/render.ts'
 
 const distDir = resolve(import.meta.dirname, '../dist')
 
@@ -28,3 +28,4 @@ for (const { id } of examples) {
   writeFileSync(resolve(examplesDir, `${id}.png`), preview)
   console.log(`${id}: ${document.layers.map(l => `${l.w} × ${l.h}`).join(', ')}, preview ${Math.round(preview.byteLength / 1024)} KB`)
 }
+await closeRenderer()

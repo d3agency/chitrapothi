@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { exampleDocument } from '../src/examples.ts'
 import { formatVersion, indexDesign, type Layer } from '../src/model.ts'
 import { checkLayers, type Finding, type Rule } from './check.ts'
 import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
-import { renderFrame } from './render.ts'
+import { closeRenderer, renderFrame } from './render.ts'
+
+after(closeRenderer)
 
 async function check(root: Layer, scope = root.id) {
   const [inspected] = await renderFrame({ targets: [{ layer: root }], format: 'inspect', distDir: resolve('dist'), asset: () => undefined })
