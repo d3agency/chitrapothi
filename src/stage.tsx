@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
-import { newFrame, newRect, newText } from './model'
+import { newFrame, newIcon, newRect, newText } from './model'
 import { Session } from './session'
 import { LayerView } from './layers'
 import { moveSelection, noHint, type Hint, type Pointer } from './move'
 import type { Anchor } from './threads'
 
-export type Tool = 'select' | 'frame' | 'rect' | 'text' | 'pan' | 'comment'
+export type Tool = 'select' | 'frame' | 'rect' | 'text' | 'icon' | 'pan' | 'comment'
 type Props = {
   session: Session
   plane: React.RefObject<HTMLDivElement | null>
@@ -170,7 +170,7 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       const parent = hit?.layer.kind === 'frame' ? hit.layer : hit?.parent
       if (parent && session.entries.get(parent.id)?.locked) return
       const local = origin(parent, root, zoom)
-      const layer = tool === 'frame' ? newFrame() : tool === 'rect' ? newRect() : newText()
+      const layer = tool === 'frame' ? newFrame() : tool === 'rect' ? newRect() : tool === 'icon' ? newIcon() : newText()
       let rect = { ...start, w: 0, h: 0 }
       capture({
         move(e) {

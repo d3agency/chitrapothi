@@ -108,19 +108,21 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     await page.goto(url)
     const { tools } = await client.listTools()
     expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['get_selection', 'write_html', 'batch_edit', 'get_screenshot', 'export_layer', 'restore_revision']))
+    expect(tools.map(t => t.name)).not.toContain('export_frame')
     const found = z.string().array().parse(await read(client, 'find_icons', { query: 'house' }))
     expect(found).toContain('House')
-    const icon = z.array(z.object({ asset: z.string().length(64) })).parse(await read(client, 'create_icon', {
-      icons: [{ name: 'House', color: '#123456' }],
+    const icon = z.array(z.object({ asset: z.string().length(64), layer: z.object({ kind: z.literal('icon'), icon: z.literal('House') }).loose() })).parse(await read(client, 'create_icon', {
+      icons: [{ name: 'house', color: '#123456' }],
     }))[0]
     const art = z.object({ fileId: id }).parse(await read(client, 'create_file', { name: 'Artboard check' }))
     const artboard = z.object({ created: item.array() }).parse(await read(client, 'create_artboard', {
       fileId: art.fileId, revision: 1, name: 'Desktop', w: 480, h: 260,
-      children: [{ kind: 'image', name: 'Icon', asset: icon?.asset, w: 48, h: 48 }],
+      children: [{ kind: 'image', name: 'Icon', asset: icon?.asset, w: 48, h: 48 }, { ...icon?.layer, x: 64, w: 48, h: 48 }],
     }))
     const artRef = { fileId: art.fileId, nodeId: artboard.created[0]?.id }
     const code = (await call(client, 'get_html', artRef)).content[1]
     expect(code?.type === 'text' && code.text).toContain(`/api/assets/${icon?.asset}`)
+    expect(code?.type === 'text' && code.text).toMatch(/data-icon="House"[^>]*>\s*<svg[^>]*stroke="#123456"/)
     const images = z.object({ images: z.array(z.object({ id: z.string() })) }).parse(await read(client, 'list_images'))
     expect(images.images[0]?.id).toBe(icon?.asset)
     await read(client, 'manage_file', { fileId: art.fileId, action: 'trash' })
@@ -209,8 +211,6 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     expect(corner[3]).toBe(0)
     const html = (await call(client, 'export_layer', { fileId, nodeIds: [button.id], format: 'html' })).content[1]
     expect(html?.type === 'resource' && 'text' in html.resource && html.resource.text).toContain('Open report')
-    const legacy = (await call(client, 'export_frame', { fileId, nodeId })).content[1]
-    expect(legacy?.type === 'resource' && legacy.resource.uri).toMatch(/\/Report\.zip$/)
     const bounds = (await call(client, 'inspect_layout', { fileId, nodeId })).content[1]
     expect(bounds?.type === 'text' && bounds.text).toContain('"w":640')
     const review = z.object({ passed: z.boolean(), findings: z.array(z.object({ rule: z.string(), layerId: id, fix: z.unknown() })) })
