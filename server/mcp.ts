@@ -153,7 +153,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     const file = load(id)
     if (file.revision !== requested) throw new Error(`Stale revision ${requested}. Current revision is ${file.revision}. Read get_tree before editing.`)
     const tab = live.current(id)
-    if (tab?.busy) throw new Error('The editor has unsaved changes. Wait for Saved and read get_tree again.')
+    if (tab?.busy) throw new Error('The file is open in the editor with unsaved changes or an edit in progress. Call get_selection with this fileId until busy is false (the editor reports within about a second of the change), then read get_tree and retry.')
     return file
   }
 
