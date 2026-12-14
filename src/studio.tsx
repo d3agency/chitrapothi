@@ -5,7 +5,10 @@ import { Tree, Inspector } from './panels'
 import { LayerView } from './layers'
 import { Session } from './session'
 import { textShortcut } from './text-shortcuts'
-import { bounds, free, origin, pixels, planeBox, type Camera, type Point } from './geometry'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import { bounds, free, measured, origin, pixels, planeBox, type Camera, type Point } from './geometry'
+import { copyMarkup } from './markup'
 import { layerName, newImage, type Layer } from './model'
 import type { EditorOptions } from './workspace'
 import './studio.css'
@@ -39,6 +42,8 @@ export function Studio(options: EditorOptions) {
   const [menu, setMenu] = useState<false | 'header' | Point>(false)
   const [transparent, setTransparent] = useState(false)
   const [everything, setEverything] = useState(false)
+  const [embedImages, setEmbedImages] = useState(false)
+  const [cssClasses, setCssClasses] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const { readOnly } = session
@@ -116,7 +121,8 @@ export function Studio(options: EditorOptions) {
       if (key === 'escape') {
         setTool('select')
         session.select(session.selected[0]?.parent?.id)
-      } else if (cmd && key === 'z') session.undo(event.shiftKey)
+      } else if (cmd && event.altKey && event.code === 'KeyC') copyHtml(chosen)
+      else if (cmd && key === 'z') session.undo(event.shiftKey)
       else if (cmd && key === 'd') session.copy()
       else if (key === 'delete' || key === 'backspace') session.remove()
       else if (key === ' ') setSpace(true)
@@ -185,9 +191,24 @@ export function Studio(options: EditorOptions) {
   function output(layer: Layer | undefined): Layer | undefined {
     const node = layer && plane.current?.querySelector(`[data-id="${layer.id}"]`)
     if (!layer || !(node instanceof HTMLElement)) return
-    const { width, height } = node.getBoundingClientRect()
-    const unscaled = (size: number) => Math.round(size / zoom * 64) / 64
-    return { ...layer, w: unscaled(width), h: unscaled(height), width: 'fixed', height: 'fixed' }
+    return measured(layer, node, zoom)
+  }
+
+  function copyHtml(layers: Layer[]) {
+    const sized = layers.flatMap(layer => output(layer) ?? [])
+    const [first] = sized
+    if (!first) return
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    flushSync(() => root.render(sized.map(layer => <LayerView key={layer.id} layer={layer} root/>)))
+    const nodes = Array.from(host.children).filter(node => node instanceof HTMLElement)
+    const text = copyMarkup(nodes, {
+      embedImages, name: cssClasses ? id => { const entry = session.entries.get(id); return entry ? layerName(entry.layer) : 'layer' } : undefined,
+    }).finally(() => root.unmount())
+    const what = sized.length > 1 ? `${sized.length} layers` : layerName(first)
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(html => new Blob([html], { type: 'text/plain' })) })])
+      .then(() => setMessage(`Copied HTML for ${what}`), (error: unknown) => setMessage(error instanceof Error ? error.message : 'Copy failed.'))
+    setMenu(false)
   }
 
   function openMenu(id: string, at: Point) {
@@ -286,7 +307,7 @@ export function Studio(options: EditorOptions) {
         {exported.map(layer => <LayerView key={layer.id} layer={layer} root/>)}
       </div>
       <div className="download-menu" style={typeof menu === 'object' ? {
-        position: 'fixed', right: 'auto', left: Math.min(menu.x, innerWidth - 240), top: Math.min(menu.y, innerHeight - 260),
+        position: 'fixed', right: 'auto', left: Math.min(menu.x, innerWidth - 240), top: Math.max(8, Math.min(menu.y, innerHeight - 380)),
       } : undefined}>
         <strong>{single ? layerName(single) : targets === artboards ? `All artboards (${exported.length})` : `${exported.length} layers`}</strong>
         <button disabled={busy} onClick={() => download('zip')}>HTML + CSS <span>{single ? 'ZIP' : batch}</span></button>
@@ -296,6 +317,15 @@ export function Studio(options: EditorOptions) {
           <input type="checkbox" checked={transparent} onChange={e => setTransparent(e.target.checked)}/>
           Transparent PNG background
         </label>}
+        <button disabled={busy} onClick={() => copyHtml(targets)}>Copy as HTML <span>⌥⌘C</span></button>
+        <label className="menu-check">
+          <input type="checkbox" checked={cssClasses} onChange={e => setCssClasses(e.target.checked)}/>
+          Copy with CSS classes
+        </label>
+        <label className="menu-check">
+          <input type="checkbox" checked={embedImages} onChange={e => setEmbedImages(e.target.checked)}/>
+          Copy images as data URLs
+        </label>
         {chosen.length > 0 && artboards.length > 1 && <label className="menu-check">
           <input type="checkbox" checked={everything} onChange={e => setEverything(e.target.checked)}/>
           All artboards in this file

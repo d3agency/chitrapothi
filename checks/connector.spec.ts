@@ -165,6 +165,15 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     await page.mouse.move(15, 700)
     await expect(page.locator('.toast')).not.toBeVisible({ timeout: 6500 })
     await page.screenshot({ path: info.outputPath('agent-editor.png') })
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url })
+    for (const [target, layerName] of [[button.id, button.name], [nodeId, 'Report']] as const) {
+      await read(client, 'set_selection', { fileId, ids: [target] })
+      await expect(page.locator('.tree .chosen .layer-name')).toHaveText(layerName)
+      const html = (await call(client, 'get_html', { fileId, nodeId: target })).content[1]
+      if (html?.type !== 'text') throw new Error('Missing HTML')
+      await page.keyboard.press('Meta+Alt+c')
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(html.text)
+    }
     for (const scale of [1, 2]) {
       const shot = await call(client, 'get_screenshot', { fileId, nodeId, scale })
       const image = shot.content[1]
