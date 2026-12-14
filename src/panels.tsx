@@ -1,8 +1,8 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Layers, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
 import { bounds, free, origin, planeBox, type Axis } from './geometry'
 import type { Layer } from './model'
-import type { Session } from './session'
+import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
 const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image }
@@ -99,17 +99,70 @@ export function Tree({ session, plane, zoom }: PanelProps) {
   </aside>
 }
 
+const Live = createContext({ begin() {}, end() {}, cancel() {} })
+
 function Value({ label, value, onChange, min = 0, max = 16000, step = 1 }: {
   label: string; value: number; onChange: (value: number) => void; min?: number; max?: number; step?: number
 }) {
-  return <label className="value">{label}
-    <input type="number" key={value} step={step} min={min} max={max} defaultValue={Number(value.toFixed(2))}
-      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-      onBlur={e => {
-        const input = e.currentTarget
-        const next = Number.isFinite(input.valueAsNumber) ? Math.max(min, Math.min(input.valueAsNumber, max)) : value
-        input.value = String(next)
-        if (next !== value) onChange(next)
+  const live = useContext(Live)
+  const [draft, setDraft] = useState<string>()
+  const scrubbed = useRef(false)
+  const apply = (next: number) => {
+    const clamped = Math.max(min, Math.min(Math.round(next * 100) / 100, max))
+    if (clamped === value) return
+    live.begin()
+    onChange(clamped)
+  }
+  function scrub(event: React.PointerEvent<HTMLSpanElement>) {
+    if (event.button !== 0 || event.currentTarget.closest('fieldset')?.disabled) return
+    event.preventDefault()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    const target = event.currentTarget
+    const startX = event.clientX
+    const startValue = value
+    scrubbed.current = false
+    target.setPointerCapture(event.pointerId)
+    setDraft(undefined)
+    const move = (e: globalThis.PointerEvent) => {
+      const dx = e.clientX - startX
+      if (!scrubbed.current && Math.abs(dx) < 2) return
+      scrubbed.current = true
+      apply(startValue + Math.round(dx / 2) * step * (e.shiftKey ? 10 : 1))
+    }
+    const up = () => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', up)
+      live.end()
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', up)
+  }
+  return <label className="value" onClick={e => {
+    if (scrubbed.current) e.preventDefault()
+    scrubbed.current = false
+  }}><span className="scrub" onPointerDown={scrub}>{label}</span>
+    <input type="number" step={step} min={min} max={max} value={draft ?? String(Number(value.toFixed(2)))}
+      onChange={e => {
+        setDraft(e.target.value)
+        if (Number.isFinite(e.target.valueAsNumber)) apply(e.target.valueAsNumber)
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        else if (e.key === 'Escape') {
+          live.cancel()
+          setDraft(undefined)
+          e.currentTarget.blur()
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          setDraft(undefined)
+          apply(value + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1))
+        }
+      }}
+      onBlur={() => {
+        setDraft(undefined)
+        live.end()
       }}/>
   </label>
 }
@@ -126,19 +179,57 @@ function Choice<T extends string>({ label, value, options, onChange }: {
 }
 
 function Color({ label, color, change }: { label: string; color: string; change: (color: string) => void }) {
+  const live = useContext(Live)
+  const [draft, setDraft] = useState<string>()
+  const picker = useRef<HTMLInputElement>(null)
+  const apply = (value: string) => {
+    if (!/^#[a-f0-9]{6}$/i.test(value) || value.toLowerCase() === color.toLowerCase()) return
+    live.begin()
+    change(value.toLowerCase())
+  }
+  useEffect(() => {
+    const input = picker.current
+    const done = () => live.end()
+    input?.addEventListener('change', done)
+    return () => input?.removeEventListener('change', done)
+  }, [live])
   return <label className="color">{label}
-    <input type="color" value={color} onChange={e => change(e.target.value)}/>
-    <input key={color} defaultValue={color} maxLength={7} onBlur={e => {
-      const value = e.target.value
-      if (/^#[a-f0-9]{6}$/i.test(value) && value !== color) change(value)
-      else e.target.value = color
-    }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/>
+    <input type="color" ref={picker} value={color} onChange={e => apply(e.target.value)} onBlur={() => live.end()}/>
+    <input value={draft ?? color} maxLength={7} onChange={e => {
+      setDraft(e.target.value)
+      apply(e.target.value)
+    }} onBlur={() => {
+      setDraft(undefined)
+      live.end()
+    }} onKeyDown={e => {
+      if (e.key === 'Enter') e.currentTarget.blur()
+      if (e.key === 'Escape') {
+        live.cancel()
+        setDraft(undefined)
+        e.currentTarget.blur()
+      }
+    }}/>
   </label>
 }
 
 export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & { replaceImage: () => void }) {
   const [entry, ...rest] = session.selected
   const [measured, setMeasured] = useState<{ w: number; h: number }>()
+  const pending = useRef<Snapshot | undefined>(undefined)
+  const live = useMemo(() => ({
+    begin() { pending.current ??= session.current },
+    end() {
+      const base = pending.current
+      pending.current = undefined
+      if (base) session.commit(base)
+    },
+    cancel() {
+      const base = pending.current
+      pending.current = undefined
+      if (base) session.preview(base)
+    },
+  }), [session])
+  useEffect(() => () => live.end(), [live, entry?.layer.id])
   useLayoutEffect(() => {
     const node = entry && plane.current?.querySelector(`[data-id="${entry.layer.id}"]`)
     if (!(node instanceof HTMLElement)) {
@@ -150,13 +241,13 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [entry?.layer.id, entry?.hidden, plane])
+  }, [entry?.layer.id, entry?.hidden, plane, session.current.document])
   if (!entry) return <aside><div className="panel-heading">Properties</div>
     <div className="tip">Select a layer to edit its properties.</div></aside>
   const { layer } = entry
   const patch = (changes: Partial<Layer>) => session.modify(item => {
     if (item.kind === layer.kind || !rest.length) Object.assign(item, changes)
-  })
+  }, pending.current)
   function align(axis: Axis, fraction: number) {
     const root = plane.current
     if (!root) return
@@ -175,7 +266,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
   return <aside className="inspector" key={layer.id}>
     <div className="panel-heading">{rest.length ? `${rest.length + 1} selected` : layer.name}
       {!session.editable && <Lock/>}</div>
-    <fieldset disabled={!session.editable}>
+    <Live.Provider value={live}><fieldset disabled={!session.editable}>
       <section className="tools">
         {!rest.length && <>
           <button title="Move up" onClick={() => session.reorder(layer.id, -1)}><ArrowUp/></button>
@@ -248,8 +339,12 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           </section>}
           {layer.kind === 'text' && <section>
             <h3>Typography</h3>
-            <textarea aria-label="Content" key={layer.text} rows={3} maxLength={50000} defaultValue={layer.text}
-              onBlur={e => { if (layer.text !== e.target.value) patch({ text: e.target.value }) }}/>
+            <textarea aria-label="Content" rows={3} maxLength={50000} value={layer.text}
+              onChange={e => { live.begin(); patch({ text: e.target.value }) }}
+              onBlur={() => live.end()}
+              onKeyDown={e => {
+                if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
+              }}/>
             <Choice label="Font" value={layer.font} options={['Inter', 'Lora']} onChange={font => patch({ font })}/>
             <div className="pair">
               <Value label="Size" value={layer.fontSize} min={1} max={1000} onChange={fontSize => patch({ fontSize })}/>
@@ -300,6 +395,6 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
             </>}
           </section>
         </>}
-    </fieldset>
+    </fieldset></Live.Provider>
   </aside>
 }
