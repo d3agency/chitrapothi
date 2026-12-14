@@ -3,6 +3,7 @@ import authScreens from '../examples/auth-screens.json' with { type: 'json' }
 import designSystem from '../examples/design-system.json' with { type: 'json' }
 import landingPage from '../examples/landing-page.json' with { type: 'json' }
 import mobileApp from '../examples/mobile-app.json' with { type: 'json' }
+import productCheckout from '../examples/product-checkout.json' with { type: 'json' }
 import pricingCard from '../examples/pricing-card.json' with { type: 'json' }
 import settingsPage from '../examples/settings-page.json' with { type: 'json' }
 import { indexDesign, parseDesign, type Design } from './model.ts'
@@ -49,6 +50,11 @@ export const examples: readonly Example[] = [
     id: 'landing-page', name: 'Landing page',
     description: 'A marketing page at 1440 and 390 for a studio proofing app, with a product preview, logos, features, a testimonial, three pricing tiers, an FAQ and a footer, with styled underlined links.',
     document: parseDesign(landingPage),
+  },
+  {
+    id: 'product-checkout', name: 'Product page and checkout',
+    description: 'A product page for a ceramics shop with a gallery, glaze and size pickers and a reviews summary, and a checkout with address, shipping, payment and an order summary that adds up.',
+    document: parseDesign(productCheckout),
   },
 ]
 
