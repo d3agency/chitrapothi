@@ -223,7 +223,11 @@ test('active content and untrusted resources are rejected', () => {
 })
 
 test('empty, deep and oversized fragments fail before producing a partial edit', () => {
-  assert.throws(() => importHtml(' <!-- empty --> '), /no supported content/)
+  assert.throws(() => importHtml(' <!-- empty --> '), /^Error: HTML contains no supported content\.$/)
+  assert.throws(() => importHtml('<svg width="16" height="16"><path d="M0 0h16v16z"/></svg>'),
+    /^Error: HTML contains no supported content\. svg: Skipped unsupported element <svg> and its content\. .*find_icons.*create_icon/)
+  assert.throws(() => importHtml('<svg data-icon="not-an-icon"></svg>'), /svg: Skipped unknown icon not-an-icon\. Use a Lucide name from find_icons/)
+  assert.deepEqual(importHtml('<svg class="lucide lucide-arrow-right" width="16" height="16"><path d="M5 12h14"/></svg>').layers.map(layer => layer.kind), ['icon'])
   assert.throws(() => importHtml('<div>'.repeat(maxDepth + 1)), /nested/)
   assert.throws(() => importHtml('x'.repeat(50001)), /text layer/)
   assert.throws(() => importHtml('<img src="sunset">'.repeat(1001)), /1000 elements/)

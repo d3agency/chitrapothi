@@ -913,9 +913,11 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
     return layers
   }
   const layers = convert(content(fragment(html)))
-  if (!layers.length) throw new Error('HTML contains no supported content.')
   const owner = (site?: Site): Layer | undefined => site && (site.layer ?? owner(site.parent))
   const warnings = notes.map(({ site, note }): ImportWarning => ({ ...note, element: site.path, layerId: owner(site)?.id }))
+  if (!layers.length) {
+    throw new Error(['HTML contains no supported content.', ...warnings.slice(0, 3).map(({ element, message, suggestion }) => `${element}: ${message} ${suggestion}`)].join(' '))
+  }
   if (omitted) warnings.push({ severity: 'ignored', element: 'fragment', message: `${omitted} more warnings were omitted.`, suggestion: 'Fix the warnings above and import again to see the rest.' })
   return { layers, warnings }
 }
