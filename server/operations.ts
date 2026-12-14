@@ -57,7 +57,8 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Frames and rects: fill, border, stroke, radius, transparent, gradient. Colors: #rrggbb. ' +
   'Frames: layout (free/row/column), gap, padX, padY, align (start/center/end), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
-  'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto). ' +
+  'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
+  'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis). ' +
   'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
   'Example: [{"kind":"frame","layout":"column","padX":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
 )
@@ -67,8 +68,9 @@ const props = z.strictObject({
   shadow: shadow.nullable(), gradient: gradient.nullable(),
   decorationStyle: text.shape.decorationStyle.nullable(), decorationColor: text.shape.decorationColor.nullable(),
   decorationThickness: text.shape.decorationThickness.nullable(), underlineOffset: text.shape.underlineOffset.nullable(),
+  maxLines: text.shape.maxLines.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow, gradient or a decoration style field to null to clear it. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines or a decoration style field to null to clear it. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),

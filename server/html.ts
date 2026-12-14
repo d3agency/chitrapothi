@@ -1,11 +1,11 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
-import { findFont, type FontFamily } from '../src/fonts.ts'
-import { decorationStyles, maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { findFont, fontInfo, type FontFamily } from '../src/fonts.ts'
+import { decorationStyles, maxDepth, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
 type Node = DefaultTreeAdapterTypes.ChildNode
 type Decoration = Pick<ReturnType<typeof newText>, 'decoration' | 'decorationStyle' | 'decorationColor' | 'decorationThickness' | 'underlineOffset'>
-type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing'>
+type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing' | 'italic' | 'textTransform' | 'maxLines'>
 type Warn = (message: string) => void
 
 const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
@@ -210,7 +210,8 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (tag === 'small') font.fontSize = Math.max(1, font.fontSize * .8)
   if (tag === 'u') font.decoration = addLine(font.decoration, 'underline')
   if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
-  if (tag === 'em' || tag === 'i') warn('Italic text is not supported.')
+  delete font.maxLines
+  if (tag === 'em' || tag === 'i') font.italic = true
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
   font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 100, 900)) ?? font.weight
@@ -238,7 +239,17 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (thickness) font.decorationThickness = thickness.px
   const offset = read('text-underline-offset', underlineOffset)
   if (offset) font.underlineOffset = offset.px
-  for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness', 'underlineOffset'] as const) {
+  const slant = read('font-style', v => v === 'italic' || v.startsWith('oblique') ? 'italic' : v === 'normal' ? 'normal' : undefined)
+  if (slant) font.italic = slant === 'italic'
+  if (font.italic && !fontInfo(font.font).italic) warn(`${font.font} has no italic; the text stays upright.`)
+  font.textTransform = read('text-transform', v => textTransforms.find(value => value === v)) ?? font.textTransform
+  read('-webkit-box-orient', v => v === 'vertical' ? v : undefined)
+  const clamp = (v: string) => v === 'none' ? 0 : numeric(v, 1, 100)
+  const lines = read('-webkit-line-clamp', clamp) ?? read('line-clamp', clamp)
+  const ellipsis = read('text-overflow', v => v === 'ellipsis' || v === 'clip' ? v : undefined)
+  if (ellipsis === 'ellipsis') read('white-space', v => v === 'nowrap' ? v : undefined)
+  font.maxLines = lines === undefined ? ellipsis === 'ellipsis' ? 1 : font.maxLines : lines || undefined
+  for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness', 'underlineOffset', 'italic', 'textTransform', 'maxLines'] as const) {
     if (font[key] === undefined) delete font[key]
   }
   return font
@@ -251,7 +262,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     .map(key => attrs.get(key)?.trim()).find(Boolean)?.slice(0, 150)
   const frame = newFrame(name || tag)
   const font = typography(tag, parent, read, warn)
-  const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none'].includes(v) ? v : undefined)
+  const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none', '-webkit-box'].includes(v) ? v : undefined)
   const flex = display === 'flex' || display === 'inline-flex'
   frame.layout = read('flex-direction', v => v === 'column' || v === 'row' ? v : undefined) ??
     (flex || inlineRow ? 'row' : 'column')
@@ -383,7 +394,13 @@ export function importHtml(html: string): { layers: Layer[], warnings: string[] 
         let value = item
         if (!inlineFlow || i === 0) value = value.replace(/^ +/, '')
         if (!inlineFlow || i === items.length - 1) value = value.replace(/ +$/, '')
-        if (value) layers.push(textLayer(value, parent))
+        if (!value) continue
+        const layer = textLayer(value, parent)
+        if (items.length > 1 && layer.maxLines) {
+          delete layer.maxLines
+          warn('Line clamp applies only to an element with plain text; ignored on mixed inline content.')
+        }
+        layers.push(layer)
         continue
       }
       const tag = item.tagName
