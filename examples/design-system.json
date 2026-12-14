@@ -5696,7 +5696,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "0ee3eb0d-1b1a-4bd9-9098-8ac561ee0ab5",
+                              "id": "3798614c-3910-4269-be0a-76e2d5222774",
                               "name": "Icon",
                               "hidden": false,
                               "locked": false,
@@ -5707,9 +5707,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "cb4880afcba67c0e2d451747f8e7e6191b81aa098a64bb3ec4bae8b1fce9886d",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Plus",
+                              "color": "#ffffff",
+                              "strokeWidth": 2
                             },
                             {
                               "id": "5f54e211-5a53-490a-8393-489d4087b578",
@@ -6162,7 +6163,7 @@
                             "y": 0,
                             "blur": 0,
                             "spread": 3,
-                            "color": "#c7d2fe",
+                            "color": "#4f46e54d",
                             "opacity": 1
                           },
                           "fill": "#4f46e5",
@@ -6587,7 +6588,7 @@
                             "y": 0,
                             "blur": 0,
                             "spread": 3,
-                            "color": "#e0e7ff",
+                            "color": "#4f46e533",
                             "opacity": 1
                           },
                           "fill": "#ffffff",
@@ -6970,7 +6971,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "da8597f4-b404-491f-a3cd-35d05546dc8e",
+                          "id": "15df660f-f4ed-4a1f-93de-7a048b45a6a5",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -6981,9 +6982,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "12bce9671ca7f46db4d105af09ef0e73bc0d93eec28c368517a8ee4af37c61e5",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "Search",
+                          "color": "#71717a",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "b3104ed3-6a82-4bb2-b21f-2d3943e44277",
@@ -10465,7 +10467,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "6edfc4b8-b9d4-4671-a3ed-93ee45fc3e7c",
+                      "id": "eee72297-a5e9-473a-8c96-2ff5915c1d65",
                       "name": "Icon / Success",
                       "hidden": false,
                       "locked": false,
@@ -10476,9 +10478,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "fe77b151ef923ecf91bc06d480361ef01a581dd9208de924374a4542a429ff1d",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "CircleCheck",
+                      "color": "#4ade80",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "846eb573-2133-4cee-85b9-572688cc4a43",
@@ -10523,7 +10526,7 @@
                       "align": "left"
                     },
                     {
-                      "id": "b1fb009b-f916-43ee-a497-9c2a586b3aef",
+                      "id": "b5236d24-df1c-47fa-bc36-f479e5cc021c",
                       "name": "Icon / Dismiss",
                       "hidden": false,
                       "locked": false,
@@ -10534,9 +10537,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "be0a96edcace1f3762fb8b05897b460ac0c1e1e0ffa665d0d81510368403c06f",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "X",
+                      "color": "#a1a1aa",
+                      "strokeWidth": 2
                     }
                   ]
                 }

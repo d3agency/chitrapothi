@@ -8,7 +8,7 @@ import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
-import { assetIds, exampleDocument } from '../src/examples'
+import { artboards, assetIds, exampleDocument, examples } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
 import { formatVersion, newFrame, newText } from '../src/model'
 
@@ -129,13 +129,14 @@ test('create a file from an example in the gallery with its bundled preview and 
   await expect(page.getByRole('link', { name: 'Pricing card' })).toBeVisible()
 })
 
-test('create a file from an example that uses icons and the canvas draws every bundled icon', async ({ studio: page }) => {
-  const icons = assetIds(exampleDocument('design-system'))
-  expect(icons.length).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Design system 1440 × 4067', exact: true }).click()
+test('create a file from an example that ships image assets and the canvas draws every bundled image', async ({ studio: page }) => {
+  const example = examples.find(({ id }) => id === 'product-checkout')!
+  const images = assetIds(exampleDocument(example.id))
+  expect(images.length).toBeGreaterThan(0)
+  await page.getByRole('button', { name: `${example.name} ${artboards(example).map(({ w, h }) => `${w} × ${h}`).join(', ')}`, exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Saved')
-  for (const id of icons) {
+  for (const id of images) {
     const image = page.locator(`.plane img[src="/api/assets/${id}"]`).first()
     await image.scrollIntoViewIfNeeded()
     await expect(image).toHaveJSProperty('complete', true)
