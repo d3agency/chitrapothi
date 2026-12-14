@@ -420,17 +420,30 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
   const status = el('div', 'ws-status')
   status.role = 'status'
   let bridge: Bridge | undefined
-  let checking = false
+  let presence: Promise<void> | undefined
+  let again = false
   let pointerDown = false
   function busy() {
     return pointerDown || !!running || latest !== saved ||
       !!root.querySelector('input:focus,textarea:focus,select:focus,[contenteditable],.preview-overlay,.download-menu')
   }
-  async function syncEditor() {
-    if (checking || !active || !bridge || (problem && problem.kind !== 'busy')) return
+  function syncEditor(): Promise<void> {
+    if (presence) {
+      again = true
+      return presence
+    }
+    presence = report().finally(() => {
+      presence = undefined
+      if (!again) return
+      again = false
+      return syncEditor()
+    })
+    return presence
+  }
+  async function report() {
+    if (!active || !bridge || (problem && problem.kind !== 'busy')) return
     const connected = bridge
     const revision = file.revision
-    checking = true
     try {
       const next = await request(`${path}/sync`, 'POST', {
         writer, revision, selection: connected.selection(), busy: busy(), focus: document.hasFocus(),
@@ -450,8 +463,6 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
       if (steps.length || selection || name) connected.receive(steps, selection, name)
     } catch (e) {
       if (active && e instanceof ApiError && [401, 409].includes(e.status)) heartbeat()
-    } finally {
-      checking = false
     }
   }
 
@@ -575,8 +586,9 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
         writable = false
         mount()
       }
-    }).finally(() => {
+    }).finally(async () => {
       running = undefined
+      if (active && latest === saved && !problem) await syncEditor()
       if (active) show()
     })
     if (problem) show()
