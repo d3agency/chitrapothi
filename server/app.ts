@@ -10,6 +10,7 @@ import { HttpError, readBody, readJson } from './http.ts'
 import { oauth, OAuthError } from './oauth.ts'
 import { liveEditors } from './live.ts'
 import { handleMcp } from './mcp.ts'
+import { closeRenderer } from './render.ts'
 import { shareApi } from './share.ts'
 
 type Options = {
@@ -201,6 +202,9 @@ export function createApp(options: Options) {
       json(res, { error: 'Server error.' }, 500)
     })
   })
-  server.once('close', () => db.close())
+  server.once('close', () => {
+    db.close()
+    void closeRenderer()
+  })
   return server
 }
