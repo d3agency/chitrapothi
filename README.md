@@ -74,10 +74,24 @@ It needs the `claude` CLI signed in and desktop Chrome. Each task starts a tempo
 
 ## Tests
 
+While you work, run `npm run test:changed`. It compares your branch with its merge-base on `origin/main`, including uncommitted and untracked files, and runs only the checks those files can affect:
+
+- **Typecheck:** whenever a `.ts` or `.tsx` file changed.
+- **Server tests:** a server test runs under [Bun](https://bun.com) (`bun test`) when it imports a changed file, directly or through other imports. Bun's import scanner reads the import graph.
+- **Chrome suites:** the Chrome tests in `checks/`, and any test that renders through `server/render.ts`, also run when the client bundle changed (`src/`, `examples/`, `index.html`, `render.html`). They get a fresh `vite build` first.
+- **Lab suite:** runs when `lab/` changed.
+- **Docs:** Markdown and other doc-only changes run nothing.
+- **Config:** a change to `package.json`, the lockfile, `tsconfig.json` or a `*.config.ts` runs everything. So does any other file the rules don't recognize.
+
+The command prints which changed file triggered each test. Pass `--dry-run` to see the plan without running it, `--base=<ref>` to compare against another ref, or `--all` to run everything. `npm run test:unit` runs every server test under Bun.
+
+`npm test` is the full suite. CI runs it on every push, and server tests there use Node, because production runs on Node. Playwright runs 4 workers locally and 2 in CI. `npm run measure` stays at 1 worker so its timing is meaningful.
+
 `npm test` builds the app and runs three suites:
 
-- `server/*.test.ts` runs 44 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, and `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample.
-- `checks/studio.spec.ts` runs 13 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, underline and strikethrough styles, inspector live preview, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
+- `server/*.test.ts` runs 47 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample, and `examples.test.ts` checks that every example is registered, parses, stays within its size budget, and ships its assets.
+- `checks/examples.spec.ts` runs 3 Chrome tests per example. One renders the example and compares it with its stored preview; under 0.1% of pixels may differ. One runs the `check_design` rules on every artboard and expects zero findings. One opens the example on the canvas, exports every artboard as a ZIP, and checks that every layer has the same bounds offline, to within half a pixel.
+- `checks/studio.spec.ts` runs 14 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, underline and strikethrough styles, italic, uppercase and line clamps, inspector live preview, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
 - `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
 
 On 14 December 2026, all 36 tests passed on macOS 26.6.2, Apple M5, Chrome 159.0.8154.58.
