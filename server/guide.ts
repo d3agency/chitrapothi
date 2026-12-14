@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { examples } from '../src/examples.ts'
 import { fontLibrary } from '../src/fonts.ts'
-import { frame, image, newFrame, newImage, newRect, newText, rect, text, type Layer } from '../src/model.ts'
+import { colorPattern, frame, image, newFrame, newImage, newRect, newText, rect, text, type Layer } from '../src/model.ts'
 import { containers, inline, paragraphs } from './html.ts'
 
 type Json = {
@@ -25,14 +25,14 @@ export const fieldNotes: Record<FieldName, string> = {
   h: 'Height in px, used when height is fixed.',
   width: 'fixed uses w. fit hugs the content (text and row/column frames). fill takes the remaining space in a row or column parent.',
   height: 'Same as width, vertically. Content frames and text should be fit.',
-  opacity: 'Layer opacity from 0 to 1. Colors have no alpha; use opacity or a solid mixed color.',
-  shadow: 'One outer drop shadow. Keep it subtle: y 1 to 8, blur 2 to 24, opacity up to 0.12.',
-  fill: 'Background color.',
+  opacity: 'Layer opacity from 0 to 1, applied to the layer and its children. For a see-through fill, border or text only, use a #rrggbbaa color instead.',
+  shadow: 'One outer drop shadow. Keep it subtle: y 1 to 8, blur 2 to 24, opacity up to 0.12. opacity multiplies any alpha in color.',
+  fill: 'Background color. #rrggbbaa adds alpha for overlays, tints and glass (#0f172a80 is 50% slate).',
   border: 'Border color, drawn when stroke is above 0.',
   stroke: 'Border width in px, on all four sides.',
   radius: 'Corner radius in px, the same on all corners. Half the height makes a pill.',
   transparent: 'true skips the fill so the parent shows through.',
-  gradient: 'Linear gradient with two stops, painted over fill. Decorative only, never behind body text.',
+  gradient: 'Linear gradient with two stops, painted instead of fill. Stops take alpha, so a fade shows what is behind. Decorative only, never behind body text.',
   layout: 'free positions children by x/y. row and column use auto layout (flex): order, gap, padding, align and justify.',
   align: 'Frames: cross-axis alignment of children (start, center, end). Text: left, center or right.',
   justify: 'Main-axis distribution of children in row and column frames.',
@@ -70,7 +70,7 @@ function typeOf(schema: Json): string {
     const unbounded = (schema.minimum ?? -Infinity) <= -1_000_000 && (schema.maximum ?? Infinity) >= 1_000_000
     return unbounded ? schema.type : `${schema.type} ${schema.minimum}..${schema.maximum}`
   }
-  if (schema.type === 'string' && schema.pattern === '^#[0-9a-f]{6}$') return '#rrggbb'
+  if (schema.type === 'string' && schema.pattern === colorPattern.source) return '#rrggbb | #rrggbbaa'
   if (schema.type === 'string' && schema.pattern?.includes('{64}')) return 'sha256'
   return schema.type ?? 'unknown'
 }
@@ -166,8 +166,8 @@ const workflow = [
 const html = {
   elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br'] },
   attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt.',
-  css: 'display:flex or block, flex-direction row/column, gap, padding (one or two values), padding-block, padding-inline, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border:<px> solid <color>, border-width, border-color, border-radius (one value or 50%), box-shadow (one outer), opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
-  notSupported: 'Per-side padding, borders and radius, margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters, alpha colors and CSS variables. Each one returns a warning with a suggestion.',
+  css: 'display:flex or block, flex-direction row/column, gap, padding (one or two values), padding-block, padding-inline, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border:<px> solid <color>, border-width, border-color, border-radius (one value or 50%), box-shadow (one outer), colors as #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
+  notSupported: 'Per-side padding, borders and radius, margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each one returns a warning with a suggestion.',
 }
 
 export function designGuide(instructions: string, editable: boolean) {

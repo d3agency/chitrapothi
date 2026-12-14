@@ -67,6 +67,35 @@ test('shadow, gradient, opacity and image clipping stay editable', () => {
   assert.partialDeepStrictEqual(cover, { kind: 'image', asset: 'sunset', width: 'fill', h: 150, fit: 'contain' })
 })
 
+test('alpha colors import as #rrggbbaa for fills, borders, text, decorations and gradient stops', () => {
+  const [overlay, glass, fade, solid] = editable(`
+    <div layer-name="Overlay" style="background:rgba(15, 23, 42, .5);border:1px solid #0000001a">
+      <p style="color:rgb(0 0 0 / 60%);text-decoration:underline hsla(220, 14%, 96%, .8)">Muted</p>
+    </div>
+    <div layer-name="Glass" style="background-color:hsl(220 14% 96% / 0.8);border-color:#fff8;border-width:1px;color:#0008">
+      <span>Label</span>
+    </div>
+    <div layer-name="Fade" style="background:linear-gradient(180deg, transparent, rgba(0,0,0,.6))">Caption</div>
+    <div layer-name="Solid" style="background:rgba(18, 52, 86, 1);border:2px solid hsl(0, 100%, 50%);color:#abcdef">Opaque</div>`)
+  assert(overlay?.kind === 'frame' && glass?.kind === 'frame' && fade?.kind === 'frame' && solid?.kind === 'frame')
+  assert.partialDeepStrictEqual(overlay, { fill: '#0f172a80', transparent: false, stroke: 1, border: '#0000001a' })
+  assert.partialDeepStrictEqual(overlay.children[0], { kind: 'text', color: '#00000099', decorationColor: '#f3f4f6cc' })
+  assert.partialDeepStrictEqual(glass, { fill: '#f3f4f6cc', border: '#ffffff88', stroke: 1 })
+  assert.partialDeepStrictEqual(glass.children[0], { kind: 'text', color: '#00000088' })
+  assert.partialDeepStrictEqual(fade, { transparent: false, gradient: { angle: 180, from: '#00000000', to: '#00000099' } })
+  assert.partialDeepStrictEqual(solid, { fill: '#123456', border: '#ff0000', stroke: 2 })
+  assert.partialDeepStrictEqual(solid.children[0], { kind: 'text', color: '#abcdef' })
+})
+
+test('fully transparent backgrounds skip the fill, and malformed alpha colors warn', () => {
+  const [clear] = editable('<div layer-name="Clear" style="display:flex;background:rgba(0,0,0,0)"><span>Text</span></div>')
+  assert.partialDeepStrictEqual(clear, { transparent: true, fill: '#ffffff' })
+  const { layers, warnings } = importHtml('<p style="color:rgba(0,0,0,1.5);background:rgb(300 0 0);border-color:hsl(0 0% 0% / 1 / 2)">Text</p>')
+  assert.partialDeepStrictEqual(layers[0], { color: '#202025' })
+  assert.deepEqual(warnings.map(w => w.property).sort(), ['background', 'border-color', 'color'])
+  assert(warnings.every(w => w.suggestion.includes('rgba()')))
+})
+
 test('inline text runs retain spacing, inheritance, and literal markup', () => {
   const [line, rule, text] = editable('<p style="font-size:18px">Hello <strong>world</strong>!</p><hr>&lt;script&gt;')
   assert(line?.kind === 'frame')
