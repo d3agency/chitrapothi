@@ -118,6 +118,17 @@ test('low-contrast: WCAG AA on the fill below, with large text at 3:1 and text o
   assert.deepEqual(await applyFixes(root, findings, 'low-contrast'), [])
 })
 
+test('low-contrast: each styled run is checked with its own color and weight, and the fix recolors that run', async () => {
+  const { root, id } = build({ kind: 'frame', name: 'Card', w: 480, h: 200, fill: '#ffffff', children: [
+    { kind: 'text', name: 'Terms', x: 20, y: 20, fontSize: 16, color: '#202025', runs: [{ text: 'Read the ' }, { text: 'faint terms', color: '#b0b0b0' }, { text: ' today' }] },
+    { kind: 'text', name: 'Readable', x: 20, y: 80, fontSize: 16, color: '#202025', runs: [{ text: 'Plain ' }, { text: 'link', color: '#1f4fd1' }] },
+  ] })
+  const findings = await check(root)
+  assert.deepEqual(only(findings, 'low-contrast'), [id('Terms')])
+  assert.match(findings.find(f => f.rule === 'low-contrast')?.message ?? '', /^"faint terms" has contrast/)
+  assert.deepEqual(await applyFixes(root, findings, 'low-contrast'), [])
+})
+
 test('low-contrast: alpha in text colors and fills blends with what is below', async () => {
   const { root, id } = build({ kind: 'frame', name: 'Card', w: 480, h: 280, fill: '#ffffff', children: [
     text('Faded', 'Quarter black copy', { color: '#00000040', x: 20, y: 20 }),

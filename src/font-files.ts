@@ -35,10 +35,14 @@ export function installFonts() {
 
 export function usedFaces(element: HTMLElement): Face[] {
   const used = new Map<string, Face>()
+  const inherited = (node: HTMLElement, read: (style: CSSStyleDeclaration) => string) => {
+    for (let at: HTMLElement | null = node; at; at = at === element ? null : at.parentElement) if (read(at.style)) return read(at.style)
+    return ''
+  }
   for (const node of [element, ...element.querySelectorAll<HTMLElement>('[style]')]) {
-    const family = findFont(node.style.fontFamily.split(',')[0] ?? '')
+    const family = findFont(inherited(node, style => style.fontFamily).split(',')[0] ?? '')
     if (!family) continue
-    const style = node.style.fontStyle === 'italic' && fontInfo(family).italic ? 'italic' : 'normal'
+    const style = inherited(node, style => style.fontStyle) === 'italic' && fontInfo(family).italic ? 'italic' : 'normal'
     used.set(`${family} ${style}`, { family, style })
   }
   return [...used.values()]

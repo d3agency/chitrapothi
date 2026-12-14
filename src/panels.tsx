@@ -3,6 +3,7 @@ import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEn
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
+import { retext } from './rich-text'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
 import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, textTransforms, sideKeys, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
@@ -529,7 +530,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
             {layer.layout !== 'free' && <>
               <div className="pair">
                 <Value label="Gap" value={layer.gap} max={2000} onChange={gap => patch({ gap })}/>
-                <Choice label="Align" value={layer.align} options={['start', 'center', 'end']} onChange={align => patch({ align })}/>
+                <Choice label="Align" value={layer.align} options={['start', 'center', 'end', 'baseline']} onChange={align => patch({ align })}/>
               </div>
               <Split key={layer.id} title="Padding" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Pad top', 'Pad right', 'Pad bottom', 'Pad left']}
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
@@ -540,7 +541,11 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           {layer.kind === 'text' && <section>
             <h3>Typography</h3>
             <textarea aria-label="Content" rows={3} maxLength={50000} value={layer.text}
-              onChange={e => { live.begin(); patch({ text: e.target.value }) }}
+              onChange={e => {
+                live.begin()
+                const text = e.target.value
+                session.modify(item => { if (item.kind === 'text') retext(item, text) }, pending.current)
+              }}
               onBlur={() => live.end()}
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
