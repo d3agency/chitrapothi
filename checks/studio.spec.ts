@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
+import { importHtml } from '../server/html'
 import { fontFamilies } from '../src/fonts'
 import { newFrame, newText } from '../src/model'
 
@@ -422,6 +423,68 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
   await offline.context().setOffline(false)
   await offline.close()
   expect(remote).toEqual([])
+})
+
+test('underline and strikethrough styles round-trip from the inspector to canvas, ZIP and HTML', async ({ studio: page }, info) => {
+  await open(page, true)
+  const price = page.locator('.plane').getByText('$24')
+  await price.click()
+  const underline = page.getByTitle('Underline', { exact: true })
+  const strike = page.getByTitle('Strikethrough', { exact: true })
+  const before = await price.evaluate(node => getComputedStyle(node).textDecoration)
+  await underline.click()
+  await expect(underline).toHaveAttribute('aria-pressed', 'true')
+  await expect(price).toHaveCSS('text-decoration', before.replace(/^none/, 'underline'))
+  await strike.click()
+  await expect(price).toHaveCSS('text-decoration-line', 'underline line-through')
+  await underline.click()
+  await expect(price).toHaveCSS('text-decoration-line', 'line-through')
+  await underline.click()
+  await page.getByText('Line style', { exact: true }).click()
+  await page.getByLabel('Style', { exact: true }).selectOption('wavy')
+  const lineColor = page.locator('label.color', { hasText: 'Line color' }).locator('input:not([type="color"])')
+  await lineColor.fill('#ff0000')
+  await lineColor.press('Enter')
+  await setNumber(page, 'Thickness', 2)
+  await setNumber(page, 'Offset', 3)
+  const expected = {
+    'text-decoration-line': 'underline line-through', 'text-decoration-style': 'wavy',
+    'text-decoration-color': 'rgb(255, 0, 0)', 'text-decoration-thickness': '2px', 'text-underline-offset': '3px',
+  }
+  for (const [name, value] of Object.entries(expected)) await expect(price).toHaveCSS(name, value)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  await page.locator('.tree').getByText('Pricing card').click()
+  await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'HTML + CSS' }).click()
+  const zip = unzipSync(await readFile(await (await download).path()))
+  const html = new TextDecoder().decode(zip['index.html'])
+  const offline = await page.context().newPage()
+  await offline.setContent(html)
+  const exported = offline.getByText('$24')
+  for (const [name, value] of Object.entries(expected)) await expect(exported).toHaveCSS(name, value)
+  const imported = importHtml(await exported.evaluate(node => node.outerHTML))
+  expect(imported.warnings.filter(warning => /decoration|underline/.test(warning))).toEqual([])
+  const [wrapper] = imported.layers
+  const layer = wrapper?.kind === 'frame' ? wrapper.children[0] : wrapper
+  expect(layer).toMatchObject({
+    kind: 'text', text: '$24', decoration: 'underline line-through', decorationStyle: 'wavy',
+    decorationColor: '#ff0000', decorationThickness: 2, underlineOffset: 3,
+  })
+  await offline.close()
+
+  await price.click()
+  await page.getByText('Line style', { exact: true }).click()
+  const thickness = page.getByRole('spinbutton', { name: 'Thickness', exact: true })
+  await thickness.fill('')
+  await thickness.press('Enter')
+  await expect(thickness).toHaveValue('')
+  await expect(price).toHaveCSS('text-decoration-thickness', 'auto')
+  await page.getByRole('button', { name: 'Use text color' }).click()
+  await expect(price).toHaveCSS('text-decoration-color', await price.evaluate(node => getComputedStyle(node).color))
+  await page.keyboard.press('Meta+z')
+  await expect(price).toHaveCSS('text-decoration-color', 'rgb(255, 0, 0)')
 })
 
 test('inspector fields preview while typing and scrubbing, and undo as one step', async ({ studio: page }) => {
