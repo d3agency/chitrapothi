@@ -99,7 +99,7 @@ The command prints which changed file triggered each test. Pass `--dry-run` to s
 
 To recount, run `node --test server/*.test.ts`, `npx playwright test -c studio.config.ts --list`, and `npx playwright test --grep-invert @measure --list`.
 
-On 14 December 2026, with document format migrations added on top of `7095cbd`, all 89 tests passed on macOS 26.6.2 (Apple M5, Chrome 159.0.8154.58).
+On 14 December 2026, with document format migrations added on top of `a1e3e55`, all 89 tests passed on macOS 26.6.2 (Apple M5, Chrome 159.0.8154.58).
 
 The tests use desktop Chrome. To run them, and the server's screenshots, with another Chrome or Chromium binary, set `CHROME_PATH` to its executable. GitHub Actions runs `npm test` on every push and pull request with Playwright's Chromium, and uploads `test-results/` with traces when a test fails.
 
