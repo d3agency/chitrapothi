@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Check, MessageCircle, RotateCcw, Trash2, X } from 'lucide-react'
 import { planeBox, type Camera } from './geometry'
+import type { SetCamera } from './camera'
 import type { Design } from './model'
 import { identity, rememberIdentity, RequestError, useFeed, type Anchor, type Channel, type Comment, type Feed, type Thread } from './threads'
 
@@ -95,40 +96,52 @@ export function useComments(channel: Channel, onFeed?: (feed: Feed) => void) {
 
 export type Comments = ReturnType<typeof useComments>
 
+function contains(layers: Design['layers'], ids: Set<string>, found = new Set<string>()) {
+  for (const layer of layers) {
+    if (ids.has(layer.id)) found.add(layer.id)
+    if (layer.kind === 'frame') contains(layer.children, ids, found)
+  }
+  return found
+}
+
 function usePlaces(anchors: [string, Anchor][], plane: RefObject<HTMLDivElement | null>, zoom: number, design: Design) {
   const [places, setPlaces] = useState(new Map<string, Place>())
   const key = JSON.stringify(anchors)
+  const scale = useRef(zoom)
+  scale.current = zoom
   useLayoutEffect(() => {
     const root = plane.current
     if (!root) return
     let live = true
+    const ids = new Set(anchors.flatMap(([, anchor]) => anchor.layer ? [anchor.layer] : []))
+    const nodes = new Map<string, HTMLElement>()
+    if (ids.size) root.querySelectorAll<HTMLElement>('[data-id]').forEach(el => { if (ids.has(el.dataset.id ?? '')) nodes.set(el.dataset.id ?? '', el) })
+    const existing = nodes.size === ids.size ? ids : contains(design.layers, ids)
     const measure = () => {
       if (!live) return
       const next = new Map<string, Place>()
       for (const [id, anchor] of anchors) {
-        const box = anchor.layer ? planeBox(anchor.layer, root, zoom) : undefined
+        const box = anchor.layer && nodes.has(anchor.layer) ? planeBox(anchor.layer, root, scale.current) : undefined
         next.set(id, box
           ? { x: box.x + anchor.fx * box.w, y: box.y + anchor.fy * box.h, detached: false }
-          : { x: anchor.x, y: anchor.y, detached: anchor.layer !== null })
+          : { x: anchor.x, y: anchor.y, detached: anchor.layer !== null && !existing.has(anchor.layer) })
       }
       setPlaces(prev => JSON.stringify([...prev]) === JSON.stringify([...next]) ? prev : next)
     }
     measure()
     const observer = new ResizeObserver(measure)
-    const ids = new Set(anchors.map(([, anchor]) => anchor.layer))
-    root.querySelectorAll<HTMLElement>('[data-id]').forEach(el => {
-      if (ids.has(el.dataset.id ?? null) || el.parentElement === root) observer.observe(el)
-    })
+    for (const el of root.children) observer.observe(el)
+    for (const el of nodes.values()) if (el.parentElement !== root) observer.observe(el)
     void document.fonts.ready.then(measure)
     return () => {
       live = false
       observer.disconnect()
     }
-  }, [key, plane, zoom, design])
+  }, [key, plane, design])
   return places
 }
 
-type Overlay = { comments: Comments; plane: RefObject<HTMLDivElement | null>; camera: Camera; setCamera: (camera: Camera) => void; design: Design }
+type Overlay = { comments: Comments; plane: RefObject<HTMLDivElement | null>; camera: Camera; setCamera: SetCamera; design: Design }
 
 export function CommentOverlay({ comments, plane, camera, setCamera, design }: Overlay) {
   const { zoom } = camera
@@ -136,6 +149,7 @@ export function CommentOverlay({ comments, plane, camera, setCamera, design }: O
   if (comments.draft) anchors.push(['draft', comments.draft])
   const places = usePlaces(anchors, plane, zoom, design)
   const screen = (place: Place) => ({ left: camera.x + place.x * zoom, top: camera.y + place.y * zoom })
+  const local = (place: Place) => ({ translate: `${place.x * zoom}px ${place.y * zoom}px` })
   const current = comments.draft ? places.get('draft') : comments.open ? places.get(comments.open) : undefined
   const cameraRef = useRef(camera)
   cameraRef.current = camera
@@ -149,11 +163,12 @@ export function CommentOverlay({ comments, plane, camera, setCamera, design }: O
   }, [comments.reveal])
 
   return <>
+    <div className="overlay" style={{ transform: `translate(${camera.x}px,${camera.y}px)` }}>
     {comments.visible.map(thread => {
       const place = places.get(thread.id)
       if (!place) return null
       const classes = ['pin', thread.role, thread.resolved && 'resolved', place.detached && 'detached', comments.open === thread.id && 'open']
-      return <button key={thread.id} className={classes.filter(Boolean).join(' ')} style={screen(place)} data-thread={thread.id}
+      return <button key={thread.id} className={classes.filter(Boolean).join(' ')} style={local(place)} data-thread={thread.id}
         aria-label={`Comment by ${thread.name}`} aria-pressed={comments.open === thread.id}
         title={place.detached ? detachedNote : `${thread.name}: ${thread.body.split('\n')[0]}`}
         onPointerDown={event => event.stopPropagation()}
@@ -161,7 +176,8 @@ export function CommentOverlay({ comments, plane, camera, setCamera, design }: O
         <span>{thread.name.slice(0, 1).toUpperCase()}</span>
       </button>
     })}
-    {comments.draft && current && <span className="pin draft" style={screen(current)} aria-hidden="true"><span>+</span></span>}
+    {comments.draft && current && <span className="pin draft" style={local(current)} aria-hidden="true"><span>+</span></span>}
+    </div>
     {current && (comments.draft || comments.active) &&
       <ThreadCard comments={comments} at={screen(current)} detached={current.detached} plane={plane}/>}
   </>
@@ -217,7 +233,7 @@ function ThreadCard({ comments, at, detached, plane }: { comments: Comments; at:
     if (await comments.post(body, name.trim(), email.trim())) setBody('')
   }
 
-  return <form ref={card} className="thread-card" style={{ left, top, width }} role="dialog"
+  return <form ref={card} className="thread-card" style={{ transform: `translate(${left}px,${top}px)`, width }} role="dialog"
     aria-label={thread ? `Thread by ${thread.name}` : 'New comment'}
     onPointerDown={event => event.stopPropagation()} onSubmit={submit}
     onKeyDown={event => {

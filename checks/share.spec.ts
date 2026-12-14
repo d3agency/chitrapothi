@@ -235,6 +235,16 @@ test('pins follow their layer through reflow and zoom, detach when it is deleted
   await expect(owner.locator('.pin')).not.toHaveClass(/detached/)
   await placedOn(owner, price(owner), at)
   await expect(guest.locator('.pin')).not.toHaveClass(/detached/, live)
+
+  await owner.keyboard.press('v')
+  await price(owner).click()
+  const row = owner.locator('.tree .layer-row.chosen')
+  await row.hover()
+  await row.getByTitle('Hide', { exact: true }).click()
+  await expect(price(owner)).toHaveCount(0)
+  await owner.keyboard.press('c')
+  await expect(owner.locator('.pin')).toHaveCount(1)
+  await expect(owner.locator('.pin')).not.toHaveClass(/detached/)
 })
 
 test('turning comments off hides them from the guest, and revoking ends the link', async ({ owner, visit }) => {

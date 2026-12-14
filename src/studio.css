@@ -169,7 +169,8 @@ body { margin: 0; }
   text-align: center;
 }
 .stage kbd { font: inherit; border: 1px solid #dadade; background: white; border-radius: 5px; padding: 2px 6px; }
-.frame-label { position: absolute; color: #686a75; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+.frame-label { position: absolute; left: 0; top: 0; color: #686a75; font-size: 12px; cursor: pointer; white-space: nowrap; pointer-events: auto; }
 .frame-label:hover { color: var(--blue); }
 .selection, .guide, .drop-target, .slot { position: absolute; pointer-events: none; }
 .ghosts { position: absolute; inset: 0; transform-origin: top left; pointer-events: none; }
@@ -309,9 +310,9 @@ body { margin: 0; }
   background: #e5484d; color: white; font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; pointer-events: none;
 }
 .studio .pin {
-  position: absolute; width: 28px; height: 28px; padding: 0; transform: translate(0, -100%);
+  position: absolute; left: 0; top: 0; width: 28px; height: 28px; padding: 0; transform: translate(0, -100%);
   border-radius: 14px 14px 14px 3px; background: var(--blue); color: white; font-size: 12px; font-weight: 600;
-  box-shadow: 0 0 0 2px white, 0 3px 10px #14142440; z-index: 1; transition: transform .12s;
+  box-shadow: 0 0 0 2px white, 0 3px 10px #14142440; z-index: 1; transition: transform .12s; pointer-events: auto;
 }
 .studio .pin:hover:not(:disabled) { background: #2559e0; transform: translate(0, -100%) scale(1.08); transform-origin: bottom left; }
 .studio .pin.owner { background: #23232b; }
@@ -321,7 +322,7 @@ body { margin: 0; }
 .studio .pin.open { box-shadow: 0 0 0 2px white, 0 0 0 4px var(--blue), 0 3px 10px #14142440; z-index: 2; }
 .studio .pin.draft { display: flex; align-items: center; justify-content: center; background: white; color: var(--blue); box-shadow: 0 0 0 2px var(--blue), 0 3px 10px #14142440; pointer-events: none; }
 .thread-card {
-  position: absolute; z-index: 3; display: grid; gap: 0; max-height: calc(100% - 16px); grid-template-rows: auto auto minmax(0, 1fr) auto;
+  position: absolute; left: 0; top: 0; z-index: 3; display: grid; gap: 0; max-height: calc(100% - 16px); grid-template-rows: auto auto minmax(0, 1fr) auto;
   background: white; border-radius: 12px; box-shadow: 0 10px 34px #16162a26, 0 0 0 1px #1818270f; cursor: default; user-select: text;
 }
 .thread-head { display: flex; align-items: center; gap: 2px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
