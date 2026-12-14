@@ -50,6 +50,7 @@ examples/
 ## Type
 
 - At most **2 font families** per example. A monospace face counts as one. Choose them from the bundled families in [src/fonts.ts](../src/fonts.ts), and use only weights the family ships.
+- Use only characters the bundled fonts cover (the Latin subset). A symbol such as ✓ falls back to a system font, which looks different on every platform and in every export. Use an icon instead.
 - Each example uses **one type scale of at most 7 sizes**, from display to caption. Body text is 14 to 16 px in apps and 16 to 18 px on marketing pages. Nothing is smaller than 12 px, except uppercase labels at 11 px.
 - At most 3 weights per example: 400 for body, 500 for UI labels, and 600 or 700 for headings and buttons.
 - Line height is 1.4 to 1.6 for body text and 1.1 to 1.3 for headings of 24 px and up.

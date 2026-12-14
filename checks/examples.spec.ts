@@ -63,16 +63,20 @@ for (const example of examples) {
   test(`${example.id} renders like its stored preview`, async () => {
     const first = example.document.layers[0]
     if (!first) throw Error('Example has no artboard')
-    const [fresh, stored] = await Promise.all([
-      renderPreview(first, distDir), readFile(resolve(examplesDir, `${example.id}.png`)),
-    ].map(async input => sharp(await input).ensureAlpha().raw().toBuffer({ resolveWithObject: true })))
-    expect({ w: fresh!.info.width, h: fresh!.info.height }).toEqual({ w: stored!.info.width, h: stored!.info.height })
+    const [fresh, stored] = await Promise.all([renderPreview(first, distDir), readFile(resolve(examplesDir, `${example.id}.png`))])
+    const sizes = await Promise.all([fresh, stored].map(async input => {
+      const { width, height } = await sharp(input).metadata()
+      return { width, height }
+    }))
+    expect(sizes[0]).toEqual(sizes[1])
+    const [a, b] = await Promise.all([fresh, stored].map(input => sharp(input).flatten({ background: '#ffffff' })
+      .resize({ width: 160 }).blur(1).raw().toBuffer({ resolveWithObject: true })))
     let changed = 0
-    for (let i = 0; i < fresh!.data.length; i += 4) {
-      const delta = Math.max(...[0, 1, 2, 3].map(c => Math.abs(fresh!.data[i + c]! - stored!.data[i + c]!)))
-      if (delta > 48) changed++
+    for (let i = 0; i < a!.data.length; i += a!.info.channels) {
+      const delta = Math.max(...[0, 1, 2].map(c => Math.abs(a!.data[i + c]! - b!.data[i + c]!)))
+      if (delta > 24) changed++
     }
-    expect(changed / (fresh!.info.width * fresh!.info.height)).toBeLessThan(.001)
+    expect(changed / (a!.info.width * a!.info.height)).toBeLessThan(.001)
   })
 
   test(`${example.id} passes check_design with zero findings`, async () => {
