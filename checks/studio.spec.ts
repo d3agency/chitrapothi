@@ -8,7 +8,7 @@ import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
-import { assetIds, exampleDocument } from '../src/examples'
+import { artboards, assetIds, exampleDocument, examples } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
 import { formatVersion, newFrame, newRect, newText, type Layer } from '../src/model'
 
@@ -129,13 +129,14 @@ test('create a file from an example in the gallery with its bundled preview and 
   await expect(page.getByRole('link', { name: 'Pricing card' })).toBeVisible()
 })
 
-test('create a file from an example that uses icons and the canvas draws every bundled icon', async ({ studio: page }) => {
-  const icons = assetIds(exampleDocument('design-system'))
-  expect(icons.length).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Design system 1440 × 4067', exact: true }).click()
+test('create a file from an example that ships image assets and the canvas draws every bundled image', async ({ studio: page }) => {
+  const example = examples.find(({ id }) => id === 'product-checkout')!
+  const images = assetIds(exampleDocument(example.id))
+  expect(images.length).toBeGreaterThan(0)
+  await page.getByRole('button', { name: `${example.name} ${artboards(example).map(({ w, h }) => `${w} × ${h}`).join(', ')}`, exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Saved')
-  for (const id of icons) {
+  for (const id of images) {
     const image = page.locator(`.plane img[src="/api/assets/${id}"]`).first()
     await image.scrollIntoViewIfNeeded()
     await expect(image).toHaveJSProperty('complete', true)
@@ -260,6 +261,27 @@ test('free layers become a flex row, reorder by drag and return to free layout',
   await page.keyboard.press('Escape')
   await layout.selectOption('free')
   expect((await rect(text)).x).toBe(504)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+
+test('baseline align lines up text of different sizes in a row, and undo restores center', async ({ studio: page }) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  const baseline = (text: string) => plane.getByText(text, { exact: true }).evaluate(node => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const box = range.getBoundingClientRect()
+    return box.bottom - parseFloat(getComputedStyle(node).fontSize) * 0.2421875
+  })
+  await page.locator('.tree').getByText('Price', { exact: true }).click()
+  const align = page.getByLabel('Align', { exact: true })
+  await expect(align).toHaveValue('center')
+  expect(Math.abs(await baseline('$24') - await baseline('per month, billed yearly'))).toBeGreaterThan(3)
+  await align.selectOption('baseline')
+  await expect.poll(async () => Math.abs(await baseline('$24') - await baseline('per month, billed yearly'))).toBeLessThan(.5)
+  await page.getByTitle('Undo', { exact: true }).click()
+  await expect(align).toHaveValue('center')
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 
@@ -1409,5 +1431,97 @@ test('select a word on canvas, Cmd+B bolds only that word, and undo reverts it i
   await expect(bold).toHaveCSS('font-weight', '700')
   await page.getByLabel('Content', { exact: true }).fill('Priority help, replies within 4 hours\nall day')
   await expect(bold).toHaveCSS('font-weight', '700')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+
+test('panning and zooming a file with 80 artboards and 16,000 layers runs little script per frame', async ({ studio: page }) => {
+  test.setTimeout(60_000)
+  const layers = Array.from({ length: 80 }, (_, i) => {
+    const board = { ...newFrame(`Page ${i + 1}`), layout: 'column' as const, x: i * 1560, w: 1440, h: 2400, padding: 24, gap: 12 }
+    board.children = Array.from({ length: 40 }, (_, j) => {
+      const card = { ...newFrame(`Card ${j + 1}`), layout: 'row' as const, w: 1392, h: 44, padding: 8, gap: 8 }
+      card.children = Array.from({ length: 4 }, (_, k) => newText(`Item ${k + 1}`, 16))
+      return card
+    })
+    return board
+  })
+  const origin = new URL(page.url()).origin
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Large file', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator('[data-id]')).toHaveCount(16080)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const scriptSeconds = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration')?.value ?? 0
+  const frames = 30
+  const scriptPerFrame = async (zoom: boolean) => {
+    const start = await scriptSeconds()
+    await page.evaluate(async ([zoom, frames]) => {
+      const stage = document.querySelector('.stage')
+      if (!stage) throw new Error('Missing canvas')
+      const { x, y, width, height } = stage.getBoundingClientRect()
+      for (let i = 0; i < frames; i++) {
+        await new Promise(done => requestAnimationFrame(done))
+        stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x + width / 2, clientY: y + height / 2,
+          ctrlKey: zoom, deltaX: zoom ? 0 : 6, deltaY: zoom ? -4 : 10 }))
+      }
+      await new Promise(done => requestAnimationFrame(done))
+    }, [zoom, frames] as const)
+    return (await scriptSeconds() - start) * 1000 / frames
+  }
+  const before = await plane.getAttribute('style')
+  expect(await scriptPerFrame(false)).toBeLessThan(25)
+  const panned = await plane.getAttribute('style')
+  expect(panned).not.toEqual(before)
+  expect(await scriptPerFrame(true)).toBeLessThan(25)
+  expect(await plane.getAttribute('style')).not.toEqual(panned)
+})
+
+test('the layer tree unfolds to a canvas selection, folds, and dims and locks descendants', async ({ studio: page }) => {
+  const text = (value: string) => ({ ...newText(value, 20), name: 'Text' })
+  const frame = (name: string, children: ReturnType<typeof newFrame>['children']) =>
+    ({ ...newFrame(name), layout: 'column' as const, width: 'fit' as const, height: 'fit' as const, padding: 12, children })
+  const board = { ...newFrame('Board'), w: 600, h: 400 }
+  board.children = [{ ...frame('Section', [frame('Group', [frame('Card', [text('Deep text')])]), text('Side note')]), x: 40, y: 40 }]
+  const origin = new URL(page.url()).origin
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Nested', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [board] })
+  await page.goto(`${origin}/#file/${id}`)
+  const tree = page.locator('.tree')
+  const row = (name: string) => tree.locator('.layer-row').filter({ has: page.getByText(name, { exact: true }) })
+  await expect(row('Card')).toHaveCount(1)
+  await expect(row('Deep text')).toHaveCount(0)
+
+  await page.locator('.plane').getByText('Deep text', { exact: true }).click()
+  await expect(tree.locator('.chosen .layer-name')).toHaveText('Deep text')
+  await row('Card').getByTitle('Toggle children').click()
+  await expect(row('Deep text')).toHaveCount(0)
+  await row('Card').getByTitle('Toggle children').click()
+  await expect(row('Deep text')).toHaveClass(/chosen/)
+
+  await row('Section').hover()
+  await row('Section').getByTitle('Hide', { exact: true }).click()
+  for (const name of ['Section', 'Group', 'Card', 'Deep text', 'Side note']) await expect(row(name)).toHaveClass(/dim/)
+  await expect(row('Board')).not.toHaveClass(/dim/)
+  await expect(page.locator('.plane').getByText('Side note')).toHaveCount(0)
+  await page.keyboard.press('Meta+z')
+  await expect(tree.locator('.layer-row.dim')).toHaveCount(0)
+
+  await row('Board').hover()
+  await row('Board').getByTitle('Lock', { exact: true }).click()
+  for (const name of ['Section', 'Card', 'Side note']) await expect(row(name).getByTitle(/^(Lock|Unlock|Hide|Show)$/)).toHaveCount(0)
+  await row('Board').getByTitle('Unlock', { exact: true }).click()
+  await expect(row('Card').getByTitle('Lock', { exact: true })).toHaveCount(1)
   await expect(page.getByRole('status')).toHaveText('Saved')
 })

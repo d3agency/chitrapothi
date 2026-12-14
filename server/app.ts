@@ -11,6 +11,7 @@ import { oauth, OAuthError } from './oauth.ts'
 import { liveEditors } from './live.ts'
 import { handleMcp } from './mcp.ts'
 import { closeRenderer } from './render.ts'
+import { shareApi } from './share.ts'
 
 type Options = {
   dataDir: string
@@ -92,11 +93,13 @@ export function createApp(options: Options) {
   const files = fileApi(sql, now)
   const connections = oauth(sql, now)
   const live = liveEditors(sql, now)
+  const shares = shareApi(sql, now)
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const { secure, localSetup, origin } = checkOrigin(req, options)
     const method = req.method ?? ''
     const path = req.url?.split('?')[0] ?? ''
+    const seen = new URL(req.url ?? '/', 'http://app').searchParams.get('seen')
     if (path === '/mcp') {
       const header = req.headers.authorization
       const agent = connections.authenticate(origin, header)
@@ -135,12 +138,19 @@ export function createApp(options: Options) {
       if (setup && !localSetup) throw new HttpError(403, 'Set the password on localhost.')
       return json(res, await auth.authenticate(req, res, setup, secure))
     }
+    if (path.startsWith('/api/share/')) {
+      const reply = await shares.guest(req, path, seen)
+      if (reply.image) return res.writeHead(200, { 'Content-Type': reply.image.mime }).end(reply.image.data)
+      return json(res, reply.json)
+    }
 
     const session = auth.session(req)
     if (!session) throw new HttpError(401, 'Sign in first.')
     if (method === 'GET') {
       if (path === '/api/connections') return json(res, connections.manage(method))
       if (path === '/api/files') return json(res, files.list())
+      const shared = shares.read(path, seen)
+      if (shared) return json(res, shared)
       const id = /^\/api\/assets\/([a-f0-9]{64})$/.exec(path)?.[1]
       if (id) {
         const asset = sql.get`SELECT mime, data FROM assets WHERE id = ${id}`
@@ -170,6 +180,8 @@ export function createApp(options: Options) {
       z.strictObject({}).parse(input)
       return json(res, auth.logout(res, session, secure))
     }
+    const shared = shares.write(method, path, input)
+    if (shared) return json(res, shared)
     return json(res, files.write(method, path, session, input))
   }
 
@@ -178,6 +190,7 @@ export function createApp(options: Options) {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     res.setHeader('Content-Security-Policy', "default-src 'self'; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
     handle(req, res).catch(error => {
       req.resume()

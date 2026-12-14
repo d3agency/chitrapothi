@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
 import { newFrame, newIcon, newRect, newText } from './model'
 import { Session } from './session'
 import { LayerView, type Content } from './layers'
 import { moveSelection, noHint, type Hint, type Pointer } from './move'
+import type { Anchor } from './threads'
 
-export type Tool = 'select' | 'frame' | 'rect' | 'text' | 'icon' | 'pan'
+export type Tool = 'select' | 'frame' | 'rect' | 'text' | 'icon' | 'pan' | 'comment'
 type Props = {
   session: Session
   plane: React.RefObject<HTMLDivElement | null>
@@ -17,6 +18,8 @@ type Props = {
   zoomAt: (zoom: number, point: Point) => void
   upload: (file: File, location?: Point) => void
   menu: (id: string, at: Point) => void
+  onComment?: (anchor: Anchor) => void
+  children?: ReactNode
 }
 
 type Drag = {
@@ -28,7 +31,7 @@ type Drag = {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const pointer = (e: Pointer): Pointer => ({ clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey })
 
-export function Stage({ session, plane, camera, setCamera, tool, setTool, space, zoomAt, upload, menu }: Props) {
+export function Stage({ session, plane, camera, setCamera, tool, setTool, space, zoomAt, upload, menu, onComment, children }: Props) {
   const { zoom } = camera
   const [editing, setEditing] = useState<string>()
   const [hint, setHint] = useState<Hint>(noHint)
@@ -55,9 +58,11 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     }
     measure()
     const observer = new ResizeObserver(measure)
-    root.querySelectorAll('[data-id]').forEach(el => {
-      if (selection.includes(el.getAttribute('data-id') ?? '') || el.parentElement === root) observer.observe(el)
-    })
+    for (const el of root.children) observer.observe(el)
+    for (const id of selection) {
+      const node: Element | null = root.querySelector(`[data-id="${id}"]`)
+      if (node && node.parentElement !== root) observer.observe(node)
+    }
     return () => observer.disconnect()
   }, [plane, selection, design, zoom, editing])
 
@@ -131,6 +136,32 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       capture({
         move: e => setCamera({ ...camera, x: camera.x + e.clientX - event.clientX, y: camera.y + e.clientY - event.clientY }),
         end: cancel => { if (cancel) setCamera(camera) },
+      })
+      return
+    }
+    if (tool === 'comment') {
+      const rect = root.getBoundingClientRect()
+      const at = { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom }
+      const layer = target.closest<HTMLElement>('.plane [data-id]')?.dataset.id
+      const box = layer && session.entries.has(layer) ? planeBox(layer, root, zoom) : undefined
+      const fraction = (value: number) => Math.min(1, Math.max(0, Math.round(value * 10000) / 10000))
+      let moved = false
+      capture({
+        move(e) {
+          const dx = e.clientX - event.clientX
+          const dy = e.clientY - event.clientY
+          moved ||= Math.hypot(dx, dy) >= 4
+          if (moved) setCamera({ ...camera, x: camera.x + dx, y: camera.y + dy })
+        },
+        end(cancel) {
+          if (cancel && moved) setCamera(camera)
+          if (cancel || moved) return
+          onComment?.({
+            layer: box && layer ? layer : null,
+            fx: box?.w ? fraction((at.x - box.x) / box.w) : 0, fy: box?.h ? fraction((at.y - box.y) / box.h) : 0,
+            x: Math.round(at.x * 100) / 100, y: Math.round(at.y * 100) / 100,
+          })
+        },
       })
       return
     }
@@ -232,6 +263,10 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     action?.end(cancel)
   }
 
+  const finishing = useRef(finish)
+  finishing.current = finish
+  const onFinish = useCallback((value: Content) => finishing.current(value), [])
+
   function finish({ text, runs }: Content) {
     const active = editing ? session.entries.get(editing)?.layer : undefined
     if (editing && active?.kind === 'text' && (text !== active.text || JSON.stringify(runs) !== JSON.stringify(active.runs))) session.change(entries => {
@@ -275,7 +310,7 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       if (layer && layer.kind === 'frame') session.select(layer.children.find(child => !child.hidden)?.id ?? layer.id)
     }}>
     <div className="plane" ref={plane} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}>
-      {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editing} finish={finish}/>)}
+      {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editing} finish={onFinish}/>)}
     </div>
     <div className="ghosts" ref={ghosts} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}/>
     {!design.layers.length && <div className="empty">Draw a frame with <kbd>F</kbd> to get started</div>}
@@ -292,5 +327,6 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
         <span key={dir} data-handle={dir} className={`handle ${dir}`} style={{ cursor: `${dir}-resize` }}/>)}
       <span className="dimensions">{Math.round(shown.w)} × {Math.round(shown.h)}</span>
     </div>}
+    {children}
   </div>
 }

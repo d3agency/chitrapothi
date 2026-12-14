@@ -15,9 +15,10 @@ examples/
 ```
 
 - **ID.** Lowercase kebab-case that names the screen, not the fictional brand: `pricing-card`, `analytics-dashboard`, `design-system`. An ID never changes after it ships, because files and agents refer to it.
-- **Document.** `<id>.json` is a plain Chitrapothi document at the current format, `{ "version": 2, "layers": [...] }`, that passes `parseDesign` in [src/model.ts](../src/model.ts). `npm run examples` rewrites every example at the current format when the format changes. Store it as JSON with 2-space indentation so diffs stay readable. It holds no metadata; that lives in the registry.
+- **Document.** `<id>.json` is a plain Chitrapothi document at the current format (`formatVersion`), `{ "version": <formatVersion>, "layers": [...] }`, that passes `parseDesign` in [src/model.ts](../src/model.ts). `npm run examples` rewrites every example at the current format when the format changes. Store it as JSON with 2-space indentation so diffs stay readable. It holds no metadata; that lives in the registry.
 - **Layer IDs.** The stored IDs are stable so tests can refer to layers. Creating a file from an example gives every layer a fresh ID.
-- **Images.** A layer uses `sunset` or an asset hash. The bytes of each hash are in `assets/<sha256>.png`, `.jpg` or `.webp`, and the file name is the SHA-256 of the bytes. Icons from `create_icon` are assets too. No remote URLs.
+- **Icons.** Icons are icon layers (`<svg data-icon="name">` in `write_html`, or `kind: "icon"`), so their color and stroke stay editable. No example ships an icon as a PNG; `assets/` is for photos and illustrations.
+- **Images.** An image layer uses `sunset` or an asset hash. The bytes of each hash are in `assets/<sha256>.png`, `.jpg` or `.webp`, and the file name is the SHA-256 of the bytes. No remote URLs.
 - **Preview.** `<id>.png` is the first artboard rendered at 2x by headless Chrome through [server/render.ts](../server/render.ts), then resized to 640 px wide. Keep it under 250 KB. Never edit it by hand.
 - **Generated sizes.** Run `npm run examples` whenever a document changes. It renders every example, writes the rendered width and height into each layer that fits or fills, and regenerates the previews. The stored sizes are what the gallery lists and what agents read in `get_tree`.
 - **Size.** Keep `<id>.json` under 1 MiB. The previews are bundled into the editor so the gallery works offline.
@@ -37,7 +38,7 @@ examples/
 - Frames that hold content are `height: fit`. Fixed sizes are for artboards, images, icons, dividers, and controls with a set height.
 - Positions and sizes are whole pixels.
 - Nothing is clipped or overflows its frame by accident. Check with `get_screenshot` and `inspect_layout`.
-- No empty wrapper frames: a frame with one child and no fill, border, padding or radius of its own is removed.
+- No empty wrapper frames: a frame with one child and no fill, border, padding, radius or fixed size of its own is removed. A table cell that sets its column's width is not a wrapper.
 
 ## Spacing
 

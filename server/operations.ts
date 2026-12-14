@@ -92,7 +92,7 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
   'Children of row/column frames: position (flow/absolute); absolute ones use x, y from the parent\'s padding box. Absolute and free-layout children: right, bottom (px, replace x or y; null clears). ' +
   'Frames and rects: fill, border, stroke (px, or {top,right,bottom,left}), borderStyle (solid/dashed), radius (px, or {tl,tr,br,bl}), transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
-  'Frames: layout (free/row/column), clip (default true; false shows overflow such as shadows and badges), gap, padding (px, or {top,right,bottom,left}), align (start/center/end), justify, children (same layer array). ' +
+  'Frames: layout (free/row/column), clip (default true; false shows overflow such as shadows and badges), gap, padding (px, or {top,right,bottom,left}), align (start/center/end/baseline), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
   'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis), ' +

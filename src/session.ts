@@ -1,4 +1,4 @@
-import { duplicate, indexDesign, maxDepth, type Design, type Entry, type Layer } from './model'
+import { duplicate, indexDesign, maxDepth, reuse, type Design, type Entry, type Layer } from './model'
 
 export type Snapshot = { document: Design; selection: string[] }
 type Change = (entries: Map<string, Entry>, design: Design) => string[] | void
@@ -48,7 +48,8 @@ export class Session {
   }
 
   receive(steps: Design[], selection?: string[]) {
-    for (const document of steps) {
+    for (const step of steps) {
+      const document = reuse(step, this.current.document)
       if (!this.readOnly) {
         this.past.push(this.current)
         if (this.past.length > 80) this.past.shift()
@@ -66,7 +67,6 @@ export class Session {
 
   commit(before: Snapshot) {
     if (this.readOnly || before.document === this.current.document) return
-    if (JSON.stringify(before.document) === JSON.stringify(this.current.document)) return
     this.past.push(before)
     if (this.past.length > 80) this.past.shift()
     this.future.length = 0
@@ -88,7 +88,7 @@ export class Session {
     const document = structuredClone(before.document)
     const entries = indexDesign(document)
     const selection = action(entries, document) ?? before.selection
-    this.preview({ document, selection })
+    this.preview({ document: reuse(document, before.document), selection })
     if (!start) this.commit(before)
   }
 

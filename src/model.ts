@@ -34,7 +34,7 @@ const surface = box.extend({
 })
 const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
-  align: z.enum(['start', 'center', 'end']), gap: spacing, padding: z.union([spacing, sides]),
+  align: z.enum(['start', 'center', 'end', 'baseline']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
   clip: z.boolean().optional(),
 })
@@ -235,6 +235,32 @@ export function shift(layer: Layer, dx: number, dy: number) {
   else layer.right -= dx
   if (layer.bottom === undefined) layer.y += dy
   else layer.bottom -= dy
+}
+
+export function reuse(next: Design, previous: Design): Design {
+  const layers = reuseLayers(next.layers, previous.layers)
+  return layers === previous.layers ? previous : { ...next, layers }
+}
+
+function reuseLayers(next: Layer[], previous: Layer[]): Layer[] {
+  let before: Map<string, Layer> | undefined
+  const layers = next.map((layer, i) => {
+    const old = previous[i]?.id === layer.id ? previous[i] : (before ??= new Map(previous.map(item => [item.id, item]))).get(layer.id)
+    return old ? reuseLayer(layer, old) : layer
+  })
+  return layers.length === previous.length && layers.every((layer, i) => layer === previous[i]) ? previous : layers
+}
+
+function reuseLayer(next: Layer, previous: Layer): Layer {
+  if (next.kind === 'frame' && previous.kind === 'frame') next.children = reuseLayers(next.children, previous.children)
+  const a: Record<string, unknown> = next
+  const b: Record<string, unknown> = previous
+  for (const key in a) {
+    const value = a[key]
+    if (value !== b[key] && (key === 'children' || typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(b[key]))) return next
+  }
+  for (const key in b) if (!(key in a) && b[key] !== undefined) return next
+  return previous
 }
 
 export function duplicate(source: Layer) {

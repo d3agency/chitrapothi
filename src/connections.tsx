@@ -9,7 +9,7 @@ const connection = z.object({
 })
 const redirect = z.object({ redirect: z.url() })
 
-function Clipboard({ value, label }: { value: string; label: string }) {
+export function Clipboard({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
   return <button type="button" onClick={async () => {
