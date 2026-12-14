@@ -535,7 +535,7 @@ test('underline and strikethrough styles round-trip from the inspector to canvas
   await underline.click()
   await page.getByText('Line style', { exact: true }).click()
   await page.getByLabel('Style', { exact: true }).selectOption('wavy')
-  const lineColor = page.locator('label.color', { hasText: 'Line color' }).locator('input:not([type="color"])')
+  const lineColor = page.locator('label.color', { hasText: 'Line color' }).locator('input.hex')
   await lineColor.fill('#ff0000')
   await lineColor.press('Enter')
   await setNumber(page, 'Thickness', 2)
@@ -715,6 +715,77 @@ test('italic, uppercase and a two-line clamp match on canvas, in PNG and in the 
   }))
   expect(offCanvas).toEqual(onCanvas)
   const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
+test('alpha fills, gradient stops and text colors preview on canvas and match in PNG and the ZIP', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  const content = plane.locator(':scope > div > div')
+  await page.locator('.tree').getByText('Content', { exact: true }).click()
+  const fill = page.locator('label.color', { hasText: 'Fill' })
+  await fill.locator('input.hex').fill('#2f5bea')
+  await fill.locator('input.hex').press('Enter')
+  const alpha = page.getByLabel('Fill alpha', { exact: true })
+  await expect(alpha).toHaveValue('100')
+  await alpha.fill('50')
+  await alpha.press('Enter')
+  await expect(content).toHaveCSS('background-color', 'rgba(47, 91, 234, 0.5)')
+  await expect(fill.locator('input.hex')).toHaveValue('#2f5bea80')
+  await expect(fill.locator('.swatch')).toHaveAttribute('style', /--swatch: #2f5bea80/)
+  await page.keyboard.press('Meta+z')
+  await expect(content).toHaveCSS('background-color', 'rgb(47, 91, 234)')
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(content).toHaveCSS('background-color', 'rgba(47, 91, 234, 0.5)')
+
+  await page.locator('.tree').getByText('Primary button', { exact: true }).click()
+  await page.getByLabel('Background', { exact: true }).selectOption('gradient')
+  await page.getByLabel('To alpha', { exact: true }).fill('0')
+  await page.getByLabel('To alpha', { exact: true }).press('Enter')
+  const button = plane.getByText('Start free trial', { exact: true }).locator('..')
+  await expect(button).toHaveCSS('background-image', 'linear-gradient(135deg, rgb(32, 32, 37), rgba(159, 175, 254, 0))')
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  const title = plane.getByText('Studio Pro', { exact: true })
+  await title.click()
+  await page.getByLabel('Color alpha', { exact: true }).fill('60')
+  await page.getByLabel('Color alpha', { exact: true }).press('Enter')
+  await expect(title).toHaveCSS('color', 'rgba(32, 32, 37, 0.6)')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  await page.locator('.tree').getByText('Pricing card').click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'card.png' : 'card.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const padding = await pixel(saved['PNG 1×']!, 10, 158)
+  for (const [channel, expected] of Object.entries({ r: 151, g: 173, b: 245, a: 255 })) {
+    expect(Math.abs(padding[channel as keyof typeof padding] - expected), channel).toBeLessThanOrEqual(2)
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  await expect(offline.getByText('Studio Pro', { exact: true })).toHaveCSS('color', 'rgba(32, 32, 37, 0.6)')
+  const reference = await offline.locator('body > div').screenshot()
   const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
     sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
   expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])

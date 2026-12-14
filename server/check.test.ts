@@ -118,6 +118,24 @@ test('low-contrast: WCAG AA on the fill below, with large text at 3:1 and text o
   assert.deepEqual(await applyFixes(root, findings, 'low-contrast'), [])
 })
 
+test('low-contrast: alpha in text colors and fills blends with what is below', async () => {
+  const { root, id } = build({ kind: 'frame', name: 'Card', w: 480, h: 280, fill: '#ffffff', children: [
+    text('Faded', 'Quarter black copy', { color: '#00000040', x: 20, y: 20 }),
+    text('Strong', 'Most of black', { color: '#000000cc', x: 20, y: 50 }),
+    { kind: 'rect', name: 'Clear', x: 20, y: 100, w: 200, h: 60, fill: '#00000000' },
+    text('On clear', 'White on nothing', { color: '#ffffff', x: 30, y: 120 }),
+    { kind: 'rect', name: 'Overlay', x: 20, y: 180, w: 200, h: 60, fill: '#000000b3' },
+    text('On overlay', 'White on 70% black', { color: '#ffffff', x: 30, y: 200 }),
+    { kind: 'image', name: 'Photo', x: 240, y: 100, w: 200, h: 140 },
+    { kind: 'rect', name: 'Scrim', x: 240, y: 180, w: 200, h: 60, fill: '#00000080' },
+    text('On scrim', 'Caption', { color: '#ffffff', x: 250, y: 200 }),
+  ] })
+  const findings = await check(root)
+  assert.deepEqual(only(findings, 'low-contrast'), [id('Faded'), id('On clear')].sort())
+  assert.deepEqual(findings.find(f => f.layerId === id('Faded'))?.fix, { op: 'update', id: id('Faded'), props: { color: '#000000' } })
+  assert.deepEqual(await applyFixes(root, findings, 'low-contrast'), [])
+})
+
 test('overlap: partially overlapping free-layout siblings, but not content on its background', async () => {
   const { root, id } = build({ kind: 'frame', name: 'Hero', w: 400, h: 300, children: [
     { kind: 'rect', name: 'Background', w: 400, h: 300 },
