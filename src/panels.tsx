@@ -108,8 +108,8 @@ export function Tree({ session, plane, zoom, menu }: PanelProps & { menu: (id: s
 
 const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
-function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1, auto, title }: {
-  label: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number; title?: string
+function Value({ label, name, value: current, onChange, min = 0, max = 16000, step = 1, auto, title }: {
+  label: string; name?: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number; title?: string
   auto?: { from: number; clear: () => void; label?: string }
 }) {
   const live = useContext(Live)
@@ -152,7 +152,7 @@ function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1
     if (scrubbed.current) e.preventDefault()
     scrubbed.current = false
   }}><span className="scrub" onPointerDown={scrub}>{label}</span>
-    <input type="number" step={step} min={min} max={max} placeholder={auto && (auto.label ?? 'Auto')}
+    <input type="number" aria-label={name} step={step} min={min} max={max} placeholder={auto && (auto.label ?? 'Auto')}
       value={draft ?? (current === undefined ? '' : String(Number(current.toFixed(2))))}
       onChange={e => {
         setDraft(e.target.value)
@@ -244,8 +244,8 @@ function Color({ label, color, change }: { label: string; color: string; change:
   </label>
 }
 
-function Split<K extends string>({ title, noun, keys, labels, linked, value, onChange }: {
-  title: string; noun: string; keys: readonly K[]; labels: readonly string[]
+function Split<K extends string>({ title, noun, keys, labels, names, linked, value, onChange }: {
+  title: string; noun: string; keys: readonly K[]; labels: readonly string[]; names: readonly string[]
   linked: { label: string; keys: readonly K[] }[]
   value: number | Record<K, number>; onChange: (value: number | Record<K, number>) => void
 }) {
@@ -257,10 +257,10 @@ function Split<K extends string>({ title, noun, keys, labels, linked, value, onC
     const values = keys.map(key => next[key])
     onChange(values.every(v => v === values[0]) ? values[0]! : next)
   }
-  const fields = split ? keys.map((key, i) => ({ label: labels[i]!, keys: [key] })) : linked
+  const fields = split ? keys.map((key, i) => ({ label: labels[i]!, name: names[i], keys: [key] })) : linked.map(group => ({ ...group, name: undefined }))
   return <div className="split">
     <div className={fields.length > 1 ? 'pair' : 'single'}>
-      {fields.map(field => <Value key={field.label} label={field.label} value={all[field.keys[0]!]} max={2000}
+      {fields.map(field => <Value key={field.label} label={field.label} name={field.name} value={all[field.keys[0]!]} max={2000}
         onChange={n => set({ ...all, ...Object.fromEntries(field.keys.map(key => [key, n])) })}/>)}
     </div>
     <button className="link" aria-label={`${title} per ${noun}`} aria-pressed={split}
@@ -511,7 +511,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 <Value label="Gap" value={layer.gap} max={2000} onChange={gap => patch({ gap })}/>
                 <Choice label="Align" value={layer.align} options={['start', 'center', 'end']} onChange={align => patch({ align })}/>
               </div>
-              <Split key={layer.id} title="Padding" noun="side" keys={sideKeys} labels={['Pad top', 'Pad right', 'Pad bottom', 'Pad left']}
+              <Split key={layer.id} title="Padding" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Pad top', 'Pad right', 'Pad bottom', 'Pad left']}
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
                 value={layer.padding} onChange={padding => patch({ padding })}/>
               <Choice label="Justify" value={layer.justify} options={['start', 'center', 'end', 'space-between']} onChange={justify => patch({ justify })}/>
@@ -567,9 +567,9 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 <Color label="To" color={layer.gradient.to} change={to => layer.gradient && patch({ gradient: { ...layer.gradient, to } })}/>
                 <Value label="Angle" min={-360} max={360} value={layer.gradient.angle} onChange={angle => layer.gradient && patch({ gradient: { ...layer.gradient, angle } })}/>
               </> : !layer.transparent && <Color label="Fill" color={layer.fill} change={fill => patch({ fill })}/>}
-              <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['Top left', 'Top right', 'Bottom right', 'Bottom left']}
+              <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['TL', 'TR', 'BR', 'BL']} names={['Radius top left', 'Radius top right', 'Radius bottom right', 'Radius bottom left']}
                 linked={[{ label: 'Radius', keys: cornerKeys }]} value={layer.radius} onChange={radius => patch({ radius })}/>
-              <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
+              <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
                 linked={[{ label: 'Stroke', keys: sideKeys }]} value={layer.stroke} onChange={stroke => patch({ stroke })}/>
               <Choice label="Border style" value={layer.borderStyle ?? 'solid'} options={[...borderStyles]}
                 onChange={style => patch({ borderStyle: style === 'solid' ? undefined : style })}/>
