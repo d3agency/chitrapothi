@@ -1,6 +1,7 @@
 import lucideLicense from '../node_modules/lucide-react/LICENSE?raw'
 import { strToU8, zipSync } from 'fflate'
 import { embeddedFonts, fontLicenses, usedFaces } from './font-files'
+import { pixels } from './geometry'
 
 const styles = `
 * { box-sizing: border-box; }
@@ -17,13 +18,13 @@ function snapshot(frame: HTMLElement) {
   const images = new Map<string, HTMLImageElement[]>()
 
   function copy(element: HTMLElement): HTMLElement {
-    if (!tags.has(element.localName)) throw new Error('Unsupported element in this frame.')
+    if (!tags.has(element.localName)) throw new Error('Unsupported element in this layer.')
     const node = doc.createElement(element.localName)
     const id = element.getAttribute('data-id')
     if (id !== null) node.setAttribute('data-id', id)
     const css = element.style.cssText
     if (/(?:url|image|image-set|src)\s*\(|\\/i.test(css)) {
-      throw new Error('Use image layers instead of CSS image URLs to export this frame.')
+      throw new Error('Use image layers instead of CSS image URLs to export this layer.')
     }
     node.style.cssText = css
     if (node instanceof HTMLImageElement && element instanceof HTMLImageElement) {
@@ -41,9 +42,8 @@ function snapshot(frame: HTMLElement) {
   }
 
   const root = copy(frame)
-  const width = frame.offsetWidth
-  const height = frame.offsetHeight
-  if (!width || !height) throw new Error('Cannot export an empty frame.')
+  const { width, height } = frame.getBoundingClientRect()
+  if (!width || !height) throw new Error('Cannot export an empty layer.')
   root.style.width = `${width}px`
   root.style.height = `${height}px`
   return { root, width, height, images }
@@ -54,7 +54,7 @@ function encodePng(image: HTMLImageElement): Promise<Blob> {
   canvas.width = image.naturalWidth
   canvas.height = image.naturalHeight
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Unable to create a canvas for this frame.')
+  if (!context) throw new Error('Unable to create a canvas for this layer.')
   context.drawImage(image, 0, 0)
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Unable to encode PNG.')), 'image/png')
@@ -148,7 +148,9 @@ async function rasterize({ root, width, height, images }: Frame, scale: number) 
   }))
   const fonts = await embeddedFonts(usedFaces(root), dataUrl)
   const markup = new XMLSerializer().serializeToString(root)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">
+  const w = pixels(width)
+  const h = pixels(height)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w} ${h}">
     <foreignObject width="100%" height="100%">
       <body xmlns="http://www.w3.org/1999/xhtml"><style>${fonts}${styles}</style>${markup}</body>
     </foreignObject>
@@ -159,14 +161,18 @@ async function rasterize({ root, width, height, images }: Frame, scale: number) 
   return encodePng(image)
 }
 
-export async function exportFrame(frame: HTMLElement, name: string, format: 'zip' | 'png' | 'png2x'): Promise<void> {
+export async function exportFrame(frame: HTMLElement, name: string, format: 'zip' | 'png' | 'png2x', { transparent = false } = {}): Promise<void> {
   const copy = snapshot(frame)
   const scale = format === 'png2x' ? 2 : 1
   if (format !== 'zip' && copy.width * copy.height * scale * scale > 32_000_000) {
-    throw new Error('This PNG exceeds 32 megapixels. Reduce the frame size or scale.')
+    throw new Error('This PNG exceeds 32 megapixels. Reduce the layer size or scale.')
+  }
+  if (format !== 'zip' && transparent) {
+    copy.root.style.backgroundColor = 'transparent'
+    copy.root.style.backgroundImage = 'none'
   }
   const file = format === 'zip' ? await archive(copy, name) : await rasterize(copy, scale)
-  const base = name.replace(/[^\p{L}\p{N}\p{M} _.-]/gu, '-').trim().replace(/^\.+|\.+$/g, '') || 'Frame'
+  const base = name.replace(/[^\p{L}\p{N}\p{M} _.-]/gu, '-').trim().replace(/^[.\s-]+|[.\s-]+$/g, '') || 'Layer'
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = base + (format === 'zip' ? '.zip' : format === 'png2x' ? '@2x.png' : '.png')

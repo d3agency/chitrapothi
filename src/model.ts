@@ -129,6 +129,10 @@ export function sampleDesign(): Design {
   return { version: 1, layers: [plan] }
 }
 
+export function layerName(layer: Layer) {
+  return layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name
+}
+
 export type Entry = {
   layer: Layer
   parent: Frame | undefined

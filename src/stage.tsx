@@ -16,6 +16,7 @@ type Props = {
   space: boolean
   zoomAt: (zoom: number, point: Point) => void
   upload: (file: File, location?: Point) => void
+  menu: (id: string, at: Point) => void
 }
 
 type Drag = {
@@ -27,7 +28,7 @@ type Drag = {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const pointer = (e: Pointer): Pointer => ({ clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey })
 
-export function Stage({ session, plane, camera, setCamera, tool, setTool, space, zoomAt, upload }: Props) {
+export function Stage({ session, plane, camera, setCamera, tool, setTool, space, zoomAt, upload, menu }: Props) {
   const { zoom } = camera
   const [editing, setEditing] = useState<string>()
   const [hint, setHint] = useState<Hint>(noHint)
@@ -249,6 +250,14 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     style={{ backgroundPosition: `${camera.x}px ${camera.y}px` }}
     onPointerDown={start} onPointerMove={e => { if (drag.current) queue(pointer(e)) }}
     onPointerUp={() => stop(false)} onPointerCancel={() => stop(true)} onLostPointerCapture={() => stop(true)}
+    onContextMenu={event => {
+      const target = event.target
+      if (!(target instanceof HTMLElement) || target.isContentEditable || drag.current) return
+      const id = target.dataset.handle ? selection[0] : target.closest<HTMLElement>('[data-id]')?.dataset.id ?? target.dataset.frame
+      if (!id || !session.entries.has(id)) return
+      event.preventDefault()
+      menu(id, { x: event.clientX, y: event.clientY })
+    }}
     onDragOver={e => e.preventDefault()} onDrop={event => {
       event.preventDefault()
       const file = event.dataTransfer.files[0]

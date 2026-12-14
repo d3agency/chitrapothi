@@ -226,7 +226,7 @@ test('export a sample to PNG and an offline ZIP with matching layout', async ({ 
   const frame = page.locator('.plane > div')
   const original = await rect(frame)
   for (const label of ['PNG 1×', 'PNG 2×', 'HTML + CSS']) {
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: label }).click()
     const file = await download
@@ -264,6 +264,93 @@ test('export a sample to PNG and an offline ZIP with matching layout', async ({ 
   }
 })
 
+async function pixel(path: string, x: number, y: number) {
+  const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const at = (Math.round(y) * info.width + Math.round(x)) * 4
+  return { r: data[at] ?? 0, g: data[at + 1] ?? 0, b: data[at + 2] ?? 0, a: data[at + 3] ?? 0 }
+}
+
+test('export only the selected text or button, from the header and the context menu', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  async function save(label: string) {
+    const download = page.waitForEvent('download')
+    await page.locator('.download-menu').getByRole('button', { name: label }).click()
+    const file = await download
+    await expect(page.locator('.download-menu')).toHaveCount(0)
+    const path = info.outputPath(file.suggestedFilename())
+    await file.saveAs(path)
+    return { path, name: file.suggestedFilename(), meta: await sharp(path).metadata().catch(() => undefined) }
+  }
+
+  const price = plane.getByText('$24')
+  await price.click()
+  const text = await rect(price)
+  const row = await rect(price.locator('..'))
+  await page.getByRole('button', { name: 'Export $24', exact: true }).click()
+  await expect(page.locator('.download-menu strong')).toHaveText('$24')
+  await expect(page.locator('.download-menu')).not.toContainText('Transparent')
+  const priceOnly = await save('PNG 1×')
+  expect(priceOnly.name).toBe('24.png')
+  expect(priceOnly.meta?.width).toBe(Math.ceil(text.width - .01))
+  expect(priceOnly.meta?.height).toBe(Math.ceil(text.height - .01))
+  expect(priceOnly.meta?.width).toBeLessThan(row.width / 2)
+  expect((await pixel(priceOnly.path, 0, 0)).a).toBe(0)
+
+  const button = plane.getByText('Get started', { exact: false }).locator('..')
+  const box = await rect(button)
+  await page.mouse.click(box.x + box.width / 2, box.y + 4, { button: 'right' })
+  const menu = page.locator('.download-menu')
+  await expect(menu.locator('strong')).toHaveText('Button')
+  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('Button')
+  await expect(page.getByRole('button', { name: 'Export Button', exact: true })).toBeVisible()
+  expect((await rect(menu)).x).toBeCloseTo(box.x + box.width / 2, 0)
+  for (const scale of [1, 2]) {
+    if (scale === 2) await page.mouse.click(box.x + box.width / 2, box.y + 4, { button: 'right' })
+    const png = await save(scale === 1 ? 'PNG 1×' : 'PNG 2×')
+    expect(png.name).toBe(scale === 1 ? 'Button.png' : 'Button@2x.png')
+    expect(png.meta?.width).toBe(Math.round(box.width) * scale)
+    expect(png.meta?.height).toBe(Math.round(box.height) * scale)
+    expect((await pixel(png.path, 0, 0)).a).toBe(0)
+    const padding = await pixel(png.path, box.width / 2 * scale, 4 * scale)
+    expect(padding.a).toBe(255)
+    expect(Math.max(padding.r, padding.g, padding.b)).toBeLessThan(60)
+  }
+
+  await page.locator('.tree').getByText('Price', { exact: true }).click({ button: 'right' })
+  await expect(menu.locator('strong')).toHaveText('Price')
+  expect((await pixel((await save('PNG 1×')).path, 1, 1)).a).toBe(255)
+  await page.getByRole('button', { name: 'Export Price', exact: true }).click()
+  await menu.getByLabel('Transparent PNG background').check()
+  const clear = await save('PNG 1×')
+  expect((await pixel(clear.path, 1, 1)).a).toBe(0)
+  expect(clear.meta?.width).toBe(Math.round(row.width))
+
+  await page.mouse.click(box.x + box.width / 2, box.y + 4, { button: 'right' })
+  const zip = unzipSync(await readFile((await save('HTML + CSS')).path))
+  for (const [name, content] of Object.entries(zip)) {
+    const target = info.outputPath('button', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, content)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('button', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  await expect(offline.getByText('Studio Pro')).toHaveCount(0)
+  const root = await rect(offline.locator('body > div'))
+  expect(root.width).toBeCloseTo(box.width, 1)
+  expect(root.height).toBeCloseTo(box.height, 1)
+  await expect(offline.locator('body > div')).toHaveCSS('border-radius', '11px')
+  const label = await rect(offline.getByText('Get started', { exact: false }))
+  const onCanvas = await rect(plane.getByText('Get started', { exact: false }))
+  expect(label.x - root.x).toBeCloseTo(onCanvas.x - box.x, 1)
+  expect(label.y - root.y).toBeCloseTo(onCanvas.y - box.y, 1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('every bundled font renders offline on canvas, in PNG and in the ZIP', async ({ studio: page }, info) => {
   const origin = new URL(page.url()).origin
   const remote: string[] = []
@@ -296,7 +383,7 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
 
   const saved: Record<string, string> = {}
   for (const label of ['PNG 1×', 'HTML + CSS']) {
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByRole('button', { name: 'Export Type sheet', exact: true }).click()
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: label }).click()
     const file = await download
