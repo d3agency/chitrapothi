@@ -267,6 +267,10 @@ test('agents list every example, create a file from each one with its images, an
       expect(shot.isError).toBeFalsy()
     }
 
+    const [uploaded] = z.array(z.object({ asset: z.string() })).parse(await read(client, 'create_icon', { icons: [{ name: 'House' }] }))
+    const withIcon = await call(client, 'create_file', { name: 'Uploaded icon', html: `<div layer-name="Card" style="display:flex;padding:16px"><img layer-name="Icon" src="${uploaded?.asset}" style="width:24px;height:24px"></div>` })
+    expect(withIcon.isError).toBeFalsy()
+
     const target = z.object({ fileId: id }).parse(await read(client, 'create_file', { name: 'Billing settings' }))
     const [board] = z.object({ created: item.array() }).parse(await read(client, 'create_artboard', {
       fileId: target.fileId, revision: 1, name: 'Billing / Desktop 1440', w: 1440, h: 900,

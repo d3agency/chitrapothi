@@ -327,7 +327,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     const parsed = html ? htmlLayers(html) : undefined
     const built: OperationWarning[] = []
     const document: Design = example ? exampleDocument(example) : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? [], built) }
-    await storeExampleImages(document)
+    if (example) await storeExampleImages(document)
     const warnings = parsed?.warnings ?? built
     const file = files.write('POST', '/api/files', '', { name, document })
     if (!('id' in file)) throw new Error('Could not create file.')
