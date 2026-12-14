@@ -569,7 +569,7 @@ test('italic, uppercase and a two-line clamp match on canvas, in PNG and in the 
   await expect(title).toHaveCSS('text-transform', 'uppercase')
 
   const long = 'For creators and small teams who ship polished work every week, with room for reviews, handoff and the occasional rewrite.'
-  await plane.getByText('For creators and small teams.').click()
+  await plane.getByText('For freelancers and small studios.').click()
   const content = page.getByLabel('Content', { exact: true })
   await content.fill(long)
   await content.press('Tab')
