@@ -1,11 +1,11 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
-import { findFont, fontLibrary, type FontFamily } from '../src/fonts.ts'
-import { decorationStyles, maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { findFont, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
+import { decorationStyles, maxDepth, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
 type Node = DefaultTreeAdapterTypes.ChildNode
 type Decoration = Pick<ReturnType<typeof newText>, 'decoration' | 'decorationStyle' | 'decorationColor' | 'decorationThickness' | 'underlineOffset'>
-type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing'>
+type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing' | 'italic' | 'textTransform' | 'maxLines'>
 export type ImportWarning = {
   severity: 'dropped' | 'ignored'
   element: string
@@ -31,6 +31,7 @@ const colors = new Map(Object.entries({
 }))
 
 const families = fontLibrary.map(font => font.family).join(', ')
+const italicFamilies = fontLibrary.filter(font => font.italic).map(font => font.family).join(', ')
 const cssHelp = 'See get_design_guide for the supported CSS.'
 const harmless = new Set(['cursor', 'transition', 'animation', 'outline', 'user-select', 'pointer-events', 'list-style',
   'list-style-type', 'text-rendering', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'will-change', 'content',
@@ -47,9 +48,8 @@ const propertyHints: [RegExp, string][] = [
   [/^padding-(top|right|bottom|left)$/, 'Per-side padding is not supported. Use padding with one or two values, or padding-block and padding-inline.'],
   [/^border-(top|right|bottom|left)/, 'Per-side borders are not supported. Use a full border, or an <hr> or 1px-high div as a divider.'],
   [/^border-.*radius$/, 'Per-corner radius is not supported. Use border-radius with one value.'],
-  [/^font-style$/, 'Italic is not supported. Remove it, or show emphasis with weight or color.'],
-  [/^(text-transform|font-variant.*)$/, 'Type the text in the case you want.'],
-  [/^(white-space|text-overflow|overflow-wrap|word-break|word-wrap|hyphens|-webkit-line-clamp|line-clamp)$/, 'Text always wraps to its width. Set a fixed width on the text or its parent, or shorten the text.'],
+  [/^font-variant.*$/, 'Type the text in the case you want, or use text-transform.'],
+  [/^(white-space|overflow-wrap|word-break|word-wrap|hyphens)$/, 'Text always wraps to its width. For one truncated line use white-space:nowrap with text-overflow:ellipsis; for more lines use -webkit-line-clamp.'],
   [/^overflow(-x|-y)?$/, 'Frames always clip their children. Remove the property.'],
   [/^(transform|rotate|scale|translate|transform-origin)$/, 'Transforms are not supported. Lay out with flex, or use x and y in a free-layout frame.'],
   [/^(filter|backdrop-filter|mix-blend-mode)$/, 'Filters and blend modes are not supported. Use a solid fill, gradient, shadow or opacity.'],
@@ -97,6 +97,13 @@ const valueHints: Record<string, string> = {
   'text-decoration-color': 'Use an opaque color or currentColor.',
   'text-decoration-thickness': 'Use px between 0.5 and 100, or auto.',
   'text-underline-offset': 'Use px between -100 and 100, or auto.',
+  'font-style': 'Use italic, oblique or normal.',
+  'text-transform': 'Use uppercase, lowercase, capitalize or none.',
+  '-webkit-line-clamp': 'Use a whole number of lines from 1 to 100, or none.',
+  'line-clamp': 'Use a whole number of lines from 1 to 100, or none.',
+  '-webkit-box-orient': 'Use vertical together with -webkit-line-clamp.',
+  'text-overflow': 'Use ellipsis with white-space:nowrap for one truncated line.',
+  'white-space': 'Only nowrap together with text-overflow:ellipsis is supported.',
 }
 const elementHints: [RegExp, string][] = [
   [/^svg$/, 'Use find_icons and create_icon, then <img src="<hash>">.'],
@@ -309,9 +316,8 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (tag === 'small') font.fontSize = Math.max(1, font.fontSize * .8)
   if (tag === 'u') font.decoration = addLine(font.decoration, 'underline')
   if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
-  if (tag === 'em' || tag === 'i') {
-    warn({ severity: 'dropped', message: `Italic text is not supported; <${tag}> imported upright.`, suggestion: 'Show emphasis with weight or color, or use a <span>.' })
-  }
+  delete font.maxLines
+  if (tag === 'em' || tag === 'i') font.italic = true
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
   font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 100, 900)) ?? font.weight
@@ -339,7 +345,19 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (thickness) font.decorationThickness = thickness.px
   const offset = read('text-underline-offset', underlineOffset)
   if (offset) font.underlineOffset = offset.px
-  for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness', 'underlineOffset'] as const) {
+  const slant = read('font-style', v => v === 'italic' || v.startsWith('oblique') ? 'italic' : v === 'normal' ? 'normal' : undefined)
+  if (slant) font.italic = slant === 'italic'
+  if (font.italic && !fontInfo(font.font).italic) {
+    warn({ severity: 'dropped', property: 'font-style', value: 'italic', message: `${font.font} has no italic; the text stays upright.`, suggestion: `Use a family with italics: ${italicFamilies}.` })
+  }
+  font.textTransform = read('text-transform', v => textTransforms.find(value => value === v)) ?? font.textTransform
+  read('-webkit-box-orient', v => v === 'vertical' ? v : undefined)
+  const clamp = (v: string) => v === 'none' ? 0 : numeric(v, 1, 100)
+  const lines = read('-webkit-line-clamp', clamp) ?? read('line-clamp', clamp)
+  const ellipsis = read('text-overflow', v => v === 'ellipsis' || v === 'clip' ? v : undefined)
+  if (ellipsis === 'ellipsis') read('white-space', v => v === 'nowrap' ? v : undefined)
+  font.maxLines = lines === undefined ? ellipsis === 'ellipsis' ? 1 : font.maxLines : lines || undefined
+  for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness', 'underlineOffset', 'italic', 'textTransform', 'maxLines'] as const) {
     if (font[key] === undefined) delete font[key]
   }
   return font
@@ -352,7 +370,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     .map(key => attrs.get(key)?.trim()).find(Boolean)?.slice(0, 150)
   const frame = newFrame(name || tag)
   const font = typography(tag, parent, read, warn)
-  const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none'].includes(v) ? v : undefined)
+  const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none', '-webkit-box'].includes(v) ? v : undefined)
   const flex = display === 'flex' || display === 'inline-flex'
   frame.layout = read('flex-direction', v => v === 'column' || v === 'row' ? v : undefined) ??
     (flex || inlineRow ? 'row' : 'column')
@@ -444,7 +462,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   read('margin', v => pixels(v) === 0 ? 0 : undefined)
   for (const [key, value] of style) {
     const property = key.slice(0, 40)
-    const quiet = harmless.has(key) || (key === 'font-style' && value === 'normal') || (key === 'position' && (value === 'relative' || value === 'static'))
+    const quiet = harmless.has(key) || (key === 'position' && (value === 'relative' || value === 'static'))
     warn({ severity: quiet ? 'ignored' : 'dropped', property, value: value.slice(0, 80), message: `Ignored CSS property ${property}.`,
       suggestion: quiet ? 'It has no effect on the design. Remove it.' : hint(propertyHints, key, `Remove it. ${cssHelp}`) })
   }
@@ -497,14 +515,23 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
     if (notes.length < maxWarnings) notes.push({ site, note })
     else omitted++
   }
+  const fragmentSite: Site = { path: 'fragment' }
   function convert(items: (Element | string)[], parent?: Context, inlineFlow = false, parentSite?: Site): Layer[] {
+
     const layers: Layer[] = []
     for (const [i, item] of items.entries()) {
       if (typeof item === 'string') {
         let value = item
         if (!inlineFlow || i === 0) value = value.replace(/^ +/, '')
         if (!inlineFlow || i === items.length - 1) value = value.replace(/ +$/, '')
-        if (value) layers.push(textLayer(value, parent))
+        if (!value) continue
+        const layer = textLayer(value, parent)
+        if (items.length > 1 && layer.maxLines) {
+          delete layer.maxLines
+          warner(parentSite ?? fragmentSite)({ severity: 'dropped', property: '-webkit-line-clamp', message: 'Line clamp applies only to an element with plain text; ignored on mixed inline content.',
+            suggestion: 'Move the clamped text into its own <p> or <span> with no inline children.' })
+        }
+        layers.push(layer)
         continue
       }
       const tag = item.tagName

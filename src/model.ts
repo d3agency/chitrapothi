@@ -10,6 +10,7 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/i)
 const sizing = z.enum(['fixed', 'fit', 'fill'])
 export const decorationLines = ['none', 'underline', 'line-through', 'underline line-through'] as const
 export const decorationStyles = ['solid', 'dotted', 'dashed', 'wavy', 'double'] as const
+export const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize'] as const
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
@@ -35,6 +36,7 @@ const text = box.extend({
   letterSpacing: number.optional(), decoration: z.enum(decorationLines).optional(),
   decorationStyle: z.enum(decorationStyles).optional(), decorationColor: color.optional(),
   decorationThickness: z.number().min(.5).max(100).optional(), underlineOffset: z.number().min(-100).max(100).optional(),
+  italic: z.boolean().optional(), textTransform: z.enum(textTransforms).optional(), maxLines: z.int().min(1).max(100).optional(),
 })
 const image = box.extend({
   kind: z.literal('image'), asset: z.union([z.literal('sunset'), z.string().regex(/^[0-9a-f]{64}$/)]),

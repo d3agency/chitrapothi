@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Layers, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlock } from 'lucide-react'
-import { fontFamilies } from './fonts'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlock } from 'lucide-react'
+import { fontFamilies, fontInfo } from './fonts'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
-import { decorationLines, decorationStyles, layerName, type Layer } from './model'
+import { decorationLines, decorationStyles, layerName, textTransforms, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
@@ -109,7 +109,7 @@ const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
 function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1, auto }: {
   label: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number
-  auto?: { from: number; clear: () => void }
+  auto?: { from: number; clear: () => void; label?: string }
 }) {
   const live = useContext(Live)
   const [draft, setDraft] = useState<string>()
@@ -151,7 +151,7 @@ function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1
     if (scrubbed.current) e.preventDefault()
     scrubbed.current = false
   }}><span className="scrub" onPointerDown={scrub}>{label}</span>
-    <input type="number" step={step} min={min} max={max} placeholder={auto && 'Auto'}
+    <input type="number" step={step} min={min} max={max} placeholder={auto && (auto.label ?? 'Auto')}
       value={draft ?? (current === undefined ? '' : String(Number(current.toFixed(2))))}
       onChange={e => {
         setDraft(e.target.value)
@@ -228,16 +228,25 @@ function Color({ label, color, change }: { label: string; color: string; change:
 type TextLayer = Extract<Layer, { kind: 'text' }>
 const lines = [['underline', 'Underline', Underline], ['line-through', 'Strikethrough', Strikethrough]] as const
 
-function Decoration({ layer, patch }: { layer: TextLayer; patch: (changes: Partial<TextLayer>) => void }) {
+function TextStyle({ layer, patch }: { layer: TextLayer; patch: (changes: Partial<TextLayer>) => void }) {
   const on = new Set(layer.decoration?.split(' ').filter(line => line !== 'none'))
   const toggle = (line: string) => {
     const next = lines.map(([name]) => name).filter(name => name === line ? !on.has(name) : on.has(name))
     patch({ decoration: decorationLines.find(value => value === next.join(' ')) ?? 'none' })
   }
+  const slants = fontInfo(layer.font).italic
   return <>
     <div className="tools decoration">
+      <button title={slants ? 'Italic' : `${layer.font} has no italic`} aria-pressed={!!layer.italic}
+        disabled={!slants && !layer.italic} onClick={() => patch({ italic: !layer.italic })}><Italic/></button>
       {lines.map(([line, title, Icon]) =>
         <button key={line} title={title} aria-pressed={on.has(line)} onClick={() => toggle(line)}><Icon/></button>)}
+    </div>
+    <div className="pair">
+      <Choice label="Case" value={layer.textTransform ?? 'none'} options={[...textTransforms]}
+        onChange={textTransform => patch({ textTransform })}/>
+      <Value label="Max lines" value={layer.maxLines} min={1} max={100}
+        auto={{ from: 1, label: 'All', clear: () => patch({ maxLines: undefined }) }} onChange={maxLines => patch({ maxLines: Math.round(maxLines) })}/>
     </div>
     {on.size > 0 && <details className="decoration-options">
       <summary>Line style</summary>
@@ -397,7 +406,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
             <Value label="Tracking" value={layer.letterSpacing ?? 0} min={-100} max={100} step={.1} onChange={letterSpacing => patch({ letterSpacing })}/>
             <Choice label="Align" value={layer.align} options={['left', 'center', 'right']} onChange={align => patch({ align })}/>
             <Color label="Color" color={layer.color} change={color => patch({ color })}/>
-            <Decoration layer={layer} patch={patch}/>
+            <TextStyle layer={layer} patch={patch}/>
           </section>}
           {layer.kind === 'image' && <section>
             <h3>Image</h3>

@@ -160,11 +160,46 @@ test('nested u and s combine, and unsupported decoration values warn', () => {
   }
 })
 
+test('em, i and font-style import as italic, and text-transform as typed', () => {
+  const text = (html: string) => {
+    const [layer] = editable(html)
+    const found = layer?.kind === 'frame' ? layer.children[0] : layer
+    assert(found?.kind === 'text')
+    return found
+  }
+  assert.equal(text('<em>Quote</em>').italic, true)
+  assert.equal(text('<i>Quote</i>').italic, true)
+  assert.equal(text('<p style="font-style:italic">Quote</p>').italic, true)
+  assert.equal(text('<p style="font-style:oblique 10deg">Quote</p>').italic, true)
+  assert.equal(text('<em style="font-style:normal">Upright</em>').italic, false)
+  assert.equal(text('<p>Plain</p>').italic, undefined)
+  for (const value of ['uppercase', 'lowercase', 'capitalize', 'none'] as const) {
+    assert.equal(text(`<span style="text-transform:${value}">Label</span>`).textTransform, value)
+  }
+  const { layers, warnings } = importHtml('<p style="font-family:Manrope;font-style:italic">Upright</p><p style="text-transform:full-width">X</p>')
+  assert.partialDeepStrictEqual(layers[0], { font: 'Manrope', italic: true })
+  assert.deepEqual(warnings.map(warning => warning.message), ['Manrope has no italic; the text stays upright.', 'Unsupported text-transform value; used the default.'])
+})
+
+test('line clamps and one-line ellipsis import as maxLines on that element only', () => {
+  const [clamped] = editable('<p style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">Long text</p>')
+  assert.partialDeepStrictEqual(clamped, { kind: 'text', maxLines: 2 })
+  assert.partialDeepStrictEqual(editable('<p style="line-clamp:3">Long text</p>')[0], { kind: 'text', maxLines: 3 })
+  assert.partialDeepStrictEqual(editable('<p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">One line</p>')[0], { kind: 'text', maxLines: 1 })
+  assert.partialDeepStrictEqual(editable('<div style="-webkit-line-clamp:2">Card intro</div>')[0], { kind: 'frame', children: [{ kind: 'text', maxLines: 2 }] })
+  const mixed = importHtml('<div style="-webkit-line-clamp:2">Intro <strong>bold</strong></div>')
+  const [card] = mixed.layers
+  assert(card?.kind === 'frame')
+  assert.deepEqual(card.children.map(layer => layer.kind === 'text' && layer.maxLines), [undefined, undefined])
+  assert.deepEqual(mixed.warnings.map(warning => [warning.message, warning.layerId]), [['Line clamp applies only to an element with plain text; ignored on mixed inline content.', card.id]])
+  assert(importHtml('<p style="-webkit-line-clamp:500">X</p>').warnings.some(warning => warning.property === '-webkit-line-clamp'))
+})
+
 test('every warning names its element, what was dropped or ignored, a suggestion and the layer it landed on', () => {
   const { layers, warnings } = importHtml(`
     <section layer-name="Pricing" class="card" data-x="1" style="display:flex;flex-direction:column;max-width:600px;cursor:pointer;padding:1px 2px 3px">
       <div style="margin:8px;font-family:Georgia">A</div>
-      <div><em>B</em></div>
+      <div><em style="font-family:Manrope">B</em></div>
       <svg></svg>
       <p style="color:var(--ink);bad">Price</p>
     </section>`)
@@ -183,7 +218,7 @@ test('every warning names its element, what was dropped or ignored, a suggestion
     { severity: 'ignored', element: root, property: 'cursor', value: 'pointer', layerId: card.id },
     { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'font-family', value: 'georgia', layerId: first.id },
     { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'margin', value: '8px', layerId: first.id },
-    { severity: 'dropped', element: `${root} > div:nth-of-type(2) > em`, layerId: second.children[0]?.id },
+    { severity: 'dropped', element: `${root} > div:nth-of-type(2) > em`, property: 'font-style', value: 'italic', layerId: second.children[0]?.id },
     { severity: 'dropped', element: `${root} > svg`, layerId: card.id },
     { severity: 'dropped', element: `${root} > p`, value: 'bad', layerId: price.id },
     { severity: 'dropped', element: `${root} > p`, property: 'color', value: 'var(--ink)', layerId: price.id },
