@@ -15,7 +15,7 @@ examples/
 ```
 
 - **ID.** Lowercase kebab-case that names the screen, not the fictional brand: `pricing-card`, `analytics-dashboard`, `design-system`. An ID never changes after it ships, because files and agents refer to it.
-- **Document.** `<id>.json` is a plain Chitrapothi document, `{ "version": 1, "layers": [...] }`, that passes `parseDesign` in [src/model.ts](../src/model.ts). Store it as JSON with 2-space indentation so diffs stay readable. It holds no metadata; that lives in the registry.
+- **Document.** `<id>.json` is a plain Chitrapothi document at the current format, `{ "version": 2, "layers": [...] }`, that passes `parseDesign` in [src/model.ts](../src/model.ts). `npm run examples` rewrites every example at the current format when the format changes. Store it as JSON with 2-space indentation so diffs stay readable. It holds no metadata; that lives in the registry.
 - **Layer IDs.** The stored IDs are stable so tests can refer to layers. Creating a file from an example gives every layer a fresh ID.
 - **Images.** A layer uses `sunset` or an asset hash. The bytes of each hash are in `assets/<sha256>.png`, `.jpg` or `.webp`, and the file name is the SHA-256 of the bytes. Icons from `create_icon` are assets too. No remote URLs.
 - **Preview.** `<id>.png` is the first artboard rendered at 2x by headless Chrome through [server/render.ts](../server/render.ts), then resized to 640 px wide. Keep it under 250 KB. Never edit it by hand.
@@ -66,7 +66,7 @@ examples/
   - Text of 24 px and up, or 18.66 px and up at weight 700 or more: at least 3:1.
   - Input borders, focus rings and icons that carry meaning: at least 3:1.
   - Disabled controls are exempt.
-- Colors are `#rrggbb` until CPT-20 adds transparency. For a tint or an overlay, use the solid color you get by mixing it over its background, and record the place as a workaround.
+- Colors are `#rrggbb`. Use `#rrggbbaa` only where a surface must show what is behind it, such as a button or scrim over a photo. Text stays opaque so its contrast can be measured.
 - Shadows are subtle: y offset 1 to 8 px, blur 2 to 24 px, opacity at most 0.12. Use at most two elevations per example, for example card and popover.
 - Gradients are decorative only and never sit behind body text.
 
