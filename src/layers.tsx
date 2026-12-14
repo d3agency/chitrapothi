@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { fontInfo, fontStack } from './fonts'
+import { iconComponent } from './icons'
 import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
 import cover from './cover.svg?raw'
 
@@ -26,6 +27,7 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${withAlpha(shadow.color, shadow.opacity)}` : undefined,
   }
   if (layer.kind === 'image') return { ...base, display: 'block', objectFit: layer.fit }
+  if (layer.kind === 'icon') return { ...base, display: 'block', color: layer.color }
   if (layer.kind === 'text') return {
     ...base, color: layer.color, fontFamily: fontStack(layer.font), fontSize: layer.fontSize,
     lineHeight: layer.lineHeight, fontWeight: layer.weight, textAlign: layer.align,
@@ -72,6 +74,12 @@ export function LayerView({ layer, parent, root = false, editing, finish }: Prop
   if (layer.kind === 'image') {
     const src = layer.asset === 'sunset' ? artwork : `/api/assets/${layer.asset}`
     return <img data-id={layer.id} style={css} draggable={false} src={src} alt=""/>
+  }
+  if (layer.kind === 'icon') {
+    const Icon = iconComponent(layer.icon)
+    return <div data-id={layer.id} data-icon={layer.icon} style={css}>
+      {Icon && <Icon style={{ display: 'block', width: '100%', height: '100%' }} color={layer.color} strokeWidth={layer.strokeWidth} aria-hidden/>}
+    </div>
   }
   if (layer.kind === 'text') {
     return <div ref={el} style={css} data-id={layer.id} key={String(edit)}

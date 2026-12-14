@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { examples } from '../src/examples.ts'
 import { fontLibrary } from '../src/fonts.ts'
-import { frame, image, rect, text, type Layer } from '../src/model.ts'
+import { frame, icon, image, rect, text, type Layer } from '../src/model.ts'
 import { checkLayers } from './check.ts'
 import { designGuide, recipes } from './guide.ts'
 import { importHtml } from './html.ts'
@@ -11,10 +11,10 @@ import { buildLayers } from './operations.ts'
 import { renderFrame } from './render.ts'
 
 const guide = designGuide('Instructions', true)
-const groups: Record<string, string[]> = { all: ['frame', 'rect', 'text', 'image'], frameAndRect: ['frame', 'rect'], frame: ['frame'], text: ['text'], image: ['image'] }
+const groups: Record<string, string[]> = { all: ['frame', 'rect', 'text', 'image', 'icon'], frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
 
 test('the guide documents every field of every layer kind, generated from the model', () => {
-  for (const [kind, schema] of Object.entries({ frame, rect, text, image })) {
+  for (const [kind, schema] of Object.entries({ frame, rect, text, image, icon })) {
     const documented = Object.entries(guide.fields).filter(([group]) => groups[group]?.includes(kind)).flatMap(([, fields]) => Object.keys(fields))
     for (const key of Object.keys(schema.shape).filter(key => key !== 'id' && key !== 'kind')) {
       assert(documented.includes(key), `${kind}.${key} is missing from get_design_guide`)
