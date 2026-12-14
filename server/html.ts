@@ -1,10 +1,11 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
-import { findFont, type FontFamily } from '../src/fonts.ts'
-import { maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { findFont, fontInfo, type FontFamily } from '../src/fonts.ts'
+import { decorationStyles, maxDepth, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
 type Node = DefaultTreeAdapterTypes.ChildNode
-type Font = Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing' | 'decoration'>
+type Decoration = Pick<ReturnType<typeof newText>, 'decoration' | 'decorationStyle' | 'decorationColor' | 'decorationThickness' | 'underlineOffset'>
+type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing' | 'italic' | 'textTransform' | 'maxLines'>
 type Warn = (message: string) => void
 
 const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
@@ -34,6 +35,51 @@ function fontFamily(value: string, warn: Warn) {
   const substitute = name === undefined ? undefined : substitutes.get(name)
   if (substitute) warn(`Font ${name} is not bundled; using ${substitute}.`)
   return substitute
+}
+
+function decorationLine(tokens: string[]): Decoration['decoration'] {
+  if (tokens.length === 1 && tokens[0] === 'none') return 'none'
+  if (!tokens.length || tokens.some(token => token !== 'underline' && token !== 'line-through')) return
+  const under = tokens.includes('underline'), through = tokens.includes('line-through')
+  return under && through ? 'underline line-through' : under ? 'underline' : 'line-through'
+}
+
+function addLine(current: Decoration['decoration'], line: 'underline' | 'line-through') {
+  return decorationLine([line, ...current && current !== 'none' ? current.split(' ') : []])
+}
+
+function decorationStyle(value: string) {
+  return decorationStyles.find(style => style === value)
+}
+
+function decorationColor(value: string) {
+  return value === 'currentcolor' ? { color: undefined } : opaque(value) && { color: opaque(value) }
+}
+
+function decorationThickness(value: string) {
+  return value === 'auto' || value === 'from-font' ? { px: undefined } : pixels(value, .5, 100) && { px: pixels(value, .5, 100) }
+}
+
+function underlineOffset(value: string) {
+  const px = pixels(value, -100, 100)
+  return value === 'auto' ? { px: undefined } : px === undefined ? undefined : { px }
+}
+
+function decorationShorthand(value: string): Decoration | undefined {
+  const lines: string[] = []
+  const result: Decoration = {}
+  for (const token of value.split(/\s+(?![^()]*\))/)) {
+    const style = decorationStyle(token)
+    const thickness = decorationThickness(token)
+    const color = decorationColor(token)
+    if (token === 'none' || token === 'underline' || token === 'line-through') lines.push(token)
+    else if (style && !result.decorationStyle) result.decorationStyle = style
+    else if (thickness && !('decorationThickness' in result)) result.decorationThickness = thickness.px
+    else if (color && !('decorationColor' in result)) result.decorationColor = color.color
+    else return
+  }
+  const decoration = lines.length ? decorationLine(lines) : 'none'
+  if (decoration) return { ...result, decoration }
 }
 
 function numeric(value: string, min: number, max: number) {
@@ -162,9 +208,10 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (heading) font.fontSize = heading
   if (heading || tag === 'strong' || tag === 'b') font.weight = 700
   if (tag === 'small') font.fontSize = Math.max(1, font.fontSize * .8)
-  if (tag === 'u') font.decoration = 'underline'
-  if (tag === 's' || tag === 'del') font.decoration = 'line-through'
-  if (tag === 'em' || tag === 'i') warn('Italic text is not supported.')
+  if (tag === 'u') font.decoration = addLine(font.decoration, 'underline')
+  if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
+  delete font.maxLines
+  if (tag === 'em' || tag === 'i') font.italic = true
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
   font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 100, 900)) ?? font.weight
@@ -179,8 +226,32 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   font.align = read('text-align', v => v === 'center' || v === 'left' || v === 'right' ? v : undefined) ?? font.align
   const tracking = read('letter-spacing', v => v === 'normal' ? 0 : pixels(v, -100, 100))
   if (tracking !== undefined) font.letterSpacing = tracking
-  const decoration = read('text-decoration', v => v === 'none' || v === 'underline' || v === 'line-through' ? v : undefined)
-  if (decoration) font.decoration = decoration
+  const shorthand = read('text-decoration', decorationShorthand)
+  if (shorthand) {
+    for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness'] as const) delete font[key]
+    Object.assign(font, shorthand)
+  }
+  font.decoration = read('text-decoration-line', v => decorationLine(v.split(/\s+/))) ?? font.decoration
+  font.decorationStyle = read('text-decoration-style', decorationStyle) ?? font.decorationStyle
+  const color = read('text-decoration-color', decorationColor)
+  if (color) font.decorationColor = color.color
+  const thickness = read('text-decoration-thickness', decorationThickness)
+  if (thickness) font.decorationThickness = thickness.px
+  const offset = read('text-underline-offset', underlineOffset)
+  if (offset) font.underlineOffset = offset.px
+  const slant = read('font-style', v => v === 'italic' || v.startsWith('oblique') ? 'italic' : v === 'normal' ? 'normal' : undefined)
+  if (slant) font.italic = slant === 'italic'
+  if (font.italic && !fontInfo(font.font).italic) warn(`${font.font} has no italic; the text stays upright.`)
+  font.textTransform = read('text-transform', v => textTransforms.find(value => value === v)) ?? font.textTransform
+  read('-webkit-box-orient', v => v === 'vertical' ? v : undefined)
+  const clamp = (v: string) => v === 'none' ? 0 : numeric(v, 1, 100)
+  const lines = read('-webkit-line-clamp', clamp) ?? read('line-clamp', clamp)
+  const ellipsis = read('text-overflow', v => v === 'ellipsis' || v === 'clip' ? v : undefined)
+  if (ellipsis === 'ellipsis') read('white-space', v => v === 'nowrap' ? v : undefined)
+  font.maxLines = lines === undefined ? ellipsis === 'ellipsis' ? 1 : font.maxLines : lines || undefined
+  for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness', 'underlineOffset', 'italic', 'textTransform', 'maxLines'] as const) {
+    if (font[key] === undefined) delete font[key]
+  }
   return font
 }
 
@@ -191,7 +262,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     .map(key => attrs.get(key)?.trim()).find(Boolean)?.slice(0, 150)
   const frame = newFrame(name || tag)
   const font = typography(tag, parent, read, warn)
-  const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none'].includes(v) ? v : undefined)
+  const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none', '-webkit-box'].includes(v) ? v : undefined)
   const flex = display === 'flex' || display === 'inline-flex'
   frame.layout = read('flex-direction', v => v === 'column' || v === 'row' ? v : undefined) ??
     (flex || inlineRow ? 'row' : 'column')
@@ -323,7 +394,13 @@ export function importHtml(html: string): { layers: Layer[], warnings: string[] 
         let value = item
         if (!inlineFlow || i === 0) value = value.replace(/^ +/, '')
         if (!inlineFlow || i === items.length - 1) value = value.replace(/ +$/, '')
-        if (value) layers.push(textLayer(value, parent))
+        if (!value) continue
+        const layer = textLayer(value, parent)
+        if (items.length > 1 && layer.maxLines) {
+          delete layer.maxLines
+          warn('Line clamp applies only to an element with plain text; ignored on mixed inline content.')
+        }
+        layers.push(layer)
         continue
       }
       const tag = item.tagName

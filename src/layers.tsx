@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
-import { fontStack } from './fonts'
+import { fontInfo, fontStack } from './fonts'
 import type { Frame, Layer } from './model'
 import cover from './cover.svg?raw'
 
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
+
+const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
 
 function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSProperties {
   const flexParent = parent && parent.layout !== 'free'
@@ -25,7 +27,11 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   if (layer.kind === 'text') return {
     ...base, color: layer.color, fontFamily: fontStack(layer.font), fontSize: layer.fontSize,
     lineHeight: layer.lineHeight, fontWeight: layer.weight, textAlign: layer.align,
-    letterSpacing: layer.letterSpacing, textDecoration: layer.decoration,
+    letterSpacing: layer.letterSpacing, textDecorationLine: layer.decoration, textDecorationStyle: layer.decorationStyle,
+    textDecorationColor: layer.decorationColor, textUnderlineOffset: px(layer.underlineOffset),
+    textDecorationThickness: px(layer.decorationThickness),
+    fontStyle: layer.italic && fontInfo(layer.font).italic ? 'italic' : undefined, textTransform: layer.textTransform,
+    ...layer.maxLines && { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: layer.maxLines, overflow: 'hidden' },
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: '1lh',
     maxWidth: flexParent && layer.width === 'fit' ? '100%' : undefined,
   }

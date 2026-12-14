@@ -56,7 +56,9 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
   'Frames and rects: fill, border, stroke, radius, transparent, gradient. Colors: #rrggbb. ' +
   'Frames: layout (free/row/column), gap, padX, padY, align (start/center/end), justify, children (same layer array). ' +
-  'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, decoration, align (left/center/right). ' +
+  'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
+  'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
+  'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis). ' +
   'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
   'Example: [{"kind":"frame","layout":"column","padX":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
 )
@@ -64,8 +66,11 @@ const props = z.strictObject({
   ...fields.frame.shape, ...fields.rect.shape, ...fields.text.shape, ...fields.image.shape,
   align: z.union([frame.shape.align, text.shape.align]).optional(),
   shadow: shadow.nullable(), gradient: gradient.nullable(),
+  decorationStyle: text.shape.decorationStyle.nullable(), decorationColor: text.shape.decorationColor.nullable(),
+  decorationThickness: text.shape.decorationThickness.nullable(), underlineOffset: text.shape.underlineOffset.nullable(),
+  maxLines: text.shape.maxLines.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow or gradient to null to clear. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines or a decoration style field to null to clear it. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),
@@ -171,9 +176,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
       const unlock = op.op === 'update' && op.props.locked === false && Object.keys(op.props).length === 1
       const { layer, siblings, parent } = editable(op.id, unlock)
       if (op.op === 'update') {
-        const patch = { ...op.props }
-        if (patch.shadow === null) patch.shadow = undefined
-        if (patch.gradient === null) patch.gradient = undefined
+        const patch = Object.fromEntries(Object.entries(op.props).map(([key, value]) => [key, value ?? undefined]))
         Object.assign(layer, fields[layer.kind].parse(patch))
         changed.add(layer.id)
         continue

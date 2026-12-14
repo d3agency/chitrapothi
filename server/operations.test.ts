@@ -210,3 +210,35 @@ test('text accepts every bundled font family and nothing else', () => {
     assert.throws(() => buildLayers([{ kind: 'text', font }]))
   }
 })
+
+test('decoration fields build, update and clear with null', () => {
+  const style = { decoration: 'underline line-through', decorationStyle: 'wavy', decorationColor: '#ff0000', decorationThickness: 2, underlineOffset: 3 }
+  const [layer] = buildLayers([{ kind: 'text', text: 'Link', ...style }])
+  assert(layer?.kind === 'text')
+  assert.partialDeepStrictEqual(layer, style)
+  const document: Design = { version: 1, layers: [layer] }
+  const props = { decorationStyle: null, decorationColor: null, decorationThickness: null, underlineOffset: null }
+  const [cleared] = edit(document, [{ op: 'update', id: layer.id, props }]).document.layers
+  assert(cleared?.kind === 'text')
+  assert.equal(cleared.decoration, 'underline line-through')
+  for (const key of Object.keys(props)) assert.equal(key in cleared && cleared[key as keyof typeof cleared] !== undefined, false, key)
+  assert.deepEqual(parseDesign(JSON.parse(JSON.stringify({ version: 1, layers: [cleared] }))).layers[0], JSON.parse(JSON.stringify(cleared)))
+  for (const props of [{ decorationStyle: 'groovy' }, { decorationThickness: 0 }, { underlineOffset: 500 }, { decoration: 'overline' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
+  }
+})
+
+test('italic, textTransform and maxLines build, update and clear', () => {
+  const [layer] = buildLayers([{ kind: 'text', text: 'Label', italic: true, textTransform: 'uppercase', maxLines: 2 }])
+  assert(layer?.kind === 'text')
+  assert.partialDeepStrictEqual(layer, { italic: true, textTransform: 'uppercase', maxLines: 2 })
+  const document: Design = { version: 1, layers: [layer] }
+  const [updated] = edit(document, [{ op: 'update', id: layer.id, props: { italic: false, textTransform: 'none', maxLines: null } }]).document.layers
+  assert(updated?.kind === 'text')
+  assert.equal(updated.italic, false)
+  assert.equal(updated.textTransform, 'none')
+  assert.equal(updated.maxLines, undefined)
+  for (const props of [{ maxLines: 0 }, { maxLines: 1.5 }, { textTransform: 'small-caps' }, { italic: 'yes' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
+  }
+})

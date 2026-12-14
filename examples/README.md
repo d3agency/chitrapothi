@@ -18,13 +18,14 @@ examples/
 - **Document.** `<id>.json` is a plain Chitrapothi document, `{ "version": 1, "layers": [...] }`, that passes `parseDesign` in [src/model.ts](../src/model.ts). Store it as JSON with 2-space indentation so diffs stay readable. It holds no metadata; that lives in the registry.
 - **Layer IDs.** The stored IDs are stable so tests can refer to layers. Creating a file from an example gives every layer a fresh ID.
 - **Images.** A layer uses `sunset` or an asset hash. The bytes of each hash are in `assets/<sha256>.png`, `.jpg` or `.webp`, and the file name is the SHA-256 of the bytes. Icons from `create_icon` are assets too. No remote URLs.
-- **Preview.** `<id>.png` is the first artboard rendered at 1x by headless Chrome through [server/render.ts](../server/render.ts), then resized to 640 px wide. Keep it under 250 KB. Regenerate it whenever the document changes; never edit it by hand.
+- **Preview.** `<id>.png` is the first artboard rendered at 2x by headless Chrome through [server/render.ts](../server/render.ts), then resized to 640 px wide. Keep it under 250 KB. Never edit it by hand.
+- **Generated sizes.** Run `npm run examples` whenever a document changes. It renders every example, writes the rendered width and height into each layer that fits or fills, and regenerates the previews. The stored sizes are what the gallery lists and what agents read in `get_tree`.
 - **Size.** Keep `<id>.json` under 1 MiB. The previews are bundled into the editor so the gallery works offline.
-- **Registry.** One module, `src/examples.ts`, lists every example with its ID, name, a one-sentence description, and each artboard's name and size. The New file gallery and the MCP `list_examples` tool both read it, so an example exists in both places or neither.
+- **Registry.** One module, [src/examples.ts](../src/examples.ts), lists every example with its ID, name, a one-sentence description and its document. Artboard names and sizes come from the document. The New file gallery and the MCP `list_examples` tool both read it, so an example exists in both places or neither.
 
 ## Artboards
 
-- Top-level frames are artboards with a fixed width of **1440** (marketing pages and roomy apps), **1280** (dense app screens) or **390** (mobile).
+- Top-level frames are artboards with a fixed width of **1440** (marketing pages and roomy apps), **1280** (dense app screens) or **390** (mobile). A component example, such as the pricing card, is one frame at the component's own width, a multiple of 4.
 - Height is either `fit` for a scrolling page, or a fixed viewport: 900 at 1440, 800 at 1280, 844 at 390.
 - Place artboards left to right, top-aligned, 64 px apart. This is what `create_artboard` does by default.
 - Name artboards `<Screen> / <Device> <width>`, for example `Dashboard / Desktop 1440` or `Sign in / Mobile 390`.
@@ -48,7 +49,7 @@ examples/
 
 ## Type
 
-- At most **2 font families** per example. A monospace face counts as one. Today the families are Inter (weights 100 to 900) and Lora (400 to 700); CPT-12 adds more.
+- At most **2 font families** per example. A monospace face counts as one. Choose them from the bundled families in [src/fonts.ts](../src/fonts.ts), and use only weights the family ships.
 - Each example uses **one type scale of at most 7 sizes**, from display to caption. Body text is 14 to 16 px in apps and 16 to 18 px on marketing pages. Nothing is smaller than 12 px, except uppercase labels at 11 px.
 - At most 3 weights per example: 400 for body, 500 for UI labels, and 600 or 700 for headings and buttons.
 - Line height is 1.4 to 1.6 for body text and 1.1 to 1.3 for headings of 24 px and up.
@@ -90,7 +91,7 @@ Build each example through the MCP connector against a local server (`npm start`
 2. Review every artboard with `get_screenshot`, and use `inspect_layout` to find overflow and fractional bounds.
 3. Rebuild any section whose final import reports warnings until it reports none.
 4. Confirm the export with `export_layer`.
-5. Save the document as `examples/<id>.json`, add its assets and preview, and add it to the registry.
+5. Save the document as `examples/<id>.json`, add its assets, add it to the registry, and run `npm run examples`.
 6. Record every workaround as a comment on the example's ticket and on CPT-51.
 
 ## Done means

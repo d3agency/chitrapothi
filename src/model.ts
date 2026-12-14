@@ -8,6 +8,9 @@ const size = z.number().min(1).max(16000)
 const spacing = z.number().min(0).max(2000)
 const color = z.string().regex(/^#[0-9a-f]{6}$/i)
 const sizing = z.enum(['fixed', 'fit', 'fill'])
+export const decorationLines = ['none', 'underline', 'line-through', 'underline line-through'] as const
+export const decorationStyles = ['solid', 'dotted', 'dashed', 'wavy', 'double'] as const
+export const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize'] as const
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
@@ -30,7 +33,10 @@ const text = box.extend({
   font: z.enum(fontFamilies), weight: z.number().min(100).max(900),
   fontSize: z.number().min(1).max(1000), lineHeight: z.number().min(.5).max(5),
   color, align: z.enum(['left', 'center', 'right']),
-  letterSpacing: number.optional(), decoration: z.enum(['none', 'underline', 'line-through']).optional(),
+  letterSpacing: number.optional(), decoration: z.enum(decorationLines).optional(),
+  decorationStyle: z.enum(decorationStyles).optional(), decorationColor: color.optional(),
+  decorationThickness: z.number().min(.5).max(100).optional(), underlineOffset: z.number().min(-100).max(100).optional(),
+  italic: z.boolean().optional(), textTransform: z.enum(textTransforms).optional(), maxLines: z.int().min(1).max(100).optional(),
 })
 const image = box.extend({
   kind: z.literal('image'), asset: z.union([z.literal('sunset'), z.string().regex(/^[0-9a-f]{64}$/)]),
@@ -87,50 +93,18 @@ export function newImage(asset: string): Extract<Layer, { kind: 'image' }> {
   return { ...base('Image', 280, 180), kind: 'image', asset, fit: 'cover' }
 }
 
-export function sampleDesign(): Design {
-  const plan = newFrame('Pricing card')
-  plan.radius = 20
-  plan.layout = 'column'
-  plan.height = 'fit'
-  plan.gap = 0
-  const banner = newImage('sunset')
-  banner.width = 'fill'
-  banner.name = 'Cover image'
-  banner.h = 148
-  const col = (name: string, gap: number): Frame => ({
-    ...newFrame(name), layout: 'column', width: 'fill', height: 'fit', gap,
-  })
-  const body = { ...col('Content', 22), padX: 28, padY: 26 }
-  const title = col('Plan', 5)
-  title.children = [
-    { ...newText('Studio Pro', 30, 700), name: 'Plan name', width: 'fill', lineHeight: 1.14 },
-    { ...newText('For creators and small teams.', 15, 400, '#71717b'), name: 'Description', width: 'fill' },
-  ]
-  const price = col('Price', 8)
-  price.layout = 'row'
-  price.align = 'center'
-  price.children = [newText('$24', 40, 650), newText('/ month', 15, 400, '#71717b')]
-  const benefits = col('Features', 12)
-  benefits.children = ['Unlimited projects', '100 GB cloud storage', 'Priority support'].map(name => {
-    const row = col(name, 10)
-    row.layout = 'row'
-    row.align = 'center'
-    row.children = [newText('✓', 15, 600, '#6050af'), { ...newText(name, 15), width: 'fill' }]
-    return row
-  })
-  const button = col('Button', 0)
-  button.padY = 14
-  button.fill = '#201f25'
-  button.radius = 11
-  button.align = 'center'
-  button.children = [newText('Get started  →', 15, 550, '#ffffff')]
-  body.children = [title, price, { ...newRect(), width: 'fill', h: 1, name: 'Divider' }, benefits, button]
-  plan.children = [banner, body]
-  return { version: 1, layers: [plan] }
-}
-
 export function layerName(layer: Layer) {
   return layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name
+}
+
+export function uniqueNames(names: string[]) {
+  const taken = new Set<string>()
+  return names.map(name => {
+    let unique = name
+    for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${name} ${n}`
+    taken.add(unique.toLowerCase())
+    return unique
+  })
 }
 
 export function fileBase(name: string) {

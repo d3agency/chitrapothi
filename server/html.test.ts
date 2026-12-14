@@ -123,3 +123,74 @@ test('font-family picks the first bundled family and maps system stacks with a w
   assert.deepEqual(pick('ui-monospace, Menlo, monospace'), ['JetBrains Mono', ['Font ui-monospace is not bundled; using JetBrains Mono.']])
   assert.deepEqual(pick('Comic Sans MS'), ['Inter', ['Unsupported font-family value.']])
 })
+
+test('text-decoration shorthand and longhands import every decoration field', () => {
+  const decoration = (style: string, inner = 'Link') => {
+    const [layer] = editable(`<p style="${style}">${inner}</p>`)
+    assert(layer?.kind === 'text')
+    const { decoration, decorationStyle, decorationColor, decorationThickness, underlineOffset } = layer
+    return { decoration, decorationStyle, decorationColor, decorationThickness, underlineOffset }
+  }
+  const none = { decorationStyle: undefined, decorationColor: undefined, decorationThickness: undefined, underlineOffset: undefined }
+  assert.deepEqual(decoration('text-decoration:underline wavy #f00 2px'),
+    { ...none, decoration: 'underline', decorationStyle: 'wavy', decorationColor: '#ff0000', decorationThickness: 2 })
+  assert.deepEqual(decoration('text-decoration:rgb(0, 128, 255) dotted line-through underline'),
+    { ...none, decoration: 'underline line-through', decorationStyle: 'dotted', decorationColor: '#0080ff' })
+  assert.deepEqual(decoration('text-decoration:underline'), { ...none, decoration: 'underline' })
+  assert.deepEqual(decoration('text-decoration:none'), { ...none, decoration: 'none' })
+  assert.deepEqual(decoration(
+    'text-decoration-line:underline;text-decoration-style:dashed;text-decoration-color:#123456;' +
+    'text-decoration-thickness:1.5px;text-underline-offset:4px'),
+  { decoration: 'underline', decorationStyle: 'dashed', decorationColor: '#123456', decorationThickness: 1.5, underlineOffset: 4 })
+  assert.deepEqual(decoration('text-decoration:underline double red 3px;text-decoration-color:currentColor;' +
+    'text-decoration-thickness:auto;text-underline-offset:auto'), { ...none, decoration: 'underline', decorationStyle: 'double' })
+  assert.deepEqual(decoration('text-decoration-line:line-through underline;text-underline-offset:-2px'),
+    { ...none, decoration: 'underline line-through', underlineOffset: -2 })
+})
+
+test('nested u and s combine, and unsupported decoration values warn', () => {
+  const [line] = editable('<p><s>Old <u>price</u></s></p>')
+  const strike = line?.kind === 'frame' ? line.children[0] : undefined
+  assert(strike?.kind === 'frame')
+  assert.deepEqual(strike.children.map(layer => layer.kind === 'text' && layer.decoration), ['line-through', 'underline line-through'])
+  for (const style of ['text-decoration:overline', 'text-decoration:underline blink', 'text-decoration-style:groovy',
+    'text-decoration-color:var(--x)', 'text-decoration-thickness:500px', 'text-underline-offset:1em']) {
+    const { warnings } = importHtml(`<p style="${style}">A</p>`)
+    assert(warnings.some(warning => warning.includes(style.split(':')[0]!)), style)
+  }
+})
+
+test('em, i and font-style import as italic, and text-transform as typed', () => {
+  const text = (html: string) => {
+    const [layer] = editable(html)
+    const found = layer?.kind === 'frame' ? layer.children[0] : layer
+    assert(found?.kind === 'text')
+    return found
+  }
+  assert.equal(text('<em>Quote</em>').italic, true)
+  assert.equal(text('<i>Quote</i>').italic, true)
+  assert.equal(text('<p style="font-style:italic">Quote</p>').italic, true)
+  assert.equal(text('<p style="font-style:oblique 10deg">Quote</p>').italic, true)
+  assert.equal(text('<em style="font-style:normal">Upright</em>').italic, false)
+  assert.equal(text('<p>Plain</p>').italic, undefined)
+  for (const value of ['uppercase', 'lowercase', 'capitalize', 'none'] as const) {
+    assert.equal(text(`<span style="text-transform:${value}">Label</span>`).textTransform, value)
+  }
+  const { layers, warnings } = importHtml('<p style="font-family:Manrope;font-style:italic">Upright</p><p style="text-transform:full-width">X</p>')
+  assert.partialDeepStrictEqual(layers[0], { font: 'Manrope', italic: true })
+  assert.deepEqual(warnings, ['Manrope has no italic; the text stays upright.', 'Unsupported text-transform value.'])
+})
+
+test('line clamps and one-line ellipsis import as maxLines on that element only', () => {
+  const [clamped] = editable('<p style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">Long text</p>')
+  assert.partialDeepStrictEqual(clamped, { kind: 'text', maxLines: 2 })
+  assert.partialDeepStrictEqual(editable('<p style="line-clamp:3">Long text</p>')[0], { kind: 'text', maxLines: 3 })
+  assert.partialDeepStrictEqual(editable('<p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">One line</p>')[0], { kind: 'text', maxLines: 1 })
+  assert.partialDeepStrictEqual(editable('<div style="-webkit-line-clamp:2">Card intro</div>')[0], { kind: 'frame', children: [{ kind: 'text', maxLines: 2 }] })
+  const mixed = importHtml('<div style="-webkit-line-clamp:2">Intro <strong>bold</strong></div>')
+  const [card] = mixed.layers
+  assert(card?.kind === 'frame')
+  assert.deepEqual(card.children.map(layer => layer.kind === 'text' && layer.maxLines), [undefined, undefined])
+  assert.deepEqual(mixed.warnings, ['Line clamp applies only to an element with plain text; ignored on mixed inline content.'])
+  assert(importHtml('<p style="-webkit-line-clamp:500">X</p>').warnings.includes('Unsupported -webkit-line-clamp value.'))
+})

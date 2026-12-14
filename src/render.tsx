@@ -30,11 +30,15 @@ async function renderLayer(layer: Layer, nodeId?: string, name = layer.name) {
   return {
     size: { width: pixels(frame.getBoundingClientRect().width), height: pixels(frame.getBoundingClientRect().height) },
     inspect() {
-      const bounds = Object.fromEntries(Array.from(mount.querySelectorAll('[data-id]'), node => {
+      const nodes = Array.from(mount.querySelectorAll('[data-id]'))
+      const bounds = Object.fromEntries(nodes.map(node => {
         const { x, y, width, height } = node.getBoundingClientRect()
         return [node.getAttribute('data-id'), { x, y, w: width, h: height }]
       }))
-      return JSON.stringify({ bounds })
+      const content = Object.fromEntries(nodes.flatMap(node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight
+        ? [[node.getAttribute('data-id'), { w: node.scrollWidth, h: node.scrollHeight, clientW: node.clientWidth, clientH: node.clientHeight }]]
+        : []))
+      return JSON.stringify({ bounds, content })
     },
     html() {
       for (const image of document.images) {

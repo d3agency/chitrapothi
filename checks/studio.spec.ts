@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
+import { importHtml } from '../server/html'
 import { fontFamilies } from '../src/fonts'
 import { newFrame, newText } from '../src/model'
 
@@ -35,7 +36,7 @@ const test = base.extend<{ studio: Page }>({
 })
 
 async function open(page: Page, sample = false) {
-  await page.getByRole('button', { name: sample ? 'Pricing card Open a sample design' : 'Blank file Start from scratch', exact: true }).click()
+  await page.getByRole('button', { name: sample ? 'Pricing card 420 × 564' : 'Blank file Start from scratch', exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByLabel('Canvas', { exact: true })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -101,10 +102,30 @@ test('draw, select siblings, move, undo one drag, redo, lock, resize and duplica
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 
+test('create a file from an example in the gallery with its bundled preview and fresh layer IDs', async ({ studio: page }) => {
+  const stored = JSON.parse(await readFile('examples/pricing-card.json', 'utf8'))
+  const card = page.getByRole('button', { name: 'Pricing card 420 × 564', exact: true })
+  const preview = card.locator('img')
+  await expect(preview).toHaveJSProperty('complete', true)
+  expect(await preview.evaluate(img => img instanceof HTMLImageElement && img.naturalWidth === 640 &&
+    new URL(img.src).origin === location.origin)).toBe(true)
+  await card.click()
+  await expect(page.getByLabel('File name')).toHaveValue('Pricing card')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  const frame = page.locator('.plane > div')
+  await expect(frame.getByText('Studio Pro', { exact: true })).toBeVisible()
+  await expect(frame).toHaveCSS('width', '420px')
+  await expect(frame).toHaveCSS('height', '564px')
+  expect(await frame.getAttribute('data-id')).not.toBe(stored.layers[0].id)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await page.getByTitle('All files').click()
+  await expect(page.getByRole('link', { name: 'Pricing card' })).toBeVisible()
+})
+
 test('inline editing reflows a flex card and keeps nested hits at three zoom levels', async ({ studio: page }) => {
   await open(page, true)
   const price = page.locator('.plane').getByText('$24')
-  const button = page.locator('.plane').getByText('Get started', { exact: false })
+  const button = page.locator('.plane').getByText('Start free trial', { exact: true })
   const title = page.locator('.plane').getByText('Studio Pro', { exact: true })
   const before = { price: await rect(price), button: await rect(button) }
   await title.dblclick()
@@ -288,28 +309,28 @@ test('export only the selected text or button, from the header and the context m
   await price.click()
   const text = await rect(price)
   const row = await rect(price.locator('..'))
-  await page.getByRole('button', { name: 'Export $24', exact: true }).click()
-  await expect(page.locator('.download-menu strong')).toHaveText('$24')
+  await page.getByRole('button', { name: 'Export Amount', exact: true }).click()
+  await expect(page.locator('.download-menu strong')).toHaveText('Amount')
   await expect(page.locator('.download-menu')).not.toContainText('Transparent')
   const priceOnly = await save('PNG 1×')
-  expect(priceOnly.name).toBe('24.png')
+  expect(priceOnly.name).toBe('Amount.png')
   expect(priceOnly.meta?.width).toBe(Math.ceil(text.width - .01))
   expect(priceOnly.meta?.height).toBe(Math.ceil(text.height - .01))
   expect(priceOnly.meta?.width).toBeLessThan(row.width / 2)
   expect((await pixel(priceOnly.path, 0, 0)).a).toBe(0)
 
-  const button = plane.getByText('Get started', { exact: false }).locator('..')
+  const button = plane.getByText('Start free trial', { exact: true }).locator('..')
   const box = await rect(button)
   await page.mouse.click(box.x + box.width / 2, box.y + 4, { button: 'right' })
   const menu = page.locator('.download-menu')
-  await expect(menu.locator('strong')).toHaveText('Button')
-  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('Button')
-  await expect(page.getByRole('button', { name: 'Export Button', exact: true })).toBeVisible()
+  await expect(menu.locator('strong')).toHaveText('Primary button')
+  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('Primary button')
+  await expect(page.getByRole('button', { name: 'Export Primary button', exact: true })).toBeVisible()
   expect((await rect(menu)).x).toBeCloseTo(box.x + box.width / 2, 0)
   for (const scale of [1, 2]) {
     if (scale === 2) await page.mouse.click(box.x + box.width / 2, box.y + 4, { button: 'right' })
     const png = await save(scale === 1 ? 'PNG 1×' : 'PNG 2×')
-    expect(png.name).toBe(scale === 1 ? 'Button.png' : 'Button@2x.png')
+    expect(png.name).toBe(scale === 1 ? 'Primary button.png' : 'Primary button@2x.png')
     expect(png.meta?.width).toBe(Math.round(box.width) * scale)
     expect(png.meta?.height).toBe(Math.round(box.height) * scale)
     expect((await pixel(png.path, 0, 0)).a).toBe(0)
@@ -342,9 +363,9 @@ test('export only the selected text or button, from the header and the context m
   const root = await rect(offline.locator('body > div'))
   expect(root.width).toBeCloseTo(box.width, 1)
   expect(root.height).toBeCloseTo(box.height, 1)
-  await expect(offline.locator('body > div')).toHaveCSS('border-radius', '11px')
-  const label = await rect(offline.getByText('Get started', { exact: false }))
-  const onCanvas = await rect(plane.getByText('Get started', { exact: false }))
+  await expect(offline.locator('body > div')).toHaveCSS('border-radius', '12px')
+  const label = await rect(offline.getByText('Start free trial', { exact: true }))
+  const onCanvas = await rect(plane.getByText('Start free trial', { exact: true }))
   expect(label.x - root.x).toBeCloseTo(onCanvas.x - box.x, 1)
   expect(label.y - root.y).toBeCloseTo(onCanvas.y - box.y, 1)
   await offline.context().setOffline(false)
@@ -424,6 +445,202 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
   expect(remote).toEqual([])
 })
 
+test('export several layers or all artboards as one ZIP with de-duplicated names', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.keyboard.press('Meta+d')
+  await page.keyboard.press('Meta+d')
+  const rows = page.locator('.tree-content > div > .layer-row .layer-name')
+  await expect(rows).toHaveText(['Pricing card', 'Pricing card copy', 'Pricing card copy copy'])
+  for (const index of [1, 2]) {
+    await rows.nth(index).dblclick()
+    await page.locator('.tree input').fill('Pricing card')
+    await page.locator('.tree input').press('Enter')
+  }
+  await expect(rows).toHaveText(['Pricing card', 'Pricing card', 'Pricing card'])
+  await rows.nth(0).click()
+  await rows.nth(1).click({ modifiers: ['Shift'] })
+  await rows.nth(2).click({ modifiers: ['Shift'] })
+  const menu = page.locator('.download-menu')
+  async function save(label: string) {
+    const download = page.waitForEvent('download')
+    await menu.getByRole('button', { name: label }).click()
+    const file = await download
+    await expect(menu).toHaveCount(0)
+    const path = info.outputPath(file.suggestedFilename())
+    await file.saveAs(path)
+    return { name: file.suggestedFilename(), files: unzipSync(await readFile(path)) }
+  }
+
+  await rows.nth(1).click({ button: 'right' })
+  await expect(menu.locator('strong')).toHaveText('3 layers')
+  await expect(page.locator('.tree .chosen')).toHaveCount(3)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Export 3 layers', exact: true }).click()
+  await expect(menu.getByRole('button', { name: 'PNG 2×' })).toContainText('ZIP of 3')
+  const pngs = await save('PNG 2×')
+  expect(pngs.name).toBe('Pricing card 3 layers PNG 2x.zip')
+  expect(Object.keys(pngs.files).sort()).toEqual(['Pricing card 2@2x.png', 'Pricing card 3@2x.png', 'Pricing card@2x.png'])
+  for (const png of Object.values(pngs.files)) expect((await sharp(png).metadata()).width).toBe(840)
+
+  await rows.nth(0).click()
+  await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+  await expect(menu.locator('strong')).toHaveText('Pricing card')
+  await menu.getByLabel('All artboards in this file').check()
+  await expect(menu.locator('strong')).toHaveText('All artboards (3)')
+  const bundle = await save('HTML + CSS')
+  expect(bundle.name).toBe('Pricing card 3 layers HTML.zip')
+  const pages = Object.keys(bundle.files).filter(path => path.endsWith('index.html')).sort()
+  expect(pages).toEqual(['Pricing card 2/index.html', 'Pricing card 3/index.html', 'Pricing card/index.html'])
+  for (const path of pages) {
+    expect(new TextDecoder().decode(bundle.files[path])).toContain('Studio Pro')
+    expect(bundle.files[path.replace('index.html', 'fonts/fonts.css')]).toBeDefined()
+  }
+})
+
+test('underline and strikethrough styles round-trip from the inspector to canvas, ZIP and HTML', async ({ studio: page }, info) => {
+  await open(page, true)
+  const price = page.locator('.plane').getByText('$24')
+  await price.click()
+  const underline = page.getByTitle('Underline', { exact: true })
+  const strike = page.getByTitle('Strikethrough', { exact: true })
+  const before = await price.evaluate(node => getComputedStyle(node).textDecoration)
+  await underline.click()
+  await expect(underline).toHaveAttribute('aria-pressed', 'true')
+  await expect(price).toHaveCSS('text-decoration', before.replace(/^none/, 'underline'))
+  await strike.click()
+  await expect(price).toHaveCSS('text-decoration-line', 'underline line-through')
+  await underline.click()
+  await expect(price).toHaveCSS('text-decoration-line', 'line-through')
+  await underline.click()
+  await page.getByText('Line style', { exact: true }).click()
+  await page.getByLabel('Style', { exact: true }).selectOption('wavy')
+  const lineColor = page.locator('label.color', { hasText: 'Line color' }).locator('input:not([type="color"])')
+  await lineColor.fill('#ff0000')
+  await lineColor.press('Enter')
+  await setNumber(page, 'Thickness', 2)
+  await setNumber(page, 'Offset', 3)
+  const expected = {
+    'text-decoration-line': 'underline line-through', 'text-decoration-style': 'wavy',
+    'text-decoration-color': 'rgb(255, 0, 0)', 'text-decoration-thickness': '2px', 'text-underline-offset': '3px',
+  }
+  for (const [name, value] of Object.entries(expected)) await expect(price).toHaveCSS(name, value)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  await page.locator('.tree').getByText('Pricing card').click()
+  await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'HTML + CSS' }).click()
+  const zip = unzipSync(await readFile(await (await download).path()))
+  const html = new TextDecoder().decode(zip['index.html'])
+  const offline = await page.context().newPage()
+  await offline.setContent(html)
+  const exported = offline.getByText('$24')
+  for (const [name, value] of Object.entries(expected)) await expect(exported).toHaveCSS(name, value)
+  const imported = importHtml(await exported.evaluate(node => node.outerHTML))
+  expect(imported.warnings.filter(warning => /decoration|underline/.test(warning))).toEqual([])
+  const [wrapper] = imported.layers
+  const layer = wrapper?.kind === 'frame' ? wrapper.children[0] : wrapper
+  expect(layer).toMatchObject({
+    kind: 'text', text: '$24', decoration: 'underline line-through', decorationStyle: 'wavy',
+    decorationColor: '#ff0000', decorationThickness: 2, underlineOffset: 3,
+  })
+  await offline.close()
+
+  await price.click()
+  await page.getByText('Line style', { exact: true }).click()
+  const thickness = page.getByRole('spinbutton', { name: 'Thickness', exact: true })
+  await thickness.fill('')
+  await thickness.press('Enter')
+  await expect(thickness).toHaveValue('')
+  await expect(price).toHaveCSS('text-decoration-thickness', 'auto')
+  await page.getByRole('button', { name: 'Use text color' }).click()
+  await expect(price).toHaveCSS('text-decoration-color', await price.evaluate(node => getComputedStyle(node).color))
+  await page.keyboard.press('Meta+z')
+  await expect(price).toHaveCSS('text-decoration-color', 'rgb(255, 0, 0)')
+})
+
+test('italic, uppercase and a two-line clamp match on canvas, in PNG and in the ZIP', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  const title = plane.getByText('Studio Pro', { exact: true })
+  await title.click()
+  await page.getByLabel('Case', { exact: true }).selectOption('uppercase')
+  await expect(title).toHaveCSS('text-transform', 'uppercase')
+
+  const long = 'For creators and small teams who ship polished work every week, with room for reviews, handoff and the occasional rewrite.'
+  await plane.getByText('For freelancers and small studios.').click()
+  const content = page.getByLabel('Content', { exact: true })
+  await content.fill(long)
+  await content.press('Tab')
+  const subtitle = plane.getByText(long)
+  const italic = page.getByTitle('Italic', { exact: true })
+  await italic.click()
+  await expect(subtitle).toHaveCSS('font-style', 'italic')
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
+    face.family.replace(/"/g, '') === 'Inter' && face.style === 'italic' && face.status === 'loaded'))).toBe(true)
+  await page.getByLabel('Font', { exact: true }).selectOption('Manrope')
+  await expect(subtitle).toHaveCSS('font-style', 'normal')
+  await expect(page.getByTitle('Manrope has no italic', { exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByLabel('Font', { exact: true }).selectOption('Inter')
+  await expect(subtitle).toHaveCSS('font-style', 'italic')
+
+  const line = await subtitle.evaluate(node => parseFloat(getComputedStyle(node).lineHeight))
+  expect((await rect(subtitle)).height).toBeGreaterThan(line * 2.5)
+  await setNumber(page, 'Max lines', 2)
+  await expect(subtitle).toHaveCSS('-webkit-line-clamp', '2')
+  expect((await rect(subtitle)).height).toBeCloseTo(line * 2, 0)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const card = await rect(page.locator('.plane > div'))
+  const onCanvas = await Promise.all([title, subtitle].map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - card.x), y: Math.round(box.y - card.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  await page.locator('.tree').getByText('Pricing card').click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'card.png' : 'card.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  const faces = new TextDecoder().decode(zip['fonts/fonts.css']).match(/font-family: "Inter"; font-style: \w+/g)
+  expect(faces?.sort()).toEqual(['font-family: "Inter"; font-style: italic', 'font-family: "Inter"; font-style: normal'])
+  for (const [name, content] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, content)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  const root = await rect(exported)
+  const offTitle = offline.getByText('Studio Pro', { exact: true })
+  const offSubtitle = offline.getByText(long)
+  await expect(offTitle).toHaveCSS('text-transform', 'uppercase')
+  await expect(offSubtitle).toHaveCSS('font-style', 'italic')
+  await expect(offSubtitle).toHaveCSS('-webkit-line-clamp', '2')
+  const offCanvas = await Promise.all([offTitle, offSubtitle].map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - root.x), y: Math.round(box.y - root.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  expect(offCanvas).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('inspector fields preview while typing and scrubbing, and undo as one step', async ({ studio: page }) => {
   await open(page, true)
   const card = page.locator('.plane > div')
@@ -481,12 +698,14 @@ test('dragging an auto layout child follows the pointer and can leave its frame'
   await page.mouse.up()
   await expect(page.locator('.ghost')).toHaveCount(0)
   expect(await rect(price)).toEqual(start)
+  await page.keyboard.down('Alt')
   await drag(page, start.x + 10, start.y + 10, card.x + card.width + 120 - start.x, 0)
+  await page.keyboard.up('Alt')
   await expect(page.locator('.plane > [data-id]')).toHaveCount(2)
   const dropped = await rect(price)
   expect(dropped.x).toBeCloseTo(card.x + card.width + 120, 0)
   expect(dropped.y).toBeCloseTo(start.y, 0)
-  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('$24')
+  await expect(page.locator('.tree .chosen .layer-name')).toHaveText('Amount')
   await page.keyboard.press('Meta+z')
   await expect(page.locator('.plane > [data-id]')).toHaveCount(1)
   expect(await rect(price)).toEqual(start)
