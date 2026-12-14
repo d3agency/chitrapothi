@@ -4,10 +4,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import sharp from 'sharp'
-import { examples, exampleDocument } from '../src/examples.ts'
+import { assetIds, examples, exampleDocument } from '../src/examples.ts'
 import { fontPackage, type FontFamily } from '../src/fonts.ts'
 import { indexDesign, parseDesign } from '../src/model.ts'
-import { assetIds, exampleAsset, examplesDir, previewWidth } from './examples.ts'
+import { exampleAsset, examplesDir, previewWidth } from './examples.ts'
 
 const files = readdirSync(examplesDir)
 

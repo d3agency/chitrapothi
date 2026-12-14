@@ -1,9 +1,20 @@
 import { NewerFormatError, parseDesign, previewDesign, type Design } from './model'
-import { artboards, exampleDocument, examples, type Example } from './examples'
+import { artboards, assetIds, exampleDocument, examples, type Example } from './examples'
 import './workspace.css'
 import { agentDialog, consentScreen } from './connections'
 
 const previews: Record<string, string> = import.meta.glob('../examples/*.png', { eager: true, query: '?url', import: 'default' })
+const exampleAssets: Record<string, string> = import.meta.glob('../examples/assets/*', { eager: true, query: '?url', import: 'default' })
+
+async function uploadExampleAssets(document: Design) {
+  for (const id of assetIds(document)) {
+    const [path, url] = Object.entries(exampleAssets).find(([path]) => path.includes(`/${id}.`)) ?? []
+    if (!path || !url) throw new Error('This example is missing an image. Please reinstall Chitrapothi.')
+    const blob = await (await fetch(url)).blob()
+    const type = path.endsWith('.png') ? 'image/png' : path.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
+    await request('assets', 'POST', new File([blob], path.split('/').pop() ?? id, { type }))
+  }
+}
 
 type Bridge = {
   selection: () => string[]
@@ -259,10 +270,12 @@ function library(files: FileInfo[], reload: () => void) {
     const title = example?.name ?? 'Blank file'
     const node = button('', () => named('New file', 'Create', example ? title : 'Untitled', async name => {
       const document: Design = example ? exampleDocument(example.id) : { version: 1, layers: [] }
+      await uploadExampleAssets(document)
       const file = fileInfo(await request('files', 'POST', { name, document }))
       if (view.isConnected) location.hash = `file/${file.id}`
     }), 'ws-starter')
-    const art = el('span', example ? 'ws-art' : 'ws-art ws-blank')
+    const [first] = example ? artboards(example) : []
+    const art = el('span', !example ? 'ws-art ws-blank' : first && first.h > first.w * 2 ? 'ws-art ws-tall' : 'ws-art')
     art.setAttribute('aria-hidden', 'true')
     const preview = example && previews[`../examples/${example.id}.png`]
     if (preview) {
