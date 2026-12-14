@@ -167,6 +167,12 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     expect(new TextDecoder().decode(files['index.html'])).toContain('Monthly overview')
     const bounds = (await call(client, 'inspect_layout', { fileId, nodeId })).content[1]
     expect(bounds?.type === 'text' && bounds.text).toContain('"w":640')
+    const review = z.object({ passed: z.boolean(), findings: z.array(z.object({ rule: z.string(), layerId: id, fix: z.unknown() })) })
+    const first = review.parse(await read(client, 'check_design', { fileId, nodeId }))
+    expect(first.passed).toBe(false)
+    expect(first.findings.map(f => f.rule)).toContain('default-name')
+    await read(client, 'batch_edit', { fileId, revision: 5, operations: first.findings.map(f => f.fix) })
+    expect(review.parse(await read(client, 'check_design', { fileId, nodeId }))).toEqual({ passed: true, findings: [] })
     await page.getByTitle('MCP connections').click()
     await expect(page.getByRole('dialog').getByText(`${url}/mcp`, { exact: true })).toBeVisible()
     await expect(page.getByText('Studio agent', { exact: false })).toBeVisible()
