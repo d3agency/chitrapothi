@@ -2,6 +2,7 @@ import authScreens from '../examples/auth-screens.json' with { type: 'json' }
 import designSystem from '../examples/design-system.json' with { type: 'json' }
 import mobileApp from '../examples/mobile-app.json' with { type: 'json' }
 import pricingCard from '../examples/pricing-card.json' with { type: 'json' }
+import settingsPage from '../examples/settings-page.json' with { type: 'json' }
 import { indexDesign, parseDesign, type Design } from './model.ts'
 
 export type Example = {
@@ -31,6 +32,11 @@ export const examples: readonly Example[] = [
     id: 'mobile-app', name: 'Mobile app screens',
     description: 'Onboarding, a home feed with a tab bar and a session detail with an image header and sticky button for a sleep and meditation app.',
     document: parseDesign(mobileApp),
+  },
+  {
+    id: 'settings-page', name: 'Settings page',
+    description: 'A profile settings page for a team docs app, with section nav, a profile form, notification toggles, a billing card and a danger zone.',
+    document: parseDesign(settingsPage),
   },
 ]
 
