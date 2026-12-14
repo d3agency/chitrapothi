@@ -8,6 +8,12 @@ export type Guide = { axis: Axis; at: number }
 
 export const pixels = (size: number) => Math.ceil(size - .01)
 
+export function measured(layer: Layer, node: HTMLElement, zoom = 1): Layer {
+  const { width, height } = node.getBoundingClientRect()
+  const unscaled = (size: number) => Math.round(size / zoom * 64) / 64
+  return { ...layer, w: unscaled(width), h: unscaled(height), width: 'fixed', height: 'fixed' }
+}
+
 export function bounds(boxes: Box[]): Box {
   const x = Math.min(...boxes.map(b => b.x))
   const y = Math.min(...boxes.map(b => b.y))

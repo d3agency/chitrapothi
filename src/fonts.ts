@@ -36,6 +36,23 @@ export function fontInfo(family: FontFamily): FontInfo {
   return font
 }
 
+const weightNames = [
+  [100, 'Thin'], [200, 'ExtraLight'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'],
+  [600, 'Semibold'], [700, 'Bold'], [800, 'ExtraBold'], [900, 'Black'], [1000, 'ExtraBlack'],
+] as const
+
+export function weightPresets(family: FontFamily) {
+  const [min, max] = fontInfo(family).weights
+  return weightNames.filter(([weight]) => weight >= min && weight <= max)
+}
+
+export function fitWeight(family: FontFamily, weight: number, warn?: (message: string) => void) {
+  const [min, max] = fontInfo(family).weights
+  const fitted = Math.min(max, Math.max(min, weight))
+  if (fitted !== weight) warn?.(`Weight ${weight} is outside ${family}'s ${min}-${max} range; using ${fitted}.`)
+  return fitted
+}
+
 export function fontPackage(family: FontFamily) {
   return family.toLowerCase().replaceAll(' ', '-')
 }

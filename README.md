@@ -1,6 +1,6 @@
 # Chitrapothi
 
-Chitrapothi is a private, single-user design editor that you host yourself. Designs are real HTML and CSS layout: frames, flex rows and columns, text, rectangles, and images. You export a frame as a PNG or as an offline HTML and CSS bundle. The [product spec](SPEC.md) describes the scope and the six build steps.
+Chitrapothi is a private, single-user design editor that you host yourself. Designs are real HTML and CSS layout: frames, flex rows and columns, text, rectangles, and images. You export any layer as a PNG or as an offline HTML and CSS bundle, or copy it as HTML. AI agents read and edit designs through a remote MCP server. The [product spec](SPEC.md) describes the approved scope, what changed since, and the next goal, the agent-ready release.
 
 ## Run it
 
@@ -22,10 +22,11 @@ To work on the client with hot reload, run `npm start` in one terminal and `npm 
 - **Canvas.** Draw frames (`F`), rectangles (`R`), and text (`T`). Select (`V`), pan with Space or `H`, and zoom with Ctrl or Cmd and the scroll wheel. `Shift+1` fits everything and `Shift+2` fits the selection.
 - **Layers.** Select nested layers on the canvas or in the tree, and Shift-click siblings. Move, resize, nudge, duplicate (`Cmd+D`), delete, align, and snap to sibling edges. Rename, hide, lock, reorder, and drag layers into or out of frames.
 - **Layout.** A frame is free, row, or column. Set gap, padding, alignment, and justification. Each child is fixed, fits its content, or fills the space. Edits to text reflow the layout.
-- **Styles.** Set fill, border, radius, and opacity. Text uses one style per layer and one of 13 bundled fonts: Inter, Geist, DM Sans, Manrope, Plus Jakarta Sans, IBM Plex Sans, Space Grotesk, Lora, Source Serif 4, Fraunces, Playfair Display, Geist Mono and JetBrains Mono. Fonts work offline. Underline and strikethrough each have a toggle, with line style (solid, dotted, dashed, wavy, double), color, thickness and underline offset. Text can be italic (in fonts that ship an italic), uppercase, lowercase or capitalized, and clamped to a maximum number of lines with an ellipsis. Upload a PNG, JPEG, or WebP image and set it to cover or contain.
+- **Styles.** Set fill, border, radius, and opacity. Text uses one style per layer and one of 13 bundled fonts: Inter, Geist, DM Sans, Manrope, Plus Jakarta Sans, IBM Plex Sans, Space Grotesk, Lora, Source Serif 4, Fraunces, Playfair Display, Geist Mono and JetBrains Mono. Fonts work offline. The weight field and its named presets (Regular 400, Bold 700 and so on) cover only the weights each family ships, and switching fonts clamps the weight. Underline and strikethrough each have a toggle, with line style (solid, dotted, dashed, wavy, double), color, thickness and underline offset. Text can be italic (in fonts that ship an italic), uppercase, lowercase or capitalized, and clamped to a maximum number of lines with an ellipsis. Upload a PNG, JPEG, or WebP image and set it to cover or contain.
 - **History and saving.** Undo and redo cover each completed action, including a whole drag. The file saves automatically. The header shows **Saved**, **Saving…**, or **Save failed** with **Retry** and **Save as copy**.
 - **One writer per file.** A second tab opens the file read-only. The server rejects stale saves.
 - **Export.** Export the selected layer of any kind (a whole frame, or one button, card, text or image inside it) as PNG at 1x or 2x, or as a ZIP with `index.html`, fonts and their licenses, and images. The header button names what it exports, and right-clicking a layer on the canvas or in the layer list opens the same menu. Fit and fill sizes export at their rendered size. A PNG has no parent background, and the menu can also drop a frame's own fill for a transparent PNG. The ZIP opens without a network connection. With several layers selected, or with "All artboards in this file" checked, one ZIP holds a PNG per layer, or a folder with `index.html` and its fonts and images per layer. Each file or folder is named after its layer, and repeated names get a number (`Card`, `Card 2`).
+- **Copy as HTML.** Press Cmd+Alt+C, or choose Copy as HTML in the export menu, to copy the selected layers as paste-ready HTML with inline styles. The output matches the MCP `get_html` tool for the same layer. The menu has two options: CSS classes (one class per layer, named after it, in a `<style>` block) and images as data URLs instead of the editor's image paths. Pasted into a blank page that loads the exported `fonts/fonts.css`, the copy looks the same as the canvas.
 - **Agents.** Claude Code, Capy, or another MCP client can read and edit every design through the connector. An open tab shows agent edits as they land, and you can undo them.
 
 The release leaves out live collaboration between people, HTML paste in the editor, components, vector pen tools, comments, and Figma import. See [SPEC.md](SPEC.md) for the estimates.
@@ -87,14 +88,34 @@ The command prints which changed file triggered each test. Pass `--dry-run` to s
 
 `npm test` is the full suite. CI runs it on every push, and server tests there use Node, because production runs on Node. Playwright runs 4 workers locally and 2 in CI. `npm run measure` stays at 1 worker so its timing is meaningful.
 
-`npm test` builds the app and runs three suites:
+`npm test` builds the app and runs three suites, 77 tests in all:
 
-- `server/*.test.ts` runs 47 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample, and `examples.test.ts` checks that every example is registered, parses, stays within its size budget, and ships its assets.
-- `checks/examples.spec.ts` runs 3 Chrome tests per example. One renders the example and compares it with its stored preview; under 0.1% of pixels may differ. One runs the `check_design` rules on every artboard and expects zero findings. One opens the example on the canvas, exports every artboard as a ZIP, and checks that every layer has the same bounds offline, to within half a pixel.
-- `checks/studio.spec.ts` runs 14 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, underline and strikethrough styles, italic, uppercase and line clamps, inspector live preview, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
-- `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
+- `node --test server/*.test.ts` runs 50 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample, and `examples.test.ts` checks that every text layer uses only characters its bundled font covers, and that every example is registered, parses, stays within its size budget, and ships its assets.
+- `npm run test:studio` runs 21 Chrome tests in `checks/`, each against its own temporary server:
+  - `examples.spec.ts` runs 3 tests per example. One renders the example and compares it with its stored preview: the sizes must match exactly, and after both are reduced to 160 px wide and blurred, under 0.1% of pixels may differ. That ignores how each platform rasterizes glyphs but catches changes to color, weight, radius or text. One runs the `check_design` rules on every artboard and expects zero findings. One opens the example on the canvas, exports every artboard as a ZIP, and checks that every layer has the same bounds offline, to within half a pixel.
+  - `studio.spec.ts` runs 16 tests: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, copying as HTML, underline and strikethrough styles, italic, uppercase and line clamps, weight ranges that follow the font, inspector live preview, and auto layout drag.
+  - `connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, copying as HTML, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
+- `playwright test --grep-invert @measure` runs the 6 Chrome tests in `tests/layout.spec.ts` against the step 1 layout experiment in `lab/`.
 
-On 14 December 2026, all 36 tests passed on macOS 26.6.2, Apple M5, Chrome 159.0.8154.58.
+To recount, run `node --test server/*.test.ts`, `npx playwright test -c studio.config.ts --list`, and `npx playwright test --grep-invert @measure --list`.
+
+On 14 December 2026, at commit `ea148dd`, all 77 tests passed on macOS 26.6.2 (Apple M5, Chrome 159.0.8154.58) and in CI on ubuntu-latest with Playwright's Chromium.
+
+The tests use desktop Chrome. To run them, and the server's screenshots, with another Chrome or Chromium binary, set `CHROME_PATH` to its executable. GitHub Actions runs `npm test` on every push and pull request with Playwright's Chromium, and uploads `test-results/` with traces when a test fails.
+
+## Contribute
+
+Work is tracked in Spool, in workspace `d3-workspace` and team Chitrapothi (CPT). Start with the "Chitrapothi handbook" doc in the Platform project. It links the roadmap, which gives the ticket order, and the decision log, which gives the reasons behind the current design. [AGENTS.md](AGENTS.md) has the same rules in short form for AI agents.
+
+1. Pick a Todo ticket in roadmap order that no other ticket blocks. Move it to In Progress.
+2. Branch from `main` and name the branch after the ticket, such as `cpt-67-ci`. Keep one ticket per branch and per pull request.
+3. Make the change. A new layer style field touches six files, listed in [AGENTS.md](AGENTS.md), and all six change in the same pull request. To change the shape of an existing document field, raise the format version and add a migration. A new optional field needs neither.
+4. Update this README when behavior that people see, or the MCP tool list, changes.
+5. Before you push, merge `origin/main` and run `npm run test:changed`.
+6. Open a pull request against `main` with the ticket key at the end of the title, such as `(CPT-67)`. Move the ticket to In Review and link the pull request in a comment.
+7. Merge with a merge commit (`gh pr merge --merge`) once CI is green. Then move the ticket to Done.
+
+Record each decision as a comment on the ticket it affects, with the reason. If you stop partway, leave a comment with what is done, the branch name, and the next step.
 
 ## Step 1 layout experiment
 

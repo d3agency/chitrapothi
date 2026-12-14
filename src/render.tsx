@@ -1,12 +1,20 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import cover from './cover.svg?no-inline'
 import { exportFrame } from './export'
 import { installFonts, loadFaces } from './font-files'
-import { pixels } from './geometry'
+import { measured, pixels } from './geometry'
 import { LayerView } from './layers'
+import { markup } from './markup'
 import type { Layer } from './model'
 import './studio.css'
+
+function find(layer: Layer, id: string): Layer | undefined {
+  if (layer.id === id) return layer
+  if (layer.kind === 'frame') for (const child of layer.children) {
+    const hit = find(child, id)
+    if (hit) return hit
+  }
+}
 
 async function renderLayer(layer: Layer, nodeId?: string, name = layer.name) {
   const mount = document.getElementById('frame')
@@ -19,14 +27,12 @@ async function renderLayer(layer: Layer, nodeId?: string, name = layer.name) {
     loadFaces(target),
     ...Array.from(document.images, image => image.decode()),
   ])
-  const frame = target
-  if (frame.parentElement !== mount) {
-    const size = frame.getBoundingClientRect()
-    Object.assign(frame.style, {
-      position: 'relative', left: '0', top: '0', width: `${size.width}px`, height: `${size.height}px`,
-    })
-    mount.replaceChildren(frame)
-  }
+  const source = find(layer, target.dataset.id ?? '')
+  if (!source) throw new Error('Missing render target.')
+  flushSync(() => root.render(<LayerView layer={measured(source, target)} root/>))
+  const frame = mount.firstElementChild
+  if (!(frame instanceof HTMLElement)) throw new Error('Missing render target.')
+  await Promise.all(Array.from(document.images, image => image.decode()))
   return {
     size: { width: pixels(frame.getBoundingClientRect().width), height: pixels(frame.getBoundingClientRect().height) },
     inspect() {
@@ -40,12 +46,7 @@ async function renderLayer(layer: Layer, nodeId?: string, name = layer.name) {
         : []))
       return JSON.stringify({ bounds, content })
     },
-    html() {
-      for (const image of document.images) {
-        if (image.src.startsWith('data:')) image.src = cover
-      }
-      return frame.outerHTML
-    },
+    html: () => markup(frame),
     zip: () => exportFrame(frame, name, 'zip'),
   }
 }
