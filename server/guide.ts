@@ -40,8 +40,8 @@ export const fieldNotes: Record<FieldName, string> = {
   padX: 'Left and right padding in px. Per-side padding is not supported.',
   padY: 'Top and bottom padding in px.',
   children: 'Child layers, painted in order (later on top). Frames clip their children.',
-  text: 'The whole text, plain. Use \\n for line breaks. Setting text on a layer with runs keeps the styles of the unchanged start and end.',
-  runs: 'Optional styled ranges [{ text, weight?, italic?, color?, decoration?, font?, href? }] that join to text; unset fields use the layer style. null clears. href (http, https, mailto) adds no styling.',
+  text: 'The plain text. Use \\n for line breaks. Setting it keeps runs.',
+  runs: 'Styled ranges [{ text, weight?, italic?, color?, decoration?, font?, href? }] joining to text; null clears.',
   font: 'A bundled family from fonts. In HTML, font-family takes the first bundled family in the stack; system stacks map to Inter, Source Serif 4 or JetBrains Mono with a warning.',
   weight: 'Inside the family\'s weight range; outside values are clamped with a warning.',
   fontSize: 'Size in px.',
@@ -166,8 +166,8 @@ const workflow = [
 
 const html = {
   elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br'] },
-  attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, href on a (https, http or mailto).',
-  richText: 'Text mixed with inline elements becomes one wrapping text layer with runs (weight, italic, color, decoration, font, href). Size and spacing come from the paragraph. Inline elements with a box stay a row.',
+  attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, href on a.',
+  richText: 'Mixed inline text becomes one text layer with runs; boxed inline elements stay a row.',
   css: 'display:flex or block, flex-direction row/column, gap, padding (one or two values), padding-block, padding-inline, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border:<px> solid <color>, border-width, border-color, border-radius (one value or 50%), box-shadow (one outer), colors as #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
   notSupported: 'Per-side padding, borders and radius, margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each one returns a warning with a suggestion.',
 }
