@@ -45,13 +45,15 @@ After you sign in, Chitrapothi names the app and asks for **View and edit design
 
 The server uses OAuth 2.1 with dynamic client registration, S256 PKCE, and resource-bound tokens. Access tokens last one hour. Refresh tokens rotate on each use and expire after 30 days without use. The database stores only SHA-256 digests of codes, tokens, and client secrets. Backups drop all connections, so connect again after a restore.
 
-The server has 23 tools:
+The server has 24 tools:
 
 | Group | Tools |
 | --- | --- |
 | Read | `get_design_guide`, `list_files`, `get_selection`, `get_tree`, `find_layers`, `get_node`, `list_versions`, `list_images`, `find_icons` |
-| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds), `get_html`, `export_layer` (one or more layers of any kind as offline ZIP, PNG at 1x or 2x, or HTML, named after each layer), `export_frame` (deprecated alias of `export_layer` for one ZIP; removed in the next release) |
+| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds and overflowing content), `check_design` (layout mistakes with suggested fixes), `get_html`, `export_layer` (one or more layers of any kind as offline ZIP, PNG at 1x or 2x, or HTML, named after each layer), `export_frame` (deprecated alias of `export_layer` for one ZIP; removed in the next release) |
 | Edit | `create_file`, `manage_file` (rename, duplicate, trash, restore), `create_artboard`, `write_html` (HTML and inline CSS to layers), `batch_edit` (insert, update, move, delete, align, and distribute in one undoable step), `create_icon` (Lucide), `upload_image`, `restore_revision`, `set_selection` |
+
+`check_design` renders the artboard and reports text that overflows or is cut off, children clipped by their frame, fixed heights shorter than their content, zero-size and hidden layers, text below WCAG AA contrast (4.5:1, or 3:1 for large text), overlapping siblings in free layout, fractional pixels, and default names such as Frame or div. Each finding names the layer and rule and suggests a `batch_edit` operation. Agents should run it on each artboard before reporting done.
 
 A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.
 
@@ -59,8 +61,8 @@ A read-only client sees only the read and look tools. A failed batch changes not
 
 `npm test` builds the app and runs three suites:
 
-- `server/*.test.ts` runs 30 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, and `examples.test.ts` checks that every example is registered, parses, stays within its size budget, and ships its assets.
-- `checks/examples.spec.ts` runs 2 Chrome tests per example. One renders the example and compares it with its stored preview; under 0.1% of pixels may differ. The other opens the example on the canvas, exports every artboard as a ZIP, and checks that every layer has the same bounds offline, to within half a pixel.
+- `server/*.test.ts` runs 42 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample, and `examples.test.ts` checks that every example is registered, parses, stays within its size budget, and ships its assets.
+- `checks/examples.spec.ts` runs 3 Chrome tests per example. One renders the example and compares it with its stored preview; under 0.1% of pixels may differ. One runs the `check_design` rules on every artboard and expects zero findings. One opens the example on the canvas, exports every artboard as a ZIP, and checks that every layer has the same bounds offline, to within half a pixel.
 - `checks/studio.spec.ts` runs 13 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, underline and strikethrough styles, inspector live preview, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
 - `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
 

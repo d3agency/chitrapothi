@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
+import { checkLayers } from '../server/check'
 import { assetIds, exampleAsset, examplesDir, renderPreview } from '../server/examples'
 import { renderFrame } from '../server/render'
 import { examples } from '../src/examples'
@@ -72,6 +73,14 @@ for (const example of examples) {
       if (delta > 48) changed++
     }
     expect(changed / (fresh!.info.width * fresh!.info.height)).toBeLessThan(.001)
+  })
+
+  test(`${example.id} passes check_design with zero findings`, async () => {
+    for (const artboard of example.document.layers) {
+      const [inspected] = await renderFrame({ targets: [{ layer: artboard }], format: 'inspect', distDir, asset: exampleAsset })
+      if (!inspected) throw Error('Nothing rendered')
+      expect(checkLayers(artboard, artboard.id, JSON.parse(inspected.bytes.toString('utf8'))), artboard.name).toEqual([])
+    }
   })
 
   test(`${example.id} exports every artboard to a ZIP that matches the canvas`, async ({ studio: page }, info) => {
