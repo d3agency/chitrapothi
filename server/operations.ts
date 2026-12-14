@@ -56,7 +56,7 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
   'Frames and rects: fill, border, stroke, radius, transparent, gradient. Colors: #rrggbb. ' +
   'Frames: layout (free/row/column), gap, padX, padY, align (start/center/end), justify, children (same layer array). ' +
-  'Text: text, color, font, fontSize, weight, lineHeight, letterSpacing, decoration, align (left/center/right). ' +
+  'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, decoration, align (left/center/right). ' +
   'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
   'Example: [{"kind":"frame","layout":"column","padX":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
 )

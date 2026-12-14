@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fontFamilies } from './fonts.ts'
 
 z.config({ jitless: true })
 
@@ -26,7 +27,7 @@ const frame = surface.extend({
 const rect = surface.extend({ kind: z.literal('rect') })
 const text = box.extend({
   kind: z.literal('text'), text: z.string().max(50000),
-  font: z.enum(['Inter', 'Lora']), weight: z.number().min(100).max(900),
+  font: z.enum(fontFamilies), weight: z.number().min(100).max(900),
   fontSize: z.number().min(1).max(1000), lineHeight: z.number().min(.5).max(5),
   color, align: z.enum(['left', 'center', 'right']),
   letterSpacing: number.optional(), decoration: z.enum(['none', 'underline', 'line-through']).optional(),

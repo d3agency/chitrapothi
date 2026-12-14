@@ -1,15 +1,7 @@
-import inter from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline'
-import interLicense from '@fontsource-variable/inter/LICENSE?raw'
-import lora from '@fontsource-variable/lora/files/lora-latin-wght-normal.woff2?inline'
-import loraLicense from '@fontsource-variable/lora/LICENSE?raw'
 import lucideLicense from '../node_modules/lucide-react/LICENSE?raw'
 import { strToU8, zipSync } from 'fflate'
+import { embeddedFonts, fontLicenses, usedFaces } from './font-files'
 import { pixels } from './geometry'
-
-const fonts = `
-@font-face { font-family: Inter; font-weight: 100 900; src: url("${inter}") format("woff2"); }
-@font-face { font-family: Lora; font-weight: 400 700; src: url("${lora}") format("woff2"); }
-`
 
 const styles = `
 * { box-sizing: border-box; }
@@ -116,12 +108,12 @@ function indent(node: HTMLElement, depth = 1) {
 }
 
 async function archive({ root, images }: Frame, name: string) {
+  const faces = usedFaces(root)
   const files: Record<string, Uint8Array> = {
     'images/Lucide-LICENSE.txt': strToU8(lucideLicense),
-    'fonts/fonts.css': strToU8(fonts),
-    'fonts/Inter-LICENSE.txt': strToU8(interLicense),
-    'fonts/Lora-LICENSE.txt': strToU8(loraLicense),
+    'fonts/fonts.css': strToU8(await embeddedFonts(faces, dataUrl)),
   }
+  for (const [path, license] of Object.entries(await fontLicenses(faces))) files[path] = strToU8(license)
   await Promise.all(Array.from(images, async ([src, nodes], index) => {
     const { blob, extension } = await loadImage(src)
     const path = `images/image-${index + 1}.${extension}`
@@ -154,6 +146,7 @@ async function rasterize({ root, width, height, images }: Frame, scale: number) 
     const data = await dataUrl((await loadImage(src)).blob)
     for (const node of nodes) node.src = data
   }))
+  const fonts = await embeddedFonts(usedFaces(root), dataUrl)
   const markup = new XMLSerializer().serializeToString(root)
   const w = pixels(width)
   const h = pixels(height)
