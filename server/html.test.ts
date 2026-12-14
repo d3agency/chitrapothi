@@ -242,7 +242,7 @@ test('font-weight outside the family range clamps with a warning', () => {
     const { layers, warnings } = importHtml(`<p style="${style}">Aa</p>`)
     const [layer] = layers
     assert(layer?.kind === 'text')
-    return [layer.weight, warnings.map(warning => warning.message)]
+    return [layer.weight, warnings.map(warning => warning.message)] as const
   }
   assert.deepEqual(weight('font-family:Lora;font-weight:900'), [700, ["Weight 900 is outside Lora's 400-700 range; using 700."]])
   assert.deepEqual(weight('font-family:Playfair Display;font-weight:300'), [400, ["Weight 300 is outside Playfair Display's 400-900 range; using 400."]])
