@@ -9,11 +9,13 @@ import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
 import { checkLayers } from '../server/check'
 import { exampleAsset, examplesDir, renderPreview } from '../server/examples'
-import { renderFrame } from '../server/render'
+import { closeRenderer, renderFrame } from '../server/render'
 import { assetIds, examples } from '../src/examples'
 
 const distDir = resolve('dist')
 type Box = { x: number; y: number; w: number; h: number }
+
+base.afterAll(closeRenderer)
 
 const test = base.extend<{ studio: Page }>({
   studio: async ({ page }, use) => {
