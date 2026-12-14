@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Pricing card · Chitrapothi</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./editor.css">
+    <script type="module" src="./editor.ts"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" aria-hidden="true">
+          <path d="M3 10 19 2l10 5-16 8zm0 7 6-3 4 2 11-5 5 3-16 8zm0 7 6-3 4 2 11-5 5 3-16 8z"/>
+        </svg>
+        Chitrapothi <span class="file">Pricing card</span>
+      </div>
+      <nav class="switch" aria-label="View">
+        <button id="canvas" aria-pressed="true"><i data-icon="pointer"></i>Canvas</button>
+        <button id="preview" aria-pressed="false"><i data-icon="play"></i>Preview</button>
+      </nav>
+      <div class="actions">
+        <button id="reset" aria-label="Reset sample" title="Reset sample"><i data-icon="reset"></i></button>
+        <button id="export"><i data-icon="download"></i>Export HTML</button>
+      </div>
+    </header>
+    <main>
+      <aside id="layers">
+        <div class="panel-title">Layers <i data-icon="layers"></i></div>
+        <div id="tree"></div>
+        <div class="foot">
+          <label for="scene">Sample document</label>
+          <select id="scene">
+            <option value="single">Single frame</option>
+            <option value="all">20 frames · All</option>
+            <option value="visible">20 frames · Visible</option>
+          </select>
+        </div>
+      </aside>
+      <section id="stage" aria-label="Workspace">
+        <div id="viewport">
+          <div id="surface">
+            <div id="bounds"><div id="stack"></div></div>
+          </div>
+        </div>
+        <div id="zoom">
+          <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+          <select id="scale" aria-label="Zoom">
+            <option>50%</option><option>75%</option><option selected>100%</option><option>125%</option><option>150%</option><option>200%</option>
+          </select>
+          <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          <button id="fit" title="Fit frame" aria-label="Fit frame"><i data-icon="fit"></i></button>
+        </div>
+      </section>
+      <aside id="properties">
+        <div class="panel-title">Properties <i data-icon="sliders"></i></div>
+        <section>
+          <h2>Frame size</h2>
+          <div class="dimensions">
+            <label>W<input id="width" aria-label="Frame width" type="number" min="300" max="800" value="420"></label>
+            <label>H<output id="height"></output><span>Auto</span></label>
+          </div>
+          <input id="range" type="range" min="300" max="800" value="420" aria-label="Resize frame">
+          <div class="switch" id="presets">
+            <button data-width="360">360</button>
+            <button data-width="420">420</button>
+            <button data-width="720">720</button>
+          </div>
+        </section>
+        <section>
+          <h2>Text content</h2>
+          <div id="fields"></div>
+        </section>
+        <div class="foot">
+          <i data-icon="info"></i>
+          <span>Sample only. Changes reset on reload. Export to keep a copy.</span>
+        </div>
+      </aside>
+    </main>
+    <dialog id="reset-dialog">
+      <h2>Reset the sample?</h2>
+      <p>This replaces your current edits with the original card.</p>
+      <form method="dialog">
+        <button value="cancel">Cancel</button>
+        <button value="reset">Reset sample</button>
+      </form>
+    </dialog>
+  </body>
+</html>

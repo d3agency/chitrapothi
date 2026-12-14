@@ -1,0 +1,259 @@
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Maximize, Minus, MousePointer2, Play, Plug, Plus, Redo2, Square, Type, Undo2, X } from 'lucide-react'
+import { Stage, type Tool } from './stage'
+import { Tree, Inspector } from './panels'
+import { LayerView } from './layers'
+import { Session } from './session'
+import { bounds, free, origin, planeBox, type Camera, type Point } from './geometry'
+import { newImage, type Frame as FrameLayer } from './model'
+import type { EditorOptions } from './workspace'
+import './studio.css'
+
+const tools: { id: Tool; key: string; name: string; icon: typeof Frame }[] = [
+  { id: 'select', key: 'V', name: 'Select', icon: MousePointer2 },
+  { id: 'pan', key: 'H', name: 'Pan', icon: Hand },
+  { id: 'frame', key: 'F', name: 'Frame', icon: Frame },
+  { id: 'rect', key: 'R', name: 'Rectangle', icon: Square },
+  { id: 'text', key: 'T', name: 'Text', icon: Type },
+]
+
+function Status({ node }: { node: HTMLElement }) {
+  const host = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { host.current?.replaceChildren(node) }, [node])
+  return <div ref={host}/>
+}
+
+export function Studio(options: EditorOptions) {
+  const [session] = useState(() => new Session(options))
+  const [name, setName] = useState(options.name)
+  const [, redraw] = useReducer(n => n + 1, 0)
+  session.update = redraw
+  const plane = useRef<HTMLDivElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
+  const replacing = useRef<string | undefined>(undefined)
+  const [tool, setTool] = useState<Tool>('select')
+  const [space, setSpace] = useState(false)
+  const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 })
+  const [preview, setPreview] = useState<FrameLayer>()
+  const [menu, setMenu] = useState(false)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const { readOnly } = session
+  const { zoom } = camera
+  const selected = session.selected[0]
+  const active = selected?.layer.kind === 'frame' ? selected.layer : selected?.parent
+  const frame = selected?.hidden ? undefined : active
+  const exportRoot = useRef<HTMLDivElement>(null)
+
+  function fit(onlySelection = false) {
+    const el = plane.current
+    const area = el?.parentElement
+    if (!el || !area) return
+    const ids = onlySelection ? session.current.selection : session.current.document.layers.map(item => item.id)
+    const boxes = ids.flatMap(id => planeBox(id, el, zoom) ?? [])
+    const { x, y, w, h } = boxes.length ? bounds(boxes) : { x: 0, y: 0, w: 0, h: 0 }
+    const next = Math.max(.05, Math.min(onlySelection ? 2 : 1, (area.clientWidth - 100) / Math.max(w, 1), (area.clientHeight - 154) / Math.max(h, 1)))
+    setCamera({ zoom: next, x: Math.round((area.clientWidth - w * next) / 2 - x * next),
+      y: Math.round((area.clientHeight - h * next) / 2 - y * next - 14) })
+  }
+
+  useLayoutEffect(() => { fit() }, [])
+  const fitView = useRef(fit)
+  fitView.current = fit
+  useEffect(() => {
+    options.attach({
+      selection: () => session.current.selection,
+      receive(steps, selection, name) {
+        const empty = !session.current.document.layers.length
+        session.receive(steps, selection)
+        if (name) setName(name)
+        if (steps.length) setMessage('Design updated')
+        if (empty || selection?.length) requestAnimationFrame(() => fitView.current(!!selection?.length))
+      },
+    })
+  }, [session, options.attach])
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => setMessage(''), 4500)
+    return () => clearTimeout(timer)
+  }, [message])
+
+  function zoomAt(requested: number, pos?: Point) {
+    const area = plane.current?.parentElement
+    if (!area) return
+    const next = Math.min(8, Math.max(.05, requested))
+    const { x, y } = pos ?? { x: area.clientWidth / 2, y: area.clientHeight / 2 }
+    setCamera({ zoom: next, x: x - (x - camera.x) * next / zoom, y: y - (y - camera.y) * next / zoom })
+  }
+
+  useEffect(() => {
+    function keys(event: KeyboardEvent) {
+      const target = event.target
+      if (document.querySelector('dialog[open]') || target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))) return
+      const key = event.key.toLowerCase()
+      const cmd = event.metaKey || event.ctrlKey
+      if (preview || menu) {
+        if (key === 'escape') { setMenu(false); setPreview(undefined) }
+        return
+      }
+      if (key === 'escape') {
+        setTool('select')
+        session.select(session.selected[0]?.parent?.id)
+      } else if (cmd && key === 'z') session.undo(event.shiftKey)
+      else if (cmd && key === 'd') session.copy()
+      else if (key === 'delete' || key === 'backspace') session.remove()
+      else if (key === ' ') setSpace(true)
+      else if (event.shiftKey && (key === '1' || key === '!' || key === '2' || key === '@')) fit(event.code === 'Digit2')
+      else if (key === '=' || key === '+') zoomAt(zoom * 1.25)
+      else if (key === '-') zoomAt(zoom / 1.25)
+      else if (key.startsWith('arrow') && selected && session.editable) {
+        const step = event.shiftKey ? 10 : 1
+        const delta = (key === 'arrowup' || key === 'arrowleft') ? -1 : 1
+        if (free(selected)) session.modify(layer => {
+          if (key === 'arrowup' || key === 'arrowdown') layer.y += delta * step
+          else layer.x += delta * step
+        })
+        else session.reorder(selected.layer.id, delta)
+      } else {
+        const match = tools.find(t => t.key.toLowerCase() === key)
+        if (!match || cmd || readOnly) return
+        setTool(match.id)
+      }
+      event.preventDefault()
+    }
+    const release = () => setSpace(false)
+    const keyup = (event: KeyboardEvent) => { if (event.key === ' ') release() }
+    window.addEventListener('keydown', keys)
+    window.addEventListener('keyup', keyup)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('keydown', keys)
+      window.removeEventListener('keyup', keyup)
+      window.removeEventListener('blur', release)
+    }
+  })
+
+  async function upload(file: File, location?: Point) {
+    const el = plane.current
+    if (!el?.parentElement || readOnly || busy) return
+    const replace = location ? undefined : replacing.current
+    replacing.current = undefined
+    const parent = selected?.locked ? undefined : frame
+    const local = origin(parent, el, zoom)
+    const point = location ?? (parent ? local : {
+      x: (el.parentElement.clientWidth / 2 - camera.x) / zoom - 140,
+      y: (el.parentElement.clientHeight / 2 - camera.y) / zoom - 90,
+    })
+    setBusy(true)
+    try {
+      const asset = await options.upload(file)
+      if (!el.isConnected) return
+      if (replace) session.change(entries => {
+        const item = entries.get(replace)
+        if (item && !item.locked && item.layer.kind === 'image') item.layer.asset = asset
+      })
+      else {
+        const image = newImage(asset)
+        image.x = Math.round(point.x - local.x)
+        image.y = Math.round(point.y - local.y)
+        image.name = file.name.slice(0, 150) || 'Image'
+        session.add(image, parent?.id)
+      }
+      setTool('select')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Image upload failed.')
+    } finally { setBusy(false) }
+  }
+
+  function outputFrame() {
+    const node = frame && plane.current?.querySelector(`[data-id="${frame.id}"]`)
+    if (!frame || !(node instanceof HTMLElement)) return
+    return { ...frame, w: node.offsetWidth, h: node.offsetHeight, width: 'fixed', height: 'fixed' } satisfies FrameLayer
+  }
+
+  async function download(format: 'zip' | 'png' | 'png2x') {
+    const node = exportRoot.current?.firstElementChild
+    if (!(node instanceof HTMLElement) || !frame) return
+    setBusy(true)
+    try {
+      const response = await fetch('/api/session', { cache: 'no-store' })
+      const user: unknown = await response.json()
+      if (!response.ok || !user || typeof user !== 'object' || !('authenticated' in user) || user.authenticated !== true) {
+        throw new Error('Sign in again to export this file.')
+      }
+      const { exportFrame } = await import('./export')
+      await exportFrame(node, frame.name, format)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Export failed.')
+    } finally {
+      setMenu(false)
+      setBusy(false)
+    }
+  }
+
+  const panel = { session, plane, zoom }
+  const output = menu && outputFrame()
+  return <div className="studio">
+    <header>
+      <div className="studio-file">
+        <button title="All files" onClick={options.back}><ArrowLeft/></button>
+        <strong>{name}</strong>
+        <Status node={options.status}/>
+      </div>
+      <div className="toolbar">
+        {tools.map(({ id, key, name, icon: Icon }) =>
+          <button key={id} title={`${name} (${key})`} aria-label={name} aria-pressed={tool === id}
+            disabled={readOnly && !['select', 'pan'].includes(id)}
+            onClick={() => setTool(id)}><Icon/></button>)}
+        <button title="Image" aria-label="Image" disabled={readOnly || busy}
+          onClick={() => { replacing.current = undefined; imageInput.current?.click() }}><ImagePlus/></button>
+        <input type="file" hidden ref={imageInput} accept="image/png,image/jpeg,image/webp" onChange={e => {
+          const file = e.target.files?.[0]
+          if (file) void upload(file)
+          e.target.value = ''
+        }}/>
+      </div>
+      <div className="end">
+        <button title="MCP connections" onClick={options.agents}><Plug/>MCP</button>
+        <button title="Undo" disabled={!session.past.length} onClick={() => session.undo()}><Undo2/></button>
+        <button title="Redo" disabled={!session.future.length} onClick={() => session.undo(true)}><Redo2/></button>
+        <button title="Preview" disabled={!frame} onClick={() => setPreview(outputFrame())}><Play/></button>
+        <button className="primary" disabled={!frame || busy} onClick={() => setMenu(!menu)}>
+          <Download/>{busy ? 'Working…' : 'Export'} <ChevronDown/></button>
+      </div>
+    </header>
+    <main>
+      <Tree {...panel}/>
+      <div className="viewport">
+        <Stage {...panel} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
+          space={space} zoomAt={zoomAt} upload={upload}/>
+        <div className="zoom-bar">
+          <button title="Zoom out" onClick={() => zoomAt(zoom / 1.25)}><Minus/></button>
+          <button title="Actual size" onClick={() => zoomAt(1)}>{Math.round(zoom * 100)}%</button>
+          <button title="Zoom in" onClick={() => zoomAt(zoom * 1.25)}><Plus/></button>
+          <button title="Fit all (Shift+1)" onClick={() => fit()}><Maximize/></button>
+          <button title="Fit selection (Shift+2)" disabled={!selected} onClick={() => fit(true)}>Selection</button>
+        </div>
+      </div>
+      <Inspector {...panel} replaceImage={() => {
+        replacing.current = selected?.layer.id
+        imageInput.current?.click()
+      }}/>
+    </main>
+    {output && <>
+      <div className="dismiss" onClick={() => setMenu(false)}/>
+      <div ref={exportRoot} className="export-source"><LayerView layer={output} root/></div>
+      <div className="download-menu">
+        <strong>{output.name}</strong>
+        <button disabled={busy} onClick={() => download('zip')}>HTML + CSS <span>ZIP</span></button>
+        <button disabled={busy} onClick={() => download('png')}>PNG 1× <span>{output.w} × {output.h}</span></button>
+        <button disabled={busy} onClick={() => download('png2x')}>PNG 2× <span>{output.w * 2} × {output.h * 2}</span></button>
+      </div>
+    </>}
+    {preview && <div className="preview-overlay" role="dialog" aria-label="Preview">
+      <button title="Close preview" onClick={() => setPreview(undefined)}><X/></button>
+      <div><LayerView layer={preview} root/></div>
+    </div>}
+    {message && <div className="toast" role="alert">{message}</div>}
+  </div>
+}

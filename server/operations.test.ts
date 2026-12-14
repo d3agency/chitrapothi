@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { z } from 'zod'
+import { indexDesign, maxDepth, newFrame, newRect, newText, parseDesign, type Design } from '../src/model.ts'
+import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
+
+const shadow = { x: 0, y: 4, blur: 16, spread: -2, color: '#111111', opacity: .3 }
+const gradient = { from: '#ffcc99', to: '#ffffff', angle: 90 }
+
+function edit(document: Design, input: unknown) {
+  return applyOperations(document, operationsSchema.parse(input))
+}
+
+test('the tool advertises a finite input schema with no recursive references', () => {
+  const schema = z.toJSONSchema(operationsSchema, { io: 'input' })
+  assert.equal(schema.type, 'array')
+  assert.doesNotMatch(JSON.stringify(schema), /"\$ref"/)
+})
+
+test('compact layers use editor defaults, typed styles and fresh IDs throughout', () => {
+  const input = [{
+    kind: 'frame', layout: 'column', transparent: true, children: [
+      { kind: 'text', text: 'Title', w: 110, letterSpacing: -.5, decoration: 'underline' },
+      { kind: 'rect', shadow, gradient },
+      { kind: 'image' },
+    ],
+  }]
+  const layers = buildLayers(input)
+  const [card] = layers
+  assert(card?.kind === 'frame' && card.transparent)
+  const [title, box, photo] = card.children
+  assert(title?.kind === 'text' && box?.kind === 'rect' && photo?.kind === 'image')
+  assert.equal(title.width, 'fixed')
+  assert.equal(title.height, 'fit')
+  assert.equal(title.letterSpacing, -.5)
+  assert.equal(title.decoration, 'underline')
+  assert.deepEqual(box.shadow, shadow)
+  assert.deepEqual(box.gradient, gradient)
+  assert.equal(photo.asset, 'sunset')
+  const document = parseDesign({ version: 1, layers: [...layers, ...buildLayers(input)] })
+  assert.equal(indexDesign(document).size, 8)
+})
+
+test('invalid or misplaced properties are errors, even inside children or effects', () => {
+  for (const invalid of [
+    {}, { kind: 'path' }, { kind: 'image', asset: 'https://example.com/x' },
+    { kind: 'frame', children: null }, { kind: 'text', children: [] },
+    { kind: 'text', fill: '#aaaaaa' }, { kind: 'text', fontSize: 0 },
+    { kind: 'rect', id: crypto.randomUUID() }, { kind: 'rect', fill: 'red' },
+    { kind: 'rect', shadow: { ...shadow, extra: true } },
+    { kind: 'frame', gradient: { ...gradient, unused: true } },
+  ]) assert.throws(() => buildLayers([{ kind: 'frame', children: [invalid] }]))
+
+  const title = newText()
+  const id = title.id
+  for (const op of [
+    { op: 'delete', id, extra: 'typo' }, { op: 'update', id, props: {} },
+    { op: 'update', id, props: { id } }, { op: 'update', id, props: { kind: 'image' } },
+    { op: 'update', id, props: { h: 0 } }, { op: 'update', id, props: { opacity: 1.1 } },
+    { op: 'update', id, props: { shadow: { ...shadow, typo: 1 } } },
+    { op: 'update', id, props: { text: 'Okay', typo: 1 } }, { op: 'update', id, props: { radius: 10 } },
+    { op: 'update', id, props: { align: 'end' } }, { op: 'insert', layers: [] },
+  ]) assert.throws(() => edit({ version: 1, layers: [title] }, [op]))
+})
+
+test('ordered inserts, updates and replacement preserve siblings and report generated IDs in tree order', () => {
+  const card = newFrame()
+  const before = newRect()
+  const after = newText('Before')
+  card.children = [before, after]
+  const original: Design = { version: 1, layers: [card] }
+  const { document, created, changed } = edit(original, [
+    { op: 'insert', parentId: card.id, index: 1, layers: [{ kind: 'frame', children: [{ kind: 'text', text: 'Hi' }] }] },
+    { op: 'update', id: after.id, props: { text: 'After', align: 'right', shadow } },
+    { op: 'replace', id: before.id, layers: [{ kind: 'rect', name: 'A' }, { kind: 'image', name: 'B' }] },
+  ])
+  const [frame] = document.layers
+  assert(frame?.kind === 'frame')
+  assert.deepEqual(frame.children.map(layer => layer.name), ['A', 'B', 'Frame', 'Text'])
+  const [a, b, inserted, title] = frame.children
+  assert(inserted?.kind === 'frame')
+  assert.deepEqual(created, [inserted.id, inserted.children[0]?.id, a?.id, b?.id])
+  assert.deepEqual(new Set(changed), new Set([card.id, before.id, after.id]))
+  assert.deepEqual(title, { ...after, text: 'After', align: 'right', shadow })
+  assert.equal(after.text, 'Before')
+  assert.deepEqual(card.children, [before, after])
+})
+
+test('move reorders after removal, changes parent, and supports moving back to the canvas', () => {
+  const a = newRect()
+  const b = newRect()
+  const group = newFrame()
+  const { document } = edit({ version: 1, layers: [a, group, b] }, [
+    { op: 'move', id: a.id, parentId: group.id, x: 12, y: 42 },
+    { op: 'move', id: b.id, parentId: group.id },
+    { op: 'move', id: a.id, index: 1 },
+  ])
+  assert.deepEqual(document.layers, [{ ...group, children: [b, { ...a, x: 12, y: 42 }] }])
+  const moved = edit(document, [{ op: 'move', id: b.id, parentId: 'root', index: 0 }])
+  assert.deepEqual(moved.document.layers, [b, { ...group, children: [{ ...a, x: 12, y: 42 }] }])
+})
+
+test('duplicates are independent subtrees with fresh IDs; delete removes the whole original', () => {
+  const group = newFrame()
+  group.children.push(newText('Title'))
+  const canvas = edit({ version: 1, layers: [group] }, [{ op: 'duplicate', id: group.id }])
+  const adjacent = canvas.document.layers[1]
+  assert(adjacent && adjacent.x > group.x + group.w && adjacent.y === group.y)
+  const { document, created, changed } = edit({ version: 1, layers: [group] }, [
+    { op: 'duplicate', id: group.id, x: 500, y: 0 },
+    { op: 'delete', id: group.id },
+  ])
+  const [copy] = document.layers
+  assert(copy?.kind === 'frame')
+  assert.equal(document.layers.length, 1)
+  assert.equal(copy.x, 500)
+  assert.equal(copy.y, 0)
+  assert.deepEqual(created, [copy.id, copy.children[0]?.id])
+  assert.deepEqual(changed, [group.id, group.children[0]?.id])
+  assert(created.every(id => !changed.includes(id)))
+})
+
+test('a failed operation rolls back earlier edits and moves cannot create cycles', () => {
+  const group = newFrame()
+  const child = newFrame()
+  const title = newText()
+  group.children = [child]
+  const design: Design = { version: 1, layers: [group, title] }
+  const before = structuredClone(design)
+  for (const op of [
+    { op: 'move', id: group.id, parentId: child.id },
+    { op: 'move', id: group.id, parentId: group.id },
+    { op: 'move', id: group.id, parentId: title.id },
+    { op: 'insert', parentId: crypto.randomUUID(), layers: [{ kind: 'rect' }] },
+    { op: 'move', id: child.id, index: 42 },
+    { op: 'delete', id: crypto.randomUUID() },
+  ]) {
+    assert.throws(() => edit(design, [{ op: 'update', id: title.id, props: { text: 'Edited' } }, op]), /Operation 2/)
+    assert.deepEqual(design, before)
+  }
+})
+
+test('an ancestor lock blocks changes to descendants and destinations until explicitly unlocked', () => {
+  const card = newFrame()
+  const child = newFrame()
+  const outside = newRect()
+  card.children.push(child)
+  card.locked = true
+  const original: Design = { version: 1, layers: [card, outside] }
+  for (const op of [
+    { op: 'update', id: card.id, props: { locked: false, x: 1 } },
+    { op: 'update', id: child.id, props: { locked: false } },
+    { op: 'insert', parentId: child.id, layers: [{ kind: 'text' }] },
+    { op: 'delete', id: child.id }, { op: 'duplicate', id: card.id },
+    { op: 'move', id: outside.id, parentId: child.id },
+    { op: 'replace', id: child.id, layers: [{ kind: 'text' }] },
+  ]) assert.throws(() => edit(original, [op]), /locked/)
+  const { document } = edit(original, [
+    { op: 'update', id: card.id, props: { locked: false } },
+    { op: 'update', id: child.id, props: { hidden: true, gradient, shadow } },
+    { op: 'update', id: child.id, props: { gradient: null, shadow: null } },
+  ])
+  const updated = indexDesign(document).get(child.id)?.layer
+  assert(updated?.kind === 'frame' && updated.hidden)
+  assert.equal(updated.shadow, undefined)
+  assert.equal(updated.gradient, undefined)
+})
+
+test('align and distribute fixed-size siblings without changing stacking order', () => {
+  const a = { ...newRect(), w: 10, h: 12, x: 0, y: 4 }
+  const b = { ...newRect(), w: 20, h: 6, x: 80, y: 0 }
+  const c = { ...newRect(), w: 15, h: 10, x: 120, y: 10 }
+  const ids = [c.id, a.id, b.id]
+  const { document } = edit({ version: 1, layers: [a, b, c] }, [
+    { op: 'align', ids, align: 'bottom' }, { op: 'distribute', ids, axis: 'x' },
+  ])
+  assert.deepEqual(document.layers.map(layer => [layer.id, layer.x, layer.y]), [
+    [a.id, 0, 8], [b.id, 55, 14], [c.id, 120, 10],
+  ])
+})
+
+test('nesting, cyclic inputs, operation counts and total new layers are bounded', () => {
+  let nested: unknown = { kind: 'rect' }
+  for (let i = 0; i < maxDepth; i++) nested = { kind: 'frame', children: [nested] }
+  const outer = newFrame()
+  assert.throws(() => edit({ version: 1, layers: [outer] }, [
+    { op: 'insert', parentId: outer.id, layers: [nested] },
+  ]), /nested frames/)
+  const cyclic: unknown[] = []
+  cyclic.push({ kind: 'frame', children: cyclic })
+  assert.throws(() => buildLayers(cyclic), /nested frames/)
+  assert.throws(() => operationsSchema.parse(Array(101).fill({ op: 'delete', id: outer.id })))
+  const group = newFrame()
+  group.children = Array.from({ length: 500 }, () => newRect())
+  assert.throws(() => edit({ version: 1, layers: [group] }, [
+    { op: 'duplicate', id: group.id }, { op: 'duplicate', id: group.id },
+  ]), /new layers/)
+  const text = 'x'.repeat(50000)
+  assert.throws(() => buildLayers(Array(200).fill({ kind: 'text', text })), /8 MiB/)
+})

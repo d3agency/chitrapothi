@@ -1,0 +1,160 @@
+import { z } from 'zod'
+
+z.config({ jitless: true })
+
+const number = z.number().min(-1000000).max(1000000)
+const size = z.number().min(1).max(16000)
+const spacing = z.number().min(0).max(2000)
+const color = z.string().regex(/^#[0-9a-f]{6}$/i)
+const sizing = z.enum(['fixed', 'fit', 'fill'])
+const box = z.object({
+  id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
+  x: number, y: number, w: size, h: size, width: sizing, height: sizing,
+  opacity: z.number().min(0).max(1),
+  shadow: z.object({ x: number, y: number, blur: spacing, spread: number, color, opacity: z.number().min(0).max(1) }).optional(),
+})
+const surface = box.extend({
+  fill: color, border: color, stroke: spacing, radius: spacing,
+  transparent: z.boolean().optional(),
+  gradient: z.object({ angle: number, from: color, to: color }).optional(),
+})
+const frame = surface.extend({
+  kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
+  align: z.enum(['start', 'center', 'end']), gap: spacing, padX: spacing, padY: spacing,
+  justify: z.enum(['start', 'center', 'end', 'space-between']),
+})
+const rect = surface.extend({ kind: z.literal('rect') })
+const text = box.extend({
+  kind: z.literal('text'), text: z.string().max(50000),
+  font: z.enum(['Inter', 'Lora']), weight: z.number().min(100).max(900),
+  fontSize: z.number().min(1).max(1000), lineHeight: z.number().min(.5).max(5),
+  color, align: z.enum(['left', 'center', 'right']),
+  letterSpacing: number.optional(), decoration: z.enum(['none', 'underline', 'line-through']).optional(),
+})
+const image = box.extend({
+  kind: z.literal('image'), asset: z.union([z.literal('sunset'), z.string().regex(/^[0-9a-f]{64}$/)]),
+  fit: z.enum(['cover', 'contain']),
+})
+
+export { frame, rect, text, image }
+
+export type Frame = z.infer<typeof frame> & { children: Layer[] }
+export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image>
+export type Design = { version: 1; layers: Layer[] }
+const layerSchema: z.ZodType<Layer> = z.lazy(() => z.discriminatedUnion('kind', [
+  frame.extend({ children: z.array(layerSchema) }), rect, text, image,
+]))
+const schema = z.object({ version: z.literal(1), layers: z.array(layerSchema) })
+export const maxDepth = 32
+
+export function parseDesign(input: unknown): Design {
+  const design = schema.parse(input)
+  const ids = new Set<string>()
+  function check(layers: Layer[], depth: number) {
+    if (depth > maxDepth) throw new Error('Too many nested frames')
+    for (const layer of layers) {
+      if (ids.has(layer.id)) throw new Error('Duplicate layer')
+      ids.add(layer.id)
+      if (layer.kind === 'frame') check(layer.children, depth + 1)
+    }
+  }
+  check(design.layers, 0)
+  return design
+}
+
+function base(name: string, w: number, h: number): z.infer<typeof box> {
+  return { id: crypto.randomUUID(), name, hidden: false, locked: false,
+    x: 0, y: 0, w, h, width: 'fixed', height: 'fixed', opacity: 1 }
+}
+const paint = { fill: '#ffffff', stroke: 0, border: '#c9cad3', radius: 0 }
+
+export function newFrame(name = 'Frame'): Frame {
+  return { ...base(name, 420, 540), ...paint, kind: 'frame', layout: 'free',
+    align: 'start', justify: 'start', gap: 12, padX: 0, padY: 0, children: [] }
+}
+
+export function newText(value = 'Text', fontSize = 20, weight = 400, color = '#202025'): Extract<Layer, { kind: 'text' }> {
+  return { ...base('Text', 200, 30), kind: 'text', text: value, font: 'Inter', weight,
+    color, fontSize, lineHeight: 1.3, align: 'left', width: 'fit', height: 'fit' }
+}
+
+export function newRect(): Layer {
+  return { ...base('Rectangle', 144, 100), ...paint, fill: '#dfdfe6', kind: 'rect' }
+}
+
+export function newImage(asset: string): Extract<Layer, { kind: 'image' }> {
+  return { ...base('Image', 280, 180), kind: 'image', asset, fit: 'cover' }
+}
+
+export function sampleDesign(): Design {
+  const plan = newFrame('Pricing card')
+  plan.radius = 20
+  plan.layout = 'column'
+  plan.height = 'fit'
+  plan.gap = 0
+  const banner = newImage('sunset')
+  banner.width = 'fill'
+  banner.name = 'Cover image'
+  banner.h = 148
+  const col = (name: string, gap: number): Frame => ({
+    ...newFrame(name), layout: 'column', width: 'fill', height: 'fit', gap,
+  })
+  const body = { ...col('Content', 22), padX: 28, padY: 26 }
+  const title = col('Plan', 5)
+  title.children = [
+    { ...newText('Studio Pro', 30, 700), name: 'Plan name', width: 'fill', lineHeight: 1.14 },
+    { ...newText('For creators and small teams.', 15, 400, '#71717b'), name: 'Description', width: 'fill' },
+  ]
+  const price = col('Price', 8)
+  price.layout = 'row'
+  price.align = 'center'
+  price.children = [newText('$24', 40, 650), newText('/ month', 15, 400, '#71717b')]
+  const benefits = col('Features', 12)
+  benefits.children = ['Unlimited projects', '100 GB cloud storage', 'Priority support'].map(name => {
+    const row = col(name, 10)
+    row.layout = 'row'
+    row.align = 'center'
+    row.children = [newText('✓', 15, 600, '#6050af'), { ...newText(name, 15), width: 'fill' }]
+    return row
+  })
+  const button = col('Button', 0)
+  button.padY = 14
+  button.fill = '#201f25'
+  button.radius = 11
+  button.align = 'center'
+  button.children = [newText('Get started  →', 15, 550, '#ffffff')]
+  body.children = [title, price, { ...newRect(), width: 'fill', h: 1, name: 'Divider' }, benefits, button]
+  plan.children = [banner, body]
+  return { version: 1, layers: [plan] }
+}
+
+export type Entry = {
+  layer: Layer
+  parent: Frame | undefined
+  siblings: Layer[]
+  locked: boolean
+  hidden: boolean
+  depth: number
+}
+
+export function indexDesign(design: Design) {
+  const result = new Map<string, Entry>()
+  function walk(siblings: Layer[], depth: number, parent?: Frame, locked = false, hidden = false) {
+    for (const layer of siblings) {
+      const entry = { layer, siblings, parent, depth, locked: locked || layer.locked, hidden: hidden || layer.hidden }
+      result.set(layer.id, entry)
+      if (layer.kind === 'frame') walk(layer.children, depth + 1, layer, entry.locked, entry.hidden)
+    }
+  }
+  walk(design.layers, 0)
+  return result
+}
+
+export function duplicate(source: Layer) {
+  const copy = structuredClone(source)
+  for (const { layer } of indexDesign({ version: 1, layers: [copy] }).values()) layer.id = crypto.randomUUID()
+  copy.x += 24
+  copy.y += 24
+  copy.name = `${source.name.slice(0, 145)} copy`
+  return copy
+}

@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DOCKER_LOOPBACK: "1"
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    volumes:
+      - designs:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  designs:

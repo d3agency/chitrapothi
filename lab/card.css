@@ -1,0 +1,100 @@
+.plan {
+  background: white;
+  color: #1d1d21;
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+.plan img {
+  width: 100%;
+  height: 148px;
+  object-fit: cover;
+  display: block;
+}
+.plan .content {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 30px 30px;
+}
+.plan h1, .plan p {
+  margin: 0;
+  white-space: pre-wrap;
+  min-height: 1lh;
+}
+.plan h1 {
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+.plan p {
+  color: #717178;
+  margin-top: 7px;
+}
+.plan .price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 20px;
+  color: #717178;
+  font-size: 15px;
+}
+.plan strong {
+  font-size: 42px;
+  color: #18181b;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.055em;
+}
+.plan ul {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 21px 0 0;
+  border-top: 1px solid #e9e8ea;
+  padding: 21px 0 0;
+}
+.plan li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 15px;
+  font-weight: 450;
+}
+.plan li span:first-child {
+  background: #f3f1fc;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+.plan li span:first-child::after {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border: solid #6050af;
+  border-width: 0 0 1.7px 1.7px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.plan .cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 26px;
+  font-size: 15px;
+  font-weight: 550;
+  height: 47px;
+  border-radius: 11px;
+  background: #201f25;
+  color: white;
+}
+.plan .cta::after {
+  content: "→";
+  margin-left: 10px;
+  font: 20px/1 Arial, sans-serif;
+}

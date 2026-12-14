@@ -1,0 +1,242 @@
+import { test, expect, type Page } from '@playwright/test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { UnauthorizedError, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
+import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { once } from 'node:events'
+import { mkdtempDisposable } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import sharp from 'sharp'
+import { unzipSync } from 'fflate'
+import { createApp } from '../server/app'
+
+const design = `<div layer-name="Report" style="width:640px;background:linear-gradient(120deg,#141f3b,#233560);padding:36px;display:flex;flex-direction:column;gap:16px;color:#ffffff;border-radius:20px">
+  <span style="font-size:14px;letter-spacing:1px;color:#9ddace">MARCH   /   STUDIO REPORT</span>
+  <h1 style="font-size:38px;letter-spacing:-1px">Design review</h1>
+  <div style="display:flex;gap:12px">
+    <div style="flex:1;background:#ffffff;border-radius:16px;display:flex;flex-direction:column;padding:20px;gap:8px">
+      <span style="font-size:14px;color:#66758d">Files reviewed</span><strong style="font-size:32px;color:#1f2d44">128</strong>
+    </div>
+    <div style="flex:1;background:#c7f5dd;border-radius:16px;display:flex;flex-direction:column;padding:20px;gap:8px">
+      <span style="font-size:14px;color:#356551">Ready to ship</span><strong style="font-size:32px;color:#133027">96</strong>
+    </div>
+  </div>
+</div>`
+
+const id = z.uuid()
+const callback = 'http://127.0.0.1:47291/callback'
+
+class Provider implements OAuthClientProvider {
+  info?: OAuthClientInformationMixed
+  saved?: OAuthTokens
+  verifier = ''
+  target?: URL
+  readonly redirectUrl = callback
+  readonly clientMetadata = {
+    client_name: 'Studio agent', redirect_uris: [callback], token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
+  }
+  clientInformation() { return this.info }
+  saveClientInformation(info: OAuthClientInformationMixed) { this.info = info }
+  tokens() { return this.saved }
+  saveTokens(tokens: OAuthTokens) { this.saved = tokens }
+  redirectToAuthorization(url: URL) { this.target = url }
+  saveCodeVerifier(verifier: string) { this.verifier = verifier }
+  codeVerifier() { return this.verifier }
+}
+
+async function authorize(page: Page, endpoint: URL, access: 'edit' | 'read', password?: string) {
+  const provider = new Provider()
+  const first = new StreamableHTTPClientTransport(endpoint, { authProvider: provider })
+  await expect(new Client({ name: 'studio-test', version: '1.0' }).connect(first)).rejects.toThrow(UnauthorizedError)
+  if (!provider.target) throw new Error('No authorization URL')
+  expect(provider.target.pathname).toBe('/oauth/authorize')
+  await page.route(`${callback}**`, route => route.fulfill({ body: 'Connected' }))
+  await page.goto(provider.target.href)
+  if (password) {
+    await page.getByPlaceholder('New password').fill(password)
+    await page.getByText('Create password').click()
+  }
+  await expect(page.getByText('Allow Studio agent', { exact: false })).toBeVisible()
+  await page.getByLabel('Access').selectOption(access)
+  await page.getByText('Allow access').click()
+  await page.waitForURL(url => url.href.startsWith(callback))
+  const result = new URL(page.url())
+  expect(result.searchParams.get('iss')).toBe(endpoint.origin)
+  await first.finishAuth(result.searchParams.get('code') ?? '')
+  const client = new Client({ name: 'studio-test', version: '1.0' })
+  await client.connect(new StreamableHTTPClientTransport(endpoint, { authProvider: provider }))
+  return { client, provider }
+}
+const item = z.object({ id, name: z.string() })
+const revision = z.object({ revision: z.number() })
+
+async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
+  return CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+}
+
+async function read(client: Client, name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const res = await call(client, name, args)
+  const first = res.content[0]
+  if (first?.type !== 'text' || res.isError) throw new Error(`${name}: ${first?.type === 'text' ? first.text : 'Missing result'}`)
+  return JSON.parse(first.text)
+}
+
+test('connect over OAuth from the server URL, build and revise real layers, undo, export and disconnect', async ({ page }, info) => {
+  test.setTimeout(65_000)
+  await using home = await mkdtempDisposable(join(tmpdir(), 'chitra-connector-'))
+  const server = createApp({ dataDir: home.path, distDir: resolve('dist') })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No server')
+  const url = `http://127.0.0.1:${address.port}`
+  let client = new Client({ name: 'unused', version: '1.0' })
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  try {
+    const connected = await authorize(page, new URL('/mcp', url), 'edit', randomUUID())
+    client = connected.client
+    await page.goto(url)
+    const { tools } = await client.listTools()
+    expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['get_selection', 'write_html', 'batch_edit', 'get_screenshot', 'restore_revision']))
+    const found = z.string().array().parse(await read(client, 'find_icons', { query: 'house' }))
+    expect(found).toContain('House')
+    const icon = z.array(z.object({ asset: z.string().length(64) })).parse(await read(client, 'create_icon', {
+      icons: [{ name: 'House', color: '#123456' }],
+    }))[0]
+    const art = z.object({ fileId: id }).parse(await read(client, 'create_file', { name: 'Artboard check' }))
+    const artboard = z.object({ created: item.array() }).parse(await read(client, 'create_artboard', {
+      fileId: art.fileId, revision: 1, name: 'Desktop', w: 480, h: 260,
+      children: [{ kind: 'image', name: 'Icon', asset: icon?.asset, w: 48, h: 48 }],
+    }))
+    const artRef = { fileId: art.fileId, nodeId: artboard.created[0]?.id }
+    const code = (await call(client, 'get_html', artRef)).content[1]
+    expect(code?.type === 'text' && code.text).toContain(`/api/assets/${icon?.asset}`)
+    const images = z.object({ images: z.array(z.object({ id: z.string() })) }).parse(await read(client, 'list_images'))
+    expect(images.images[0]?.id).toBe(icon?.asset)
+    await read(client, 'manage_file', { fileId: art.fileId, action: 'trash' })
+    const file = z.object({ fileId: id, layers: item.array(), url: z.url() }).parse(await read(client, 'create_file', { name: 'Studio report', html: design }))
+    const fileId = file.fileId
+    const nodeId = file.layers[0]?.id
+    await page.getByRole('link', { name: 'Studio report' }).click({ timeout: 8000 })
+    const canvas = page.locator('.plane')
+    await canvas.getByText('Design review').click()
+    const tree = z.object({ matches: item.array() }).parse(await read(client, 'find_layers', { fileId, query: 'Design review', kind: 'text' }))
+    const heading = tree.matches[0]?.id
+    await expect.poll(async () => z.object({ selection: item.array().optional() }).parse(await read(client, 'get_selection')).selection?.[0]?.id).toBe(heading)
+    const change = { fileId, revision: 1, operations: [{ op: 'update', id: heading, props: { text: 'Monthly overview', color: '#ffffff' } }] }
+    expect(revision.parse(await read(client, 'batch_edit', change)).revision).toBe(2)
+    expect((await call(client, 'batch_edit', change)).isError).toBe(true)
+    await expect(canvas.getByText('Monthly overview')).toBeVisible()
+    const nested = (await call(client, 'get_screenshot', { fileId, nodeId: heading })).content[1]
+    if (nested?.type !== 'image') throw new Error('Missing nested selection screenshot')
+    const nestedMeta = await sharp(Buffer.from(nested.data, 'base64')).metadata()
+    expect(nestedMeta.width).toEqual(568)
+    await page.keyboard.press('Meta+z')
+    await expect(canvas.getByText('Design review')).toBeVisible()
+    await expect(page.getByRole('status')).toHaveText('Saved')
+    expect(revision.parse(await read(client, 'get_tree', { fileId })).revision).toBe(3)
+    const restored = await read(client, 'restore_revision', { fileId, revision: 3, targetRevision: 2 })
+    expect(revision.parse(restored).revision).toBe(4)
+    await expect(canvas.getByText('Monthly overview')).toBeVisible()
+    const result = await read(client, 'write_html', { fileId, revision: 4, parentId: nodeId, html: '<button style="background:#628af0;padding:12px;color:#fff;border-radius:10px">Open report</button>' })
+    expect(revision.parse(result).revision).toBe(5)
+    await expect(canvas.getByText('Open report')).toBeVisible()
+    await read(client, 'set_selection', { fileId, ids: [nodeId] })
+    await expect(page.locator('.chosen .layer-name')).toHaveText('Report')
+    await page.mouse.move(15, 700)
+    await expect(page.locator('.toast')).not.toBeVisible({ timeout: 6500 })
+    await page.screenshot({ path: info.outputPath('agent-editor.png') })
+    for (const scale of [1, 2]) {
+      const shot = await call(client, 'get_screenshot', { fileId, nodeId, scale })
+      const image = shot.content[1]
+      if (image?.type !== 'image') throw new Error('Missing PNG')
+      const png = sharp(Buffer.from(image.data, 'base64'))
+      expect((await png.metadata()).width).toBe(640 * scale)
+      if (scale === 2) await png.toFile(info.outputPath('agent-output.png'))
+    }
+    const zip = (await call(client, 'export_frame', { fileId, nodeId })).content[1]
+    if (zip?.type !== 'resource' || !('blob' in zip.resource)) throw new Error('Missing ZIP')
+    const files = unzipSync(Buffer.from(zip.resource.blob, 'base64'))
+    expect(new TextDecoder().decode(files['index.html'])).toContain('Monthly overview')
+    const bounds = (await call(client, 'inspect_layout', { fileId, nodeId })).content[1]
+    expect(bounds?.type === 'text' && bounds.text).toContain('"w":640')
+    await page.getByTitle('MCP connections').click()
+    await expect(page.getByRole('dialog').getByText(`${url}/mcp`, { exact: true })).toBeVisible()
+    await expect(page.getByText('Studio agent', { exact: false })).toBeVisible()
+    await page.screenshot({ path: info.outputPath('agent-panel.png') })
+    page.once('dialog', d => d.accept())
+    await page.getByText('Disconnect').click()
+    await expect(page.getByText('No apps connected yet.')).toBeVisible()
+    const Authorization = `Bearer ${connected.provider.saved?.access_token}`
+    expect((await fetch(`${url}/mcp`, { method: 'POST', headers: { Authorization, 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(401)
+    await expect(client.listTools()).rejects.toThrow(InvalidGrantError)
+    expect(errors).toEqual([])
+  } finally {
+    await client.close()
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test('OAuth discovery, read-only grants, refresh, untrusted origins and invalid codes', async ({ page }) => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'chitra-http-'))
+  const server = createApp({ dataDir: dir.path, distDir: resolve('dist') })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const addr = server.address()
+  if (!addr || typeof addr === 'string') throw new Error('Missing HTTP server')
+  const origin = `http://127.0.0.1:${addr.port}`
+  const endpoint = new URL('/mcp', origin)
+  let client = new Client({ name: 'unused', version: '1' })
+  try {
+    const challenge = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    expect(challenge.status).toBe(401)
+    expect(challenge.headers.get('www-authenticate')).toContain(`resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`)
+    const resource = await (await fetch(`${origin}/.well-known/oauth-protected-resource/mcp`)).json()
+    expect(resource).toMatchObject({ resource: `${origin}/mcp`, authorization_servers: [origin] })
+    const metadata = await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json()
+    expect(metadata).toMatchObject({ issuer: origin, code_challenge_methods_supported: ['S256'], registration_endpoint: `${origin}/oauth/register` })
+    const bad = await fetch(`${origin}/oauth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ redirect_uris: ['http://evil.example/cb'] }),
+    })
+    expect(await bad.json()).toEqual({ error: 'invalid_redirect_uri' })
+
+    const connected = await authorize(page, endpoint, 'read', randomUUID())
+    client = connected.client
+    const tools = (await client.listTools()).tools
+    expect(tools.every(tool => tool.annotations?.readOnlyHint)).toBe(true)
+    expect(await read(client, 'list_files')).toEqual([])
+    expect((await call(client, 'create_file', { name: 'Not permitted' })).isError).toBe(true)
+
+    const tokens = connected.provider.saved
+    if (!tokens?.refresh_token) throw new Error('Missing refresh token')
+    const Authorization = `Bearer ${tokens.access_token}`
+    expect((await fetch(endpoint, { headers: { Authorization, origin: 'https://unexpected.example' }, method: 'POST', body: '{}' })).status).toBe(403)
+    expect((await fetch(`${origin}/api/files`, { headers: { Authorization } })).status).toBe(401)
+    const clientId = connected.provider.info?.client_id ?? ''
+    const form = (fields: Record<string, string>) => fetch(`${origin}/oauth/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: clientId, ...fields }),
+    })
+    const reuse = await form({ grant_type: 'authorization_code', code: 'x'.repeat(43), code_verifier: 'y'.repeat(43), redirect_uri: callback })
+    expect(await reuse.json()).toEqual({ error: 'invalid_grant' })
+    const wrongResource = await form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, resource: 'https://other.example/mcp' })
+    expect(await wrongResource.json()).toEqual({ error: 'invalid_target' })
+
+    connected.provider.saved = { ...tokens, access_token: `chitra_at_${'A'.repeat(43)}` }
+    expect(await read(client, 'list_files')).toEqual([])
+    expect(connected.provider.saved.refresh_token).not.toBe(tokens.refresh_token)
+    const stale = await form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token })
+    expect(await stale.json()).toEqual({ error: 'invalid_grant' })
+  } finally {
+    await client.close()
+    server.closeAllConnections()
+    server.close()
+  }
+})

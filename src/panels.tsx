@@ -1,0 +1,305 @@
+import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Layers, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { bounds, free, origin, planeBox, type Axis } from './geometry'
+import type { Layer } from './model'
+import type { Session } from './session'
+
+type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
+const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image }
+
+export function Tree({ session, plane, zoom }: PanelProps) {
+  const [folded, setFolded] = useState(() => new Set([...session.entries.values()]
+    .filter(e => e.depth >= 3 && e.layer.kind === 'frame').map(e => e.layer.id)))
+  const [renaming, setRenaming] = useState('')
+  const selectedId = session.current.selection[0]
+  useLayoutEffect(() => {
+    let parent = selectedId && session.entries.get(selectedId)?.parent
+    const next = new Set(folded)
+    while (parent) {
+      next.delete(parent.id)
+      parent = session.entries.get(parent.id)?.parent
+    }
+    if (next.size !== folded.size) setFolded(next)
+  }, [selectedId])
+  function drop(e: React.DragEvent, target?: string) {
+    e.stopPropagation()
+    e.preventDefault()
+    if (!plane.current) return
+    const id = e.dataTransfer.getData('application/x-layer')
+    const rect = planeBox(id, plane.current, zoom)
+    const parent = target && session.entries.get(target)?.layer
+    const local = origin(parent && parent.kind === 'frame' ? parent : undefined, plane.current, zoom)
+    if (rect) session.moveInto(id, target, Math.round(rect.x - local.x), Math.round(rect.y - local.y))
+    setFolded(new Set())
+  }
+  function row(layer: Layer, depth: number): ReactNode {
+    const selected = session.current.selection.includes(layer.id)
+    const Icon = icons[layer.kind]
+    const id = layer.id
+    const closed = folded.has(id)
+    const entry = session.entries.get(id)
+    const parentLocked = entry?.parent && session.entries.get(entry.parent.id)?.locked
+    const rename = (name: string) => {
+      setRenaming('')
+      if (!name.trim() || name.trim() === layer.name) return
+      session.change(entries => {
+        const item = entries.get(id)
+        if (item) item.layer.name = name.trim()
+      })
+    }
+    const toggle = (key: 'hidden' | 'locked') => session.change(entries => {
+      const item = entries.get(id)
+      if (item) item.layer[key] = !item.layer[key]
+    })
+    return <div key={id}>
+      <div className={`layer-row ${selected ? 'chosen' : ''} ${entry?.hidden ? 'dim' : ''}`}
+        style={{ paddingLeft: 4 + depth * 13 }}
+        draggable={!session.readOnly && !entry?.locked && renaming !== id}
+        onDragStart={e => e.dataTransfer.setData('application/x-layer', id)}
+        onDragOver={e => {
+          if (layer.kind === 'frame') {
+            e.preventDefault()
+            e.currentTarget.classList.add('over')
+          }
+        }}
+        onDragLeave={e => e.currentTarget.classList.remove('over')}
+        onDrop={e => {
+          e.currentTarget.classList.remove('over')
+          if (layer.kind === 'frame') drop(e, id)
+          else e.stopPropagation()
+        }}>
+        {layer.kind === 'frame' && layer.children.length ? <button title="Toggle children" onClick={() => {
+          const next = new Set(folded)
+          if (closed) next.delete(id)
+          else next.add(id)
+          setFolded(next)
+        }}>{closed ? <ChevronRight/> : <ChevronDown/>}</button> : <span className="indent"/>}
+        {renaming === id ? <input autoFocus defaultValue={layer.name} maxLength={150} onFocus={e => e.target.select()}
+          onBlur={e => rename(e.target.value)} onKeyDown={e => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Escape') setRenaming('')
+          }}/> :
+          <button className="layer-name" aria-pressed={selected} onClick={e => session.select(id, e.shiftKey)}
+            onDoubleClick={() => { if (!entry?.locked && !session.readOnly) setRenaming(id) }}>
+            <Icon/><span>{layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name}</span></button>}
+        {!session.readOnly && !parentLocked && <>
+          <button className={layer.locked ? '' : 'quiet'} title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => toggle('locked')}>{layer.locked ? <Lock/> : <Unlock/>}</button>
+          <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>
+        </>}
+      </div>
+      {layer.kind === 'frame' && !closed && layer.children.map(child => row(child, depth + 1))}
+    </div>
+  }
+  return <aside className="tree">
+    <div className="panel-heading">Layers <Layers/></div>
+    <div className="tree-content" onDrop={e => drop(e)} onDragOver={e => e.preventDefault()}>
+      {session.current.document.layers.map(layer => row(layer, 0))}
+    </div>
+    <div className="tip">Drag a layer onto a frame to nest it. Drop below the list to move it out.</div>
+  </aside>
+}
+
+function Value({ label, value, onChange, min = 0, max = 16000, step = 1 }: {
+  label: string; value: number; onChange: (value: number) => void; min?: number; max?: number; step?: number
+}) {
+  return <label className="value">{label}
+    <input type="number" key={value} step={step} min={min} max={max} defaultValue={Number(value.toFixed(2))}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      onBlur={e => {
+        const input = e.currentTarget
+        const next = Number.isFinite(input.valueAsNumber) ? Math.max(min, Math.min(input.valueAsNumber, max)) : value
+        input.value = String(next)
+        if (next !== value) onChange(next)
+      }}/>
+  </label>
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: T[]; onChange: (value: T) => void
+}) {
+  return <label className="choice">{label}
+    <select aria-label={label} value={value} onChange={e => {
+      const value = options.find(option => option === e.target.value)
+      if (value) onChange(value)
+    }}>{options.map(o => <option key={o}>{o}</option>)}</select>
+  </label>
+}
+
+function Color({ label, color, change }: { label: string; color: string; change: (color: string) => void }) {
+  return <label className="color">{label}
+    <input type="color" value={color} onChange={e => change(e.target.value)}/>
+    <input key={color} defaultValue={color} maxLength={7} onBlur={e => {
+      const value = e.target.value
+      if (/^#[a-f0-9]{6}$/i.test(value) && value !== color) change(value)
+      else e.target.value = color
+    }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/>
+  </label>
+}
+
+export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & { replaceImage: () => void }) {
+  const [entry, ...rest] = session.selected
+  const [measured, setMeasured] = useState<{ w: number; h: number }>()
+  useLayoutEffect(() => {
+    const node = entry && plane.current?.querySelector(`[data-id="${entry.layer.id}"]`)
+    if (!(node instanceof HTMLElement)) {
+      setMeasured(undefined)
+      return
+    }
+    const measure = () => setMeasured({ w: node.offsetWidth, h: node.offsetHeight })
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [entry?.layer.id, entry?.hidden, plane])
+  if (!entry) return <aside><div className="panel-heading">Properties</div>
+    <div className="tip">Select a layer to edit its properties.</div></aside>
+  const { layer } = entry
+  const patch = (changes: Partial<Layer>) => session.modify(item => {
+    if (item.kind === layer.kind || !rest.length) Object.assign(item, changes)
+  })
+  function align(axis: Axis, fraction: number) {
+    const root = plane.current
+    if (!root) return
+    const rects = session.selected.flatMap(item => planeBox(item.layer.id, root, zoom) ?? [])
+    const all = bounds(rects)
+    const dim = axis === 'x' ? 'w' : 'h'
+    session.modify(item => {
+      const rect = planeBox(item.id, root, zoom)
+      if (rect) item[axis] += Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction)
+    })
+  }
+  const canFit = layer.kind === 'text' || layer.kind === 'frame' && layer.layout !== 'free'
+  const modes: Array<Layer['width']> = ['fixed']
+  if (canFit) modes.push('fit')
+  if (!free(entry)) modes.push('fill')
+  return <aside className="inspector" key={layer.id}>
+    <div className="panel-heading">{rest.length ? `${rest.length + 1} selected` : layer.name}
+      {!session.editable && <Lock/>}</div>
+    <fieldset disabled={!session.editable}>
+      <section className="tools">
+        {!rest.length && <>
+          <button title="Move up" onClick={() => session.reorder(layer.id, -1)}><ArrowUp/></button>
+          <button title="Move down" onClick={() => session.reorder(layer.id, 1)}><ArrowDown/></button>
+        </>}
+        <button title="Duplicate" onClick={() => session.copy()}><Copy/></button>
+        <button title="Delete" onClick={() => session.remove()}><Trash2/></button>
+      </section>
+      {rest.length ? free(entry) && <section>
+        <h3>Align selection</h3>
+        <div className="tools">
+          <button title="Align left" onClick={() => align('x', 0)}><AlignStartVertical/></button>
+          <button title="Center horizontally" onClick={() => align('x', .5)}><AlignCenterVertical/></button>
+          <button title="Align right" onClick={() => align('x', 1)}><AlignEndVertical/></button>
+          <button title="Align top" onClick={() => align('y', 0)}><AlignStartHorizontal/></button>
+          <button title="Center vertically" onClick={() => align('y', .5)}><AlignCenterHorizontal/></button>
+          <button title="Align bottom" onClick={() => align('y', 1)}><AlignEndHorizontal/></button>
+        </div></section> :
+        <>
+          <section>
+            <h3>Geometry</h3>
+            {free(entry) && <div className="pair">
+              <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
+              <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+            </div>}
+            <div className="pair">
+              <Value label="W" min={1} value={layer.width === 'fixed' ? layer.w : measured?.w ?? layer.w} onChange={w => patch({ w, width: 'fixed' })}/>
+              <Value label="H" min={1} value={layer.height === 'fixed' ? layer.h : measured?.h ?? layer.h} onChange={h => patch({ h, height: 'fixed' })}/>
+            </div>
+            {modes.length > 1 && <div className="pair">
+              <Choice label="Width" value={layer.width} options={modes} onChange={width => patch({ width, w: measured?.w || layer.w })}/>
+              <Choice label="Height" value={layer.height} options={modes} onChange={height => patch({ height, h: measured?.h || layer.h })}/>
+            </div>}
+          </section>
+          {layer.kind === 'frame' && <section>
+            <h3>Auto layout</h3>
+            <Choice label="Layout" value={layer.layout} options={['free', 'row', 'column']}
+              onChange={layout => {
+                if (layout !== 'free' || !plane.current) return patch({ layout })
+                const root = plane.current
+                const local = origin(layer, root, zoom)
+                const rect = planeBox(layer.id, root, zoom)
+                session.modify(node => {
+                  if (node.kind !== 'frame' || !rect) return
+                  node.layout = 'free'
+                  node.w = Math.round(rect.w)
+                  node.h = Math.round(rect.h)
+                  node.width = node.height = 'fixed'
+                  for (const child of node.children) {
+                    const childBox = planeBox(child.id, root, zoom)
+                    if (!childBox) continue
+                    child.x = Math.round(childBox.x - local.x)
+                    child.y = Math.round(childBox.y - local.y)
+                    if (child.width === 'fill') { child.width = 'fixed'; child.w = Math.max(1, Math.round(childBox.w)) }
+                    if (child.height === 'fill') { child.height = 'fixed'; child.h = Math.max(1, Math.round(childBox.h)) }
+                  }
+                })
+              }}/>
+            {layer.layout !== 'free' && <>
+              <div className="pair">
+                <Value label="Gap" value={layer.gap} max={2000} onChange={gap => patch({ gap })}/>
+                <Choice label="Align" value={layer.align} options={['start', 'center', 'end']} onChange={align => patch({ align })}/>
+              </div>
+              <div className="pair">
+                <Value label="Pad X" value={layer.padX} max={2000} onChange={padX => patch({ padX })}/>
+                <Value label="Pad Y" value={layer.padY} max={2000} onChange={padY => patch({ padY })}/>
+              </div>
+              <Choice label="Justify" value={layer.justify} options={['start', 'center', 'end', 'space-between']} onChange={justify => patch({ justify })}/>
+            </>}
+          </section>}
+          {layer.kind === 'text' && <section>
+            <h3>Typography</h3>
+            <textarea aria-label="Content" key={layer.text} rows={3} maxLength={50000} defaultValue={layer.text}
+              onBlur={e => { if (layer.text !== e.target.value) patch({ text: e.target.value }) }}/>
+            <Choice label="Font" value={layer.font} options={['Inter', 'Lora']} onChange={font => patch({ font })}/>
+            <div className="pair">
+              <Value label="Size" value={layer.fontSize} min={1} max={1000} onChange={fontSize => patch({ fontSize })}/>
+              <Value label="Weight" value={layer.weight} min={100} max={900} step={50} onChange={weight => patch({ weight })}/>
+            </div>
+            <Value label="Line height" value={layer.lineHeight} min={.5} max={5} step={.05} onChange={lineHeight => patch({ lineHeight })}/>
+            <Value label="Tracking" value={layer.letterSpacing ?? 0} min={-100} max={100} step={.1} onChange={letterSpacing => patch({ letterSpacing })}/>
+            <Choice label="Align" value={layer.align} options={['left', 'center', 'right']} onChange={align => patch({ align })}/>
+            <Choice label="Decoration" value={layer.decoration ?? 'none'} options={['none', 'underline', 'line-through']} onChange={decoration => patch({ decoration })}/>
+            <Color label="Color" color={layer.color} change={color => patch({ color })}/>
+          </section>}
+          {layer.kind === 'image' && <section>
+            <h3>Image</h3>
+            <Choice label="Fit" value={layer.fit} options={['contain', 'cover']} onChange={fit => patch({ fit })}/>
+            <button className="replace" onClick={replaceImage}>Replace image</button>
+          </section>}
+          <section>
+            <h3>Appearance</h3>
+            <Value label="Opacity %" value={layer.opacity * 100} max={100} onChange={n => patch({ opacity: n / 100 })}/>
+            {(layer.kind === 'frame' || layer.kind === 'rect') && <>
+              <Choice label="Background" value={layer.gradient ? 'gradient' : layer.transparent ? 'none' : 'solid'}
+                options={['solid', 'gradient', 'none']} onChange={mode => patch({
+                  transparent: mode === 'none',
+                  gradient: mode === 'gradient' ? { from: layer.fill, to: '#9faffe', angle: 135 } : undefined,
+                })}/>
+              {layer.gradient ? <>
+                <Color label="From" color={layer.gradient.from} change={from => layer.gradient && patch({ gradient: { ...layer.gradient, from } })}/>
+                <Color label="To" color={layer.gradient.to} change={to => layer.gradient && patch({ gradient: { ...layer.gradient, to } })}/>
+                <Value label="Angle" min={-360} max={360} value={layer.gradient.angle} onChange={angle => layer.gradient && patch({ gradient: { ...layer.gradient, angle } })}/>
+              </> : !layer.transparent && <Color label="Fill" color={layer.fill} change={fill => patch({ fill })}/>}
+              <Value label="Radius" value={layer.radius} max={2000} onChange={radius => patch({ radius })}/>
+              <Value label="Stroke" value={layer.stroke} max={2000} onChange={stroke => patch({ stroke })}/>
+              <Color label="Border" color={layer.border} change={border => patch({ border })}/>
+            </>}
+            <button className="replace" onClick={() => patch({ shadow: layer.shadow ? undefined :
+              { x: 0, y: 4, blur: 12, spread: 0, color: '#151528', opacity: .15 } })}>{layer.shadow ? 'Remove shadow' : 'Add shadow'}</button>
+            {layer.shadow && <>
+              <div className="pair">
+                <Value label="Offset X" min={-2000} max={2000} value={layer.shadow.x} onChange={x => layer.shadow && patch({ shadow: { ...layer.shadow, x } })}/>
+                <Value label="Offset Y" min={-2000} max={2000} value={layer.shadow.y} onChange={y => layer.shadow && patch({ shadow: { ...layer.shadow, y } })}/>
+              </div>
+              <div className="pair">
+                <Value label="Blur" max={2000} value={layer.shadow.blur} onChange={blur => layer.shadow && patch({ shadow: { ...layer.shadow, blur } })}/>
+                <Value label="Spread" min={-2000} max={2000} value={layer.shadow.spread} onChange={spread => layer.shadow && patch({ shadow: { ...layer.shadow, spread } })}/>
+              </div>
+              <Color label="Shadow" color={layer.shadow.color} change={color => layer.shadow && patch({ shadow: { ...layer.shadow, color } })}/>
+              <Value label="Shadow %" value={layer.shadow.opacity * 100} max={100} onChange={n => layer.shadow && patch({ shadow: { ...layer.shadow, opacity: n / 100 } })}/>
+            </>}
+          </section>
+        </>}
+    </fieldset>
+  </aside>
+}

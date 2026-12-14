@@ -1,0 +1,83 @@
+# Chitrapothi
+
+Chitrapothi is a private, single-user design editor that you host yourself. Designs are real HTML and CSS layout: frames, flex rows and columns, text, rectangles, and images. You export a frame as a PNG or as an offline HTML and CSS bundle. The [product spec](SPEC.md) describes the scope and the six build steps.
+
+## Run it
+
+Use Node.js 24.9 or later and desktop Chrome.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) and set a workspace password of at least 12 characters. Data goes to `./data` unless you set `DATA_DIR`. For Docker Compose, remote access, backup, and restore, follow [DEPLOY.md](DEPLOY.md).
+
+To work on the client with hot reload, run `npm start` in one terminal and `npm run dev` in another. Then open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite forwards `/api` to port 3000.
+
+## What the editor does
+
+- **Files.** Create a blank file or the pricing card sample. Rename, duplicate, move to trash, and restore. Files and uploaded images stay in SQLite on the server.
+- **Canvas.** Draw frames (`F`), rectangles (`R`), and text (`T`). Select (`V`), pan with Space or `H`, and zoom with Ctrl or Cmd and the scroll wheel. `Shift+1` fits everything and `Shift+2` fits the selection.
+- **Layers.** Select nested layers on the canvas or in the tree, and Shift-click siblings. Move, resize, nudge, duplicate (`Cmd+D`), delete, align, and snap to sibling edges. Rename, hide, lock, reorder, and drag layers into or out of frames.
+- **Layout.** A frame is free, row, or column. Set gap, padding, alignment, and justification. Each child is fixed, fits its content, or fills the space. Edits to text reflow the layout.
+- **Styles.** Set fill, border, radius, and opacity. Text uses Inter or Lora with one style per layer. Upload a PNG, JPEG, or WebP image and set it to cover or contain.
+- **History and saving.** Undo and redo cover each completed action, including a whole drag. The file saves automatically. The header shows **Saved**, **Saving…**, or **Save failed** with **Retry** and **Save as copy**.
+- **One writer per file.** A second tab opens the file read-only. The server rejects stale saves.
+- **Export.** Export the selected frame as PNG at 1x or 2x, or as a ZIP with `index.html`, fonts and their licenses, and images. The ZIP opens without a network connection.
+- **Agents.** Claude Code, Capy, or another MCP client can read and edit every design through the connector. An open tab shows agent edits as they land, and you can undo them.
+
+The release leaves out live collaboration between people, HTML paste in the editor, components, vector pen tools, comments, and Figma import. See [SPEC.md](SPEC.md) for the estimates.
+
+## Connect an AI agent over MCP
+
+Chitrapothi is a remote MCP server over Streamable HTTP. Add its URL to your AI app, and the app opens Chitrapothi to sign you in:
+
+- On your server: `https://chitrapothi.d3tech.agency/mcp`, or whatever HTTPS origin you set as `APP_ORIGIN`.
+- On this computer: `http://127.0.0.1:3000/mcp`. This only works for apps running on the same computer.
+
+After you sign in, Chitrapothi names the app and asks for **View and edit designs** or **View designs only**. Choose one and click **Allow access**. Open **MCP** in the file list to copy the URL, see connected apps, and disconnect one.
+
+- **Claude Code:** run `claude mcp add --transport http chitrapothi <url>`. In Claude Code, type `/mcp`, choose **chitrapothi**, and choose **Authenticate**.
+- **Capy:** open Settings → MCP & plugins → Add server. Paste the URL, keep **Streamable HTTP** and **Sign in**, then click **Connect**. Capy connects from the internet, so use the HTTPS URL.
+- **Claude app:** open Settings → Connectors → Add custom connector and paste the HTTPS URL.
+
+The server uses OAuth 2.1 with dynamic client registration, S256 PKCE, and resource-bound tokens. Access tokens last one hour. Refresh tokens rotate on each use and expire after 30 days without use. The database stores only SHA-256 digests of codes, tokens, and client secrets. Backups drop all connections, so connect again after a restore.
+
+The server has 22 tools:
+
+| Group | Tools |
+| --- | --- |
+| Read | `get_design_guide`, `list_files`, `get_selection`, `get_tree`, `find_layers`, `get_node`, `list_versions`, `list_images`, `find_icons` |
+| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds), `get_html`, `export_frame` (offline ZIP) |
+| Edit | `create_file`, `manage_file` (rename, duplicate, trash, restore), `create_artboard`, `write_html` (HTML and inline CSS to layers), `batch_edit` (insert, update, move, delete, align, and distribute in one undoable step), `create_icon` (Lucide), `upload_image`, `restore_revision`, `set_selection` |
+
+A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.
+
+## Tests
+
+`npm test` builds the app and runs three suites:
+
+- `server/*.test.ts` runs 22 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, and `operations.test.ts` covers batch edits and rollback.
+- `checks/studio.spec.ts` runs 6 Chrome tests against a temporary server: drawing and undo, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, and PNG and offline ZIP export. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
+- `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
+
+On 14 December 2026, all 36 tests passed on macOS 26.6.2, Apple M5, Chrome 159.0.8154.58.
+
+## Step 1 layout experiment
+
+`lab/` holds the step 1 prototype. Run it with `npm run lab` at [http://127.0.0.1:4173](http://127.0.0.1:4173). In the experiment, the canvas, the preview, and the offline download had the same line breaks and layer bounds in all 18 combinations of width, zoom, and sample size. Letting Chrome skip offscreen frames in a 20-frame, 1,000-layer sample made no measurable difference to drag event spacing: a median 95th-percentile gap of 17.4 ms with all frames and 16.9 ms with deferral, over five alternating runs each. The editor renders frames directly in the browser.
+
+To repeat the drag comparison, free port 4173 and run `npm run measure`.
+
+## License
+
+Chitrapothi is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). It is not an OSI open source license.
+
+- **Free:** personal use, hobby projects, study, research, and use by charities, schools, public research bodies, and government institutions.
+- **Not allowed without a commercial license:** any use by or for a business. That includes hosting it for clients, using it in paid work, or selling it as part of a product or service.
+
+For a commercial license, email [contact@d3tech.agency](mailto:contact@d3tech.agency).
+
+Fonts and icons in exports keep their own licenses: Inter and Lora under the SIL Open Font License, and Lucide under the ISC License. Exported ZIP files include those license files.

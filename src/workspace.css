@@ -1,0 +1,425 @@
+.ws-editor {
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) {
+  --ws-ink: #212128;
+  --ws-subtle: #6f707b;
+  --ws-border: #e8e8ec;
+  --ws-blue: #316dff;
+  --ws-soft: #f6f6f8;
+  color: var(--ws-ink);
+  font: 400 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status),
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) * {
+  box-sizing: border-box;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  color: var(--ws-subtle);
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 11px;
+  height: 34px;
+  font: inherit;
+  font-weight: 500;
+  transition: background .14s, box-shadow .14s, color .14s;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) button:hover {
+  background: var(--ws-soft);
+  color: var(--ws-ink);
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) button:disabled {
+  opacity: .55;
+  cursor: progress;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog, .ws-status) :is(button, a):focus-visible {
+  outline: 2px solid var(--ws-blue);
+  outline-offset: 2px;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog) button.ws-primary {
+  color: #fff;
+  background: var(--ws-ink);
+  padding: 0 17px;
+  box-shadow: 0 1px 2px #21212817;
+}
+
+:is(.ws-screen, .ws-page, .ws-dialog) button.ws-primary:hover {
+  background: #383841;
+}
+
+.ws-screen, .ws-page {
+  height: 100dvh;
+  overflow: auto;
+  background: white;
+}
+
+.ws-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: 24px;
+  gap: 10px;
+  text-align: center;
+}
+
+.ws-screen > p { color: var(--ws-subtle); }
+
+.ws-dialog {
+  padding: 26px;
+  width: min(370px, calc(100% - 32px));
+  border: 1px solid var(--ws-border);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 16px 64px #21212821, 0 1px 4px #2121280a;
+  margin: auto;
+}
+
+.ws-dialog::backdrop {
+  background: #17171f26;
+  backdrop-filter: blur(3px);
+}
+
+.ws-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ws-form h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -.5px;
+  font-weight: 600;
+}
+
+.ws-form input, .ws-page .ws-search {
+  width: 100%;
+  background: white;
+  border: 1px solid #dedee4;
+  color: var(--ws-ink);
+  font: inherit;
+  border-radius: 9px;
+  padding: 0 12px;
+  height: 38px;
+  outline: none;
+  box-shadow: 0 1px 2px #21212808;
+}
+
+.ws-form input:focus, .ws-page .ws-search:focus-within {
+  border-color: var(--ws-blue);
+  box-shadow: 0 0 0 3px #316dff1c;
+}
+
+.ws-error {
+  color: #b43229;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.ws-error:empty { display: none; }
+.ws-page main > .ws-error { padding-block: 10px; }
+
+.ws-form .ws-actions {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+
+.ws-form.ws-auth {
+  text-align: center;
+  width: min(100%, 292px);
+  gap: 12px;
+  margin-inline: auto;
+}
+
+.ws-screen .ws-auth { margin-bottom: 8vh; }
+.ws-auth > svg { width: 43px; height: 43px; margin: auto; color: #09090b; }
+.ws-auth h2 { font-size: 26px; letter-spacing: -1px; }
+.ws-auth p { color: var(--ws-subtle); margin: -6px auto 12px; width: 245px; max-width: 100%; }
+.ws-auth .ws-primary { width: 100%; min-height: 38px; }
+
+.ws-page header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px clamp(16px, 3vw, 48px);
+  border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  letter-spacing: -.55px;
+  font-weight: 650;
+}
+
+.ws-brand svg { width: 25px; height: 25px; color: #09090b; }
+.ws-mcp { width: min(480px, calc(100% - 32px)); }
+.ws-mcp p { margin: 6px 0 0; color: #656675; line-height: 1.6; }
+.ws-mcp-head, .ws-connection, .ws-command, .ws-clients, .ws-mcp h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.ws-mcp h2 svg { width: 21px; height: 21px; }
+.ws-mcp select { padding: 0 9px; border: 1px solid #dedee4; border-radius: 8px; background: white; height: 38px; font: inherit; }
+.ws-mcp .ws-form .ws-form { gap: 10px; }
+.ws-mcp .ws-clients { background: #f3f3f5; border-radius: 9px; padding: 3px; gap: 3px; }
+.ws-mcp .ws-clients button { flex: 1; justify-content: center; }
+.ws-mcp .ws-clients [aria-pressed="true"] { background: white; box-shadow: 0 1px 3px #1112; }
+.ws-command { background: #f6f6f8; padding: 4px 7px 4px 12px; border-radius: 8px; margin: 10px 0; }
+.ws-command code, .ws-connection div { overflow-wrap: anywhere; }
+.ws-consent { margin: 0 auto; width: min(440px, calc(100% - 32px)); text-align: left; }
+.ws-mcp.ws-consent h2 { justify-content: flex-start; }
+.ws-consent .ws-field { display: flex; flex-direction: column; gap: 6px; font-weight: 500; margin-top: 8px; }
+.ws-consent button { justify-content: center; }
+.ws-connections { border-top: 1px solid #e8e8ec; padding-top: 16px; }
+.ws-connection { margin-top: 14px; }
+.ws-connection small { display: block; color: #656675; margin-top: 2px; }
+.ws-mcp .ws-connection button { color: #aa3828; }
+
+.ws-page main {
+  width: min(860px, calc(100% - 48px));
+  margin: clamp(36px, 7vh, 84px) auto 48px;
+}
+
+.ws-page h1 {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -1px;
+  margin: 0 0 21px;
+}
+
+.ws-starters {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.ws-starters button.ws-starter {
+  position: relative;
+  overflow: hidden;
+  padding: 22px;
+  justify-content: start;
+  color: var(--ws-ink);
+  font-size: 15px;
+  font-weight: 600;
+  gap: 18px;
+  height: 112px;
+  text-align: left;
+  border-radius: 15px;
+  border: 1px solid var(--ws-border);
+  box-shadow: 0 2px 5px #21212806, 0 1px 2px #21212804;
+}
+
+.ws-starters button.ws-starter:hover {
+  background: white;
+  border-color: #d8d8e0;
+  box-shadow: 0 5px 15px #2121280d, 0 1px 2px #21212805;
+}
+
+.ws-starter > svg { margin-left: auto; color: #a2a2aa; }
+.ws-starter:hover > svg { color: var(--ws-blue); }
+
+.ws-starter small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 3px;
+  color: var(--ws-subtle);
+}
+
+.ws-starter :is(.ws-blank, .ws-sample) {
+  border-radius: 12px;
+  width: 66px;
+  height: 66px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--ws-soft);
+}
+
+.ws-starter .ws-sample { background: #e8efff; }
+
+.ws-starter :is(.ws-blank, .ws-sample) span {
+  width: 31px;
+  height: 40px;
+  position: relative;
+  border-radius: 5px;
+  background: white;
+  box-shadow: 0 1px 2px #1313200f, 0 3px 6px #13132012;
+  border: 1px solid #e0e0e6;
+  transform: rotate(-7deg);
+  transition: transform .18s;
+}
+
+.ws-starter .ws-blank span::after, .ws-starter .ws-blank span::before {
+  content: '';
+  position: absolute;
+  background: #6f707b;
+  inset: 18px 8px;
+  border-radius: 2px;
+}
+
+.ws-starter .ws-blank span::after { transform: rotate(90deg); }
+
+.ws-starter .ws-sample span {
+  width: 32px;
+  height: 43px;
+  border: 0;
+  transform: rotate(7deg);
+  box-shadow: -5px 4px 0 #316dff, -4px 5px 6px #316dff22, 0 1px 4px #18378424;
+}
+
+.ws-starter .ws-sample span::before,
+.ws-starter .ws-sample span::after {
+  content: '';
+  position: absolute;
+  background: var(--ws-blue);
+  border-radius: 2px;
+  inset: 31px 5px 6px;
+}
+
+.ws-starter .ws-sample span::before {
+  inset: 7px 12px auto 5px;
+  height: 4px;
+  background: var(--ws-ink);
+  box-shadow: 0 9px #e5e6ec, 5px 9px #e5e6ec, 0 15px #e5e6ec;
+}
+
+.ws-starter:hover :is(.ws-blank, .ws-sample) span { transform: rotate(0) scale(1.05); }
+
+.ws-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 46px 0 14px;
+}
+
+.ws-tools button[aria-pressed=true] {
+  color: var(--ws-ink);
+  background: var(--ws-soft);
+  font-weight: 600;
+}
+
+.ws-page .ws-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  width: min(220px, 46%);
+  margin-left: auto;
+  min-width: 0;
+  color: #898995;
+  border-color: var(--ws-border);
+  padding-inline: 10px;
+}
+
+.ws-search input {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  color: var(--ws-ink);
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+}
+
+.ws-list { border-top: 1px solid var(--ws-border); }
+
+.ws-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 10vh;
+  color: var(--ws-subtle);
+}
+
+.ws-empty svg { width: 28px; height: 28px; color: #acacb5; }
+
+.ws-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--ws-border);
+  padding: 0 6px;
+}
+
+.ws-row > :is(a, span) {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  height: 58px;
+}
+
+.ws-row > :is(a, span) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-row > a:hover { color: var(--ws-blue); }
+.ws-row > :is(a, span) svg { color: var(--ws-blue); width: 19px; height: 19px; }
+.ws-row time { color: var(--ws-subtle); font-size: 12px; margin: 0 22px; }
+.ws-row button { padding: 0; width: 33px; height: 32px; color: #80808c; }
+.ws-row button:hover { color: var(--ws-blue); }
+
+.ws-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ws-subtle);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ws-status svg { width: 14px; height: 14px; }
+.ws-status .ws-warning { color: #b43229; }
+.ws-status button { height: 26px; padding: 0 5px; color: var(--ws-blue); }
+
+@media (max-width: 680px) {
+  .ws-page main { width: calc(100% - 32px); margin-top: 24px; }
+  .ws-starters { grid-template-columns: 1fr; gap: 10px; }
+  .ws-starters button.ws-starter { height: 84px; padding: 12px; gap: 12px; }
+  .ws-starter :is(.ws-blank, .ws-sample) { width: 56px; height: 56px; }
+  .ws-tools { margin-top: 28px; }
+  .ws-tools button { padding-inline: 8px; }
+  .ws-row time { display: none; }
+  .ws-row { padding: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.ws-page, .ws-dialog, .ws-screen, .ws-status) * { transition: none !important; }
+}
