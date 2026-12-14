@@ -57,3 +57,18 @@ test('creating from an example copies the document with fresh layer IDs', () => 
     assert.deepEqual(parseDesign(copy).layers.map(layer => layer.name), example.document.layers.map(layer => layer.name))
   }
 })
+
+test('the analytics dashboard at 1280 is its 1440 artboard with only the width changed, so the layout reflows on its own', () => {
+  const [wide, narrow] = examples.find(example => example.id === 'analytics-dashboard')!.document.layers
+  const authored = (layer: object): unknown => {
+    const { id, x, y, w, h, children, ...rest } = layer as Record<string, unknown>
+    return {
+      ...rest,
+      ...(rest.width === 'fixed' && { w }), ...(rest.height === 'fixed' && { h }),
+      ...(Array.isArray(children) && { children: children.map(authored) }),
+    }
+  }
+  assert.ok(wide && narrow)
+  assert.deepEqual([wide.name, wide.w, narrow.name, narrow.w], ['Dashboard / Desktop 1440', 1440, 'Dashboard / Desktop 1280', 1280])
+  assert.deepEqual(authored({ ...narrow, name: wide.name, w: wide.w }), authored(wide))
+})

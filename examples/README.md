@@ -38,7 +38,7 @@ examples/
 - Frames that hold content are `height: fit`. Fixed sizes are for artboards, images, icons, dividers, and controls with a set height.
 - Positions and sizes are whole pixels.
 - Nothing is clipped or overflows its frame by accident. Check with `get_screenshot` and `inspect_layout`.
-- No empty wrapper frames: a frame with one child and no fill, border, padding or radius of its own is removed.
+- No empty wrapper frames: a frame with one child and no fill, border, padding, radius or fixed size of its own is removed. A table cell that sets its column's width is not a wrapper.
 
 ## Spacing
 
