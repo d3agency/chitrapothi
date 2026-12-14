@@ -1,6 +1,6 @@
 # Chitrapothi, a design tool you host
 
-Dhruv approved this scope on 14 December 2026. After reviewing step 1, he authorized steps 2 through 6 without further routine approval.
+Dhruv approved this scope on 14 December 2026. After reviewing step 1, he authorized steps 2 through 6 without further routine approval. The single-user release has shipped, with agent access added to it. [Scope changes since approval](#scope-changes-since-approval) lists what moved, and [The agent-ready release](#the-agent-ready-release) describes the next goal.
 
 Budget **10 to 18 weeks** for one experienced full-time engineer to build the single-user release. Spend the first 1 to 2 weeks testing whether a design still looks right outside the editor.
 
@@ -18,7 +18,7 @@ The proposal borrows Figma's selection, layers, and inspector workflow and Paper
 - If we need control over the design format and generated markup, build Chitrapothi around HTML and CSS. We control layout and export behavior, but have to build the editing tools.
 - If the goal is broad Figma compatibility, plan for a multi-year team project. That includes vector path editing, text fidelity, file conversion, and collaboration.
 
-Paper also lets agents edit files through the Model Context Protocol (MCP). If the main goal is to refine an agent's first draft by hand, move agent access into the first experiment. That changes how the editor authorizes, validates, and undoes edits.
+Paper also lets agents edit files through the Model Context Protocol (MCP). If the main goal is to refine an agent's first draft by hand, move agent access into the first experiment. That changes how the editor authorizes, validates, and undoes edits. Refining agent drafts did turn out to be the main use, so agent access shipped in the first release.
 
 ## How the editor behaves
 
@@ -93,8 +93,8 @@ The following estimates are additional work for the same engineer. They are roug
 
 | Addition | Work beyond the first release | Weeks |
 | --- | --- | ---: |
-| Agent access | Let an authorized agent inspect a selection and propose a bounded edit through MCP. Preview, apply, and undo the edit as one action. | 2 to 4 |
-| Paste HTML | Convert a limited set of tags and inline styles into editable layers. Report unsupported content and block scripts and remote loads. | 2 to 4 |
+| Agent access (shipped in release 1) | Let an authorized agent inspect a selection and propose a bounded edit through MCP. Preview, apply, and undo the edit as one action. | 2 to 4 |
+| Paste HTML (shipped for agents as `write_html`) | Convert a limited set of tags and inline styles into editable layers. Report unsupported content and block scripts and remote loads. | 2 to 4 |
 | Shared UI | Add reusable components, shared styles, local overrides, and updates to all instances within a file. | 4 to 8 |
 | Live teamwork | Add accounts, invitations, file permissions, presence, simultaneous edits, reconnection, and per-user undo. | 10 to 18 |
 
@@ -102,7 +102,30 @@ Live editing changes the document and undo model. If it is essential at launch, 
 
 ## Approved scope
 
-One designer edits manually and exports static HTML and CSS. Live collaboration, agent access, and framework-specific code generation are outside the first release. Verify the working result at each milestone.
+As approved, one designer edits manually and exports static HTML and CSS. Live collaboration, agent access, and framework-specific code generation were outside the first release. Verify the working result at each milestone.
+
+### Scope changes since approval
+
+The decision log in Spool records each change with its reason. It is the "Decision log" doc in the Platform project of team Chitrapothi (CPT).
+
+- **Agent access moved into release 1.** A remote MCP server lets an authorized agent read and edit every design. It signs in with OAuth 2.1, dynamic client registration, S256 PKCE, and hashed tokens. Each agent edit is one revision. An open tab shows it as it lands, and you can undo it there.
+- **HTML import shipped as an agent tool, not as paste.** The MCP tools `write_html` and `create_file` turn a limited set of tags and inline CSS into native layers. They block scripts, event handlers, and remote URLs, and report every part they could not import. The editor itself still has no HTML paste.
+- **Export covers any layer, not just frames.** Export means the selected layers, of any kind, as PNG at 1× or 2×, as an offline ZIP, or copied as HTML. It does not depend on reusable components.
+- **Text has a wider style set.** Text has 13 bundled offline fonts, weights limited to the ones each font ships, italic, case transforms, line clamps, and underline and strikethrough styles. Each text layer still has one style.
+- **Live collaboration stays deferred** until after the agent-ready release. It changes the document and undo model.
+- **Document format versions.** An optional field that is new does not change the format version. A change to the shape of an existing field raises the version and migrates older files. An older build opens a newer file read-only.
+
+## The agent-ready release
+
+Goal: an agent or a person builds a production-grade screen in Chitrapothi on the first try. That needs real typography, the CSS primitives that real interfaces use, and export of exactly the piece you want. Examples prove the quality bar, and an evaluation measures it. The roadmap doc in the Spool Platform project orders the tickets.
+
+Dhruv set the priorities on 14 December 2026. Agent reliability work runs alongside all three:
+
+1. **Text editing.** Underlines, fonts, weights, italic, and the font picker need no format change and come first. Rich text, with several styles in one text layer, comes after the format version bump.
+2. **Production-level examples.** Example files are built through MCP and stored as JSON in the repo. Each one sets the quality bar for the editor and the export. The New file gallery offers them to people, and the tests use them as render and export fixtures.
+3. **Export a specific component.** Export the selected layer or layers, export several at once, and copy them as HTML and CSS.
+
+Agent reliability covers importing the CSS that real markup uses, a design guide generated from the model, `check_design` findings with fixes, warnings that say how to fix an import, and an evaluation harness. CSS primitives that examples need, such as colors with alpha, per-side padding and borders, vector icons, min and max sizes, wrapping, absolute children, and clipping, come after the examples. An example that needs one sooner pulls it forward.
 
 ## Sources and assumptions
 
