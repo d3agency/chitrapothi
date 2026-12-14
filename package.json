@@ -9,8 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "lab": "vite build lab && vite preview lab --host 127.0.0.1 --strictPort",
     "test": "npm run build && node --test server/*.test.ts && npm run test:studio && playwright test --grep-invert @measure",
+    "test:changed": "bun scripts/affected.ts",
+    "test:unit": "bun test server/",
     "test:studio": "playwright test -c studio.config.ts",
-    "measure": "playwright test --grep @measure",
+    "measure": "playwright test --grep @measure --workers=1",
     "examples": "vite build && node scripts/render-examples.ts"
   },
   "devDependencies": {
@@ -18,7 +20,8 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "typescript": "6.0.3",
+    "bun": "1.4.5",
+    "typescript": "7.0.2",
     "vite": "8.4.2"
   },
   "dependencies": {
