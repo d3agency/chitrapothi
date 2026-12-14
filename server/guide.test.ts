@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { fontLibrary } from '../src/fonts.ts'
 import { frame, image, rect, text, type Layer } from '../src/model.ts'
 import { checkLayers } from './check.ts'
 import { designGuide, recipes } from './guide.ts'
 import { importHtml } from './html.ts'
 import { buildLayers } from './operations.ts'
-import { renderFrame } from './render.ts'
+import { closeRenderer, renderFrame } from './render.ts'
+
+after(closeRenderer)
 
 const guide = designGuide('Instructions', true)
 const groups: Record<string, string[]> = { all: ['frame', 'rect', 'text', 'image'], frameAndRect: ['frame', 'rect'], frame: ['frame'], text: ['text'], image: ['image'] }
