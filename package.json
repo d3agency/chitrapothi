@@ -11,7 +11,8 @@
     "test": "npm run build && node --test server/*.test.ts && npm run test:studio && playwright test --grep-invert @measure",
     "test:studio": "playwright test -c studio.config.ts",
     "measure": "playwright test --grep @measure",
-    "examples": "vite build && node scripts/render-examples.ts"
+    "examples": "vite build && node scripts/render-examples.ts",
+    "eval": "npm run build && node evals/run.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

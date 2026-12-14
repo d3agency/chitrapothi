@@ -59,6 +59,19 @@ The server has 24 tools:
 
 A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.
 
+## Agent evals
+
+`evals/` measures whether an agent can build production-grade screens through the MCP connector on the first try. It has 10 scripted design tasks in `evals/tasks.ts`: login screen, settings page, pricing table, dashboard, mobile onboarding, landing hero, email, data table, modal and empty state.
+
+```sh
+npm run eval                                       # all tasks with Claude Code's latest Opus
+npm run eval -- --only login-screen,email          # some tasks
+npm run eval -- --model sonnet --judge opus        # another agent model
+npm run eval -- --record                           # also add a row to evals/results.md
+```
+
+It needs the `claude` CLI signed in and desktop Chrome. Each task starts a temporary server with its own data directory and gets a token through the real OAuth flow. It then runs `claude --print` with only the chitrapothi MCP tools: no shell, file or web tools and no user settings, with a limit of $5, 80 turns and 20 minutes. After the agent finishes, the harness saves the document, a screenshot of every artboard, every import warning and the `check_design` findings. A second Claude Code call then grades the screenshots against the quality bar in [examples/README.md](examples/README.md). A task passes when the agent made one file with zero import warnings and zero findings, and the rubric average is at least 3.5 out of 5. Details for each run are in `evals/runs/<time>/`, which git ignores. The results table is [evals/results.md](evals/results.md).
+
 ## Tests
 
 `npm test` builds the app and runs three suites:
