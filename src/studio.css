@@ -235,3 +235,4 @@ body { margin: 0; }
   .viewport { height: 100%; }
   .studio aside, .studio-file strong { display: none; }
 }
+.studio .decoration button:disabled { opacity: .35; cursor: not-allowed; }

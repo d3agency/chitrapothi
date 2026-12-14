@@ -227,3 +227,18 @@ test('decoration fields build, update and clear with null', () => {
     assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
   }
 })
+
+test('italic, textTransform and maxLines build, update and clear', () => {
+  const [layer] = buildLayers([{ kind: 'text', text: 'Label', italic: true, textTransform: 'uppercase', maxLines: 2 }])
+  assert(layer?.kind === 'text')
+  assert.partialDeepStrictEqual(layer, { italic: true, textTransform: 'uppercase', maxLines: 2 })
+  const document: Design = { version: 1, layers: [layer] }
+  const [updated] = edit(document, [{ op: 'update', id: layer.id, props: { italic: false, textTransform: 'none', maxLines: null } }]).document.layers
+  assert(updated?.kind === 'text')
+  assert.equal(updated.italic, false)
+  assert.equal(updated.textTransform, 'none')
+  assert.equal(updated.maxLines, undefined)
+  for (const props of [{ maxLines: 0 }, { maxLines: 1.5 }, { textTransform: 'small-caps' }, { italic: 'yes' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
+  }
+})
