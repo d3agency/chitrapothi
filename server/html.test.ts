@@ -330,6 +330,15 @@ test('every warning names its element, what was dropped or ignored, a suggestion
   assert.match(warnings[8]?.suggestion ?? '', /create_icon/)
 })
 
+test('characters outside the bundled Latin subset warn with the font and the characters', () => {
+  const { layers: [done], warnings } = importHtml('<p style="font-family:Lora">✓ Done → next ✓</p>')
+  assert.deepEqual(warnings.map(({ severity, element, value, layerId, suggestion }) => ({ severity, element, value, layerId, suggestion })), [
+    { severity: 'dropped', element: 'p', value: '✓→', layerId: done?.id, suggestion: 'Use an icon (create_icon) or a character the font covers.' },
+  ])
+  assert.match(warnings[0]?.message ?? '', /^Lora does not bundle "✓" \(U\+2713\), "→" \(U\+2192\)/)
+  editable('<p>Café — “quoted” • 5×3 ½ €10 ↑</p>')
+})
+
 test('warnings are capped at 100 with a count of the rest', () => {
   const { warnings } = importHtml('<div class="x">a</div>'.repeat(150))
   assert.equal(warnings.length, 101)

@@ -173,6 +173,23 @@ test('fractional: only coordinates and sizes the renderer uses', async () => {
   assert.deepEqual(await applyFixes(root, findings, 'fractional'), [])
 })
 
+test('missing-glyphs: text with characters the bundled font does not cover, fixed by dropping them', async () => {
+  const { root, id } = build({ kind: 'frame', name: 'Features', layout: 'column', w: 320, height: 'fit', children: [
+    text('Done', '✓ Done'),
+    text('Rating', '★★★★★', { font: 'Geist' }),
+    text('Next', 'Next  →  later\n→ Settings'),
+    text('Covered', 'Café — “ok” • 5×3'),
+  ] })
+  const findings = await check(root)
+  assert.deepEqual(only(findings, 'missing-glyphs'), [id('Done'), id('Rating'), id('Next')].sort())
+  const rating = findings.find(f => f.layerId === id('Rating'))
+  assert.match(rating?.message ?? '', /^Geist does not bundle "★" \(U\+2605\).*create_icon/)
+  assert.equal(rating?.fix, undefined)
+  const texts = Object.fromEntries(findings.filter(f => f.fix?.op === 'update').map(f => [f.name, f.fix?.op === 'update' && f.fix.props.text]))
+  assert.deepEqual(texts, { Done: 'Done', Next: 'Next later\nSettings' })
+  assert.deepEqual(await applyFixes(root, findings.filter(f => f.fix), 'missing-glyphs'), [id('Rating')])
+})
+
 test('default-name: frames, rects, images and HTML tag names, but not auto-named text', async () => {
   const { root, id } = build({ kind: 'frame', name: 'Sign in', layout: 'column', w: 320, height: 'fit', children: [
     { kind: 'frame', name: 'Frame', layout: 'row', height: 'fit', children: [text('Text', 'Continue')] },

@@ -1,5 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
+import { describeCharacters, uncoveredCharacters } from './coverage.ts'
 import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, runKeys, sideKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 import { setRuns, type Run } from '../src/rich-text.ts'
 
@@ -604,6 +605,7 @@ function content(nodes: Node[]) {
   return items
 }
 
+export const missingGlyphs = 'Use an icon (create_icon) or a character the font covers.'
 const weightHint = 'Use a weight inside the family range listed under fonts in get_design_guide.'
 
 function look(font: Font): Omit<Run, 'text' | 'href'> {
@@ -616,6 +618,9 @@ function textLayer(value: string, parent: Context | undefined, warn: Warn) {
   const weight = layer.weight
   layer.weight = fitWeight(layer.font, weight, message => warn({ severity: 'ignored', property: 'font-weight', value: String(weight), message, suggestion: weightHint }))
   layer.name = value.trim().slice(0, 60) || 'Text'
+  const missing = uncoveredCharacters(layer.font, value)
+  if (missing.length) warn({ severity: 'dropped', value: missing.join(''), suggestion: missingGlyphs,
+    message: `${layer.font} does not bundle ${describeCharacters(missing)}, so each machine draws them with its own fallback font.` })
   if (parent?.stretch && parent.frame.layout === 'column' && parent.frame.width !== 'fit') layer.width = 'fill'
   return layer
 }
