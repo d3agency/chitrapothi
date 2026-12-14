@@ -8,6 +8,8 @@ const size = z.number().min(1).max(16000)
 const spacing = z.number().min(0).max(2000)
 const color = z.string().regex(/^#[0-9a-f]{6}$/i)
 const sizing = z.enum(['fixed', 'fit', 'fill'])
+export const decorationLines = ['none', 'underline', 'line-through', 'underline line-through'] as const
+export const decorationStyles = ['solid', 'dotted', 'dashed', 'wavy', 'double'] as const
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
@@ -30,7 +32,9 @@ const text = box.extend({
   font: z.enum(fontFamilies), weight: z.number().min(100).max(900),
   fontSize: z.number().min(1).max(1000), lineHeight: z.number().min(.5).max(5),
   color, align: z.enum(['left', 'center', 'right']),
-  letterSpacing: number.optional(), decoration: z.enum(['none', 'underline', 'line-through']).optional(),
+  letterSpacing: number.optional(), decoration: z.enum(decorationLines).optional(),
+  decorationStyle: z.enum(decorationStyles).optional(), decorationColor: color.optional(),
+  decorationThickness: z.number().min(.5).max(100).optional(), underlineOffset: z.number().min(-100).max(100).optional(),
 })
 const image = box.extend({
   kind: z.literal('image'), asset: z.union([z.literal('sunset'), z.string().regex(/^[0-9a-f]{64}$/)]),
@@ -89,6 +93,16 @@ export function newImage(asset: string): Extract<Layer, { kind: 'image' }> {
 
 export function layerName(layer: Layer) {
   return layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name
+}
+
+export function uniqueNames(names: string[]) {
+  const taken = new Set<string>()
+  return names.map(name => {
+    let unique = name
+    for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${name} ${n}`
+    taken.add(unique.toLowerCase())
+    return unique
+  })
 }
 
 export function fileBase(name: string) {
