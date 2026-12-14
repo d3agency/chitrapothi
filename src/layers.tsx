@@ -1,7 +1,10 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import { iconComponent } from './icons'
 import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
+import { look, replace, runsOf, setRuns, type Run, type RunStyle, type Text } from './rich-text'
+import { getRange, paintRuns, readRuns, setRange } from './text-editor'
+import { markRange, textShortcut } from './text-shortcuts'
 import cover from './cover.svg?raw'
 
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
@@ -9,6 +12,22 @@ const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
 const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
 const edges = (value: number | Sides) => typeof value === 'number' ? `${value}px` : `${value.top}px ${value.right}px ${value.bottom}px ${value.left}px`
 const rounding = (value: number | Corners) => typeof value === 'number' ? value : `${value.tl}px ${value.tr}px ${value.br}px ${value.bl}px`
+
+function decoration(layer: Text, line: Text['decoration']): CSSProperties {
+  return {
+    textDecorationLine: line, textDecorationStyle: layer.decorationStyle, textDecorationColor: layer.decorationColor,
+    textUnderlineOffset: px(layer.underlineOffset), textDecorationThickness: px(layer.decorationThickness),
+  }
+}
+
+export function runStyle(layer: Text, run: RunStyle): CSSProperties {
+  const current = look(layer, run)
+  return {
+    color: run.color ?? (run.href ? layer.color : undefined), fontFamily: run.font && fontStack(run.font), fontWeight: run.weight,
+    fontStyle: run.italic === undefined && !run.font ? undefined : current.italic && fontInfo(current.font).italic ? 'italic' : 'normal',
+    ...decoration(layer, current.decoration ?? 'none'),
+  }
+}
 
 function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSProperties {
   const flexParent = parent && parent.layout !== 'free'
@@ -32,9 +51,7 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   if (layer.kind === 'text') return {
     ...base, color: layer.color, fontFamily: fontStack(layer.font), fontSize: layer.fontSize,
     lineHeight: layer.lineHeight, fontWeight: layer.weight, textAlign: layer.align,
-    letterSpacing: layer.letterSpacing, textDecorationLine: layer.decoration, textDecorationStyle: layer.decorationStyle,
-    textDecorationColor: layer.decorationColor, textUnderlineOffset: px(layer.underlineOffset),
-    textDecorationThickness: px(layer.decorationThickness),
+    letterSpacing: layer.letterSpacing, ...!layer.runs && decoration(layer, layer.decoration),
     fontStyle: layer.italic && fontInfo(layer.font).italic ? 'italic' : undefined, textTransform: layer.textTransform,
     ...layer.maxLines && { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: layer.maxLines, overflow: 'hidden' },
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: layer.minH ? `max(1lh, ${layer.minH}px)` : '1lh',
@@ -55,23 +72,148 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   }
 }
 
+export type Content = Pick<Text, 'text' | 'runs'>
+
 type Props = {
   layer: Layer
   parent?: Frame
   root?: boolean
   editing?: string
-  finish?: (value: string) => void
+  finish?: (value: Content) => void
+}
+
+type Step = { runs: Run[]; range: [number, number] }
+
+function TextEditor({ layer, parent, root, finish }: { layer: Text; parent?: Frame; root: boolean; finish?: (value: Content) => void }) {
+  const el = useRef<HTMLDivElement>(null)
+  const painted = useRef(runsOf(layer))
+  const history = useRef({ past: [] as Step[], future: [] as Step[], typing: false })
+  const [rich, setRich] = useState(!!layer.runs)
+  const mounted = useRef(false)
+  const base = JSON.stringify({ ...layer, text: '', runs: undefined })
+
+  function draft(runs: Run[]) {
+    const next: Text = { ...layer, text: '' }
+    delete next.runs
+    setRuns(next, runs)
+    return next
+  }
+  function current() {
+    return el.current ? readRuns(el.current, painted.current) : painted.current
+  }
+  function paint(runs: Run[], range?: [number, number]) {
+    const node = el.current
+    if (!node) return
+    const next = draft(runs)
+    painted.current = runsOf(next)
+    setRich(!!next.runs)
+    paintRuns(node, painted.current, run => runStyle(layer, run))
+    if (range) setRange(node, ...range)
+  }
+  function step(): Step {
+    const node = el.current
+    return { runs: current(), range: (node && getRange(node)) ?? [0, 0] }
+  }
+  function remember() {
+    history.current.past.push(step())
+    if (history.current.past.length > 100) history.current.past.shift()
+    history.current.future.length = 0
+    history.current.typing = false
+  }
+  function undo(redo: boolean) {
+    const { past, future } = history.current
+    const target = (redo ? future : past).pop()
+    if (!target) return
+    ;(redo ? past : future).push(step())
+    history.current.typing = false
+    paint(target.runs, target.range)
+  }
+  function insert(value: string) {
+    const node = el.current
+    const range = node && getRange(node)
+    if (!range) return
+    remember()
+    const next = draft(current())
+    replace(next, range[0], range[1], value)
+    paint(runsOf(next), [range[0] + value.length, range[0] + value.length])
+  }
+
+  useLayoutEffect(() => {
+    const node = el.current
+    if (!node) return
+    paint(painted.current)
+    node.focus()
+    getSelection()?.selectAllChildren(node)
+    function input(event: InputEvent) {
+      const type = event.inputType
+      if (type === 'insertParagraph' || type === 'insertLineBreak') insert('\n')
+      else if (type === 'historyUndo' || type === 'historyRedo') undo(type === 'historyRedo')
+      else if (type.startsWith('format') || type === 'insertFromDrop' || type === 'insertFromPaste') {
+        if (type === 'insertFromPaste') insert(event.dataTransfer?.getData('text/plain') ?? '')
+      } else {
+        if (!history.current.typing) {
+          remember()
+          history.current.typing = true
+        }
+        return
+      }
+      event.preventDefault()
+    }
+    node.addEventListener('beforeinput', input)
+    return () => node.removeEventListener('beforeinput', input)
+  }, [])
+  useLayoutEffect(() => {
+    const node = el.current
+    if (!node) return
+    if (!mounted.current) {
+      mounted.current = true
+      return
+    }
+    paint(current(), getRange(node))
+  }, [base])
+
+  function keys(event: KeyboardEvent<HTMLDivElement>) {
+    const cmd = event.metaKey || event.ctrlKey
+    if (event.key === 'Escape' || (event.key === 'Enter' && cmd)) {
+      event.preventDefault()
+      event.currentTarget.blur()
+      return
+    }
+    if (cmd && (event.code === 'KeyZ' || (event.code === 'KeyY' && !event.shiftKey))) {
+      event.preventDefault()
+      undo(event.code === 'KeyY' || event.shiftKey)
+      return
+    }
+    const mark = textShortcut(event.nativeEvent)?.mark
+    const range = getRange(event.currentTarget)
+    if (!mark || !range || range[0] === range[1]) return
+    event.preventDefault()
+    event.stopPropagation()
+    remember()
+    const next = draft(current())
+    markRange(mark, next, range[0], range[1])
+    paint(runsOf(next), range)
+  }
+
+  const css = style({ ...layer, runs: rich ? painted.current : undefined }, parent, root)
+  return <div ref={el} style={css} data-id={layer.id} contentEditable suppressContentEditableWarning
+    onKeyDown={keys} onDrop={event => event.preventDefault()}
+    onBlur={() => {
+      const next = draft(current())
+      if (next.text.length > 50000) replace(next, 50000, next.text.length, '')
+      finish?.({ text: next.text, runs: next.runs })
+    }}/>
+}
+
+function RichText({ layer }: { layer: Text }) {
+  if (!layer.runs) return layer.text
+  return layer.runs.map((run, index) => run.href
+    ? <a key={index} href={run.href} style={runStyle(layer, run)} onClick={event => event.preventDefault()}>{run.text}</a>
+    : <span key={index} style={runStyle(layer, run)}>{run.text}</span>)
 }
 
 export function LayerView({ layer, parent, root = false, editing, finish }: Props) {
-  const el = useRef<HTMLDivElement>(null)
   const edit = editing === layer.id
-  useLayoutEffect(() => {
-    if (edit && el.current) {
-      el.current.focus()
-      window.getSelection()?.selectAllChildren(el.current)
-    }
-  }, [edit])
   if (layer.hidden) return null
   const css = style(layer, parent, root)
   if (layer.kind === 'image') {
@@ -85,16 +227,8 @@ export function LayerView({ layer, parent, root = false, editing, finish }: Prop
     </div>
   }
   if (layer.kind === 'text') {
-    return <div ref={el} style={css} data-id={layer.id} key={String(edit)}
-      contentEditable={edit ? 'plaintext-only' : undefined} suppressContentEditableWarning
-      onKeyDown={event => {
-        if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
-          event.preventDefault()
-          event.currentTarget.blur()
-        }
-      }}
-      onBlur={event => { if (edit) finish?.(event.currentTarget.innerText.slice(0, 50000)) }}
-    >{layer.text}</div>
+    if (edit) return <TextEditor key="edit" layer={layer} parent={parent} root={root} finish={finish}/>
+    return <div key="view" style={css} data-id={layer.id}><RichText layer={layer}/></div>
   }
   return <div style={css} data-id={layer.id}>
     {layer.kind === 'frame' && layer.children.map(child =>

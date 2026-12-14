@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "layers": [
     {
       "id": "e5b0debc-e69e-4535-95e5-55510e5d7a88",
@@ -21,8 +21,7 @@
       "layout": "column",
       "align": "start",
       "gap": 0,
-      "padX": 0,
-      "padY": 0,
+      "padding": 0,
       "justify": "start",
       "children": [
         {
@@ -61,8 +60,7 @@
           "layout": "column",
           "align": "start",
           "gap": 24,
-          "padX": 32,
-          "padY": 32,
+          "padding": 32,
           "justify": "start",
           "children": [
             {
@@ -85,8 +83,7 @@
               "layout": "column",
               "align": "start",
               "gap": 4,
-              "padX": 0,
-              "padY": 0,
+              "padding": 0,
               "justify": "start",
               "children": [
                 {
@@ -153,8 +150,7 @@
               "layout": "row",
               "align": "center",
               "gap": 8,
-              "padX": 0,
-              "padY": 0,
+              "padding": 0,
               "justify": "start",
               "children": [
                 {
@@ -240,8 +236,7 @@
               "layout": "column",
               "align": "start",
               "gap": 12,
-              "padX": 0,
-              "padY": 0,
+              "padding": 0,
               "justify": "start",
               "children": [
                 {
@@ -264,8 +259,7 @@
                   "layout": "row",
                   "align": "center",
                   "gap": 12,
-                  "padX": 0,
-                  "padY": 0,
+                  "padding": 0,
                   "justify": "start",
                   "children": [
                     {
@@ -332,8 +326,7 @@
                   "layout": "row",
                   "align": "center",
                   "gap": 12,
-                  "padX": 0,
-                  "padY": 0,
+                  "padding": 0,
                   "justify": "start",
                   "children": [
                     {
@@ -400,8 +393,7 @@
                   "layout": "row",
                   "align": "center",
                   "gap": 12,
-                  "padX": 0,
-                  "padY": 0,
+                  "padding": 0,
                   "justify": "start",
                   "children": [
                     {
@@ -470,8 +462,12 @@
               "layout": "column",
               "align": "center",
               "gap": 0,
-              "padX": 0,
-              "padY": 12,
+              "padding": {
+                "top": 12,
+                "right": 0,
+                "bottom": 12,
+                "left": 0
+              },
               "justify": "start",
               "children": [
                 {
