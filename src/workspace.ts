@@ -22,6 +22,7 @@ type Bridge = {
 }
 
 export type EditorOptions = {
+  fileId: string
   name: string
   document: Design
   readOnly: boolean
@@ -119,6 +120,7 @@ const paths = {
   restore: 'M4 4v6h6m-6 0a8.5 8.5 0 1 1 .8 7',
   check: 'm4 12 5 5L20 6',
   connect: 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3',
+  comment: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z',
 }
 
 function icon(name: keyof typeof paths) {
@@ -196,7 +198,16 @@ function auth(configured: boolean, success: () => void) {
   return node
 }
 
+function openThreads(value: unknown) {
+  const counts: Record<string, number> = {}
+  if (record(value) && record(value.open)) {
+    for (const [id, count] of Object.entries(value.open)) if (typeof count === 'number') counts[id] = count
+  }
+  return counts
+}
+
 function library(files: FileInfo[], reload: () => void) {
+  let open: Record<string, number> = {}
   const view = el('div', 'ws-page')
   const bar = el('header')
   const brand = el('strong', 'ws-brand', 'Chitrapothi')
@@ -296,15 +307,21 @@ function library(files: FileInfo[], reload: () => void) {
     if (document.hidden || document.querySelector('dialog[open]')) return
     const before = files
     try {
-      const next = await request('files')
+      const [next, threads] = await Promise.all([request('files'), request('comments')])
       if (!view.isConnected || before !== files || document.querySelector('dialog[open]') || !Array.isArray(next.files)) return
       const updated = next.files.map(fileInfo)
-      if (JSON.stringify(updated) !== JSON.stringify(files)) {
+      const counts = openThreads(threads)
+      if (JSON.stringify(updated) !== JSON.stringify(files) || JSON.stringify(counts) !== JSON.stringify(open)) {
         files = updated
+        open = counts
         render()
       }
     } catch { return }
   }, 3000)
+  void request('comments').then(threads => {
+    open = openThreads(threads)
+    if (view.isConnected && Object.keys(open).length) render()
+  }, () => {})
 
   function update(file: FileInfo) {
     files = [file, ...files.filter(f => f.id !== file.id)]
@@ -334,7 +351,16 @@ function library(files: FileInfo[], reload: () => void) {
       const time = new Date(file.updated)
       const modified = el('time', '', time.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))
       modified.title = `Last edited ${time.toLocaleString()}`
-      row.append(name, modified)
+      row.append(name)
+      const threads = open[file.id]
+      if (threads) {
+        const count = el('small', 'ws-comments', String(threads))
+        count.title = `${threads} open ${threads === 1 ? 'comment' : 'comments'}`
+        count.setAttribute('aria-label', count.title)
+        count.prepend(icon('comment'))
+        row.append(count)
+      }
+      row.append(modified)
       function action(label: string, symbol: keyof typeof paths, run: () => void) {
         const control = button('', run)
         control.append(icon(symbol))
@@ -447,7 +473,7 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
     const canvas = el('div', 'ws-editor')
     root.replaceChildren(canvas)
     cleanup = editor(canvas, {
-      name: file.name, document: latest.document, readOnly: !writable, status, upload,
+      fileId: file.id, name: file.name, document: latest.document, readOnly: !writable, status, upload,
       attach(value) { bridge = value; void syncEditor() },
       agents: () => agentDialog(request),
       back: () => { location.hash = '' },

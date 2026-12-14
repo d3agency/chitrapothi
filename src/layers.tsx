@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import { iconComponent } from './icons'
 import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
@@ -8,6 +8,7 @@ import { markRange, textShortcut } from './text-shortcuts'
 import cover from './cover.svg?raw'
 
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
+export const AssetBase = createContext('/api/assets/')
 
 const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
 const edges = (value: number | Sides) => typeof value === 'number' ? `${value}px` : `${value.top}px ${value.right}px ${value.bottom}px ${value.left}px`
@@ -212,11 +213,12 @@ function RichText({ layer }: { layer: Text }) {
 export const LayerView = memo(LayerNode)
 
 function LayerNode({ layer, parent, root = false, editing, finish }: Props) {
+  const assets = useContext(AssetBase)
   const edit = editing === layer.id
   if (layer.hidden) return null
   const css = style(layer, parent, root)
   if (layer.kind === 'image') {
-    const src = layer.asset === 'sunset' ? artwork : `/api/assets/${layer.asset}`
+    const src = layer.asset === 'sunset' ? artwork : assets + layer.asset
     return <img data-id={layer.id} style={css} draggable={false} src={src} alt=""/>
   }
   if (layer.kind === 'icon') {
