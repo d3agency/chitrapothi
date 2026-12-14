@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "layers": [
     {
       "id": "116a416b-1433-421c-b35e-f1fe8ec4ded0",
@@ -55,7 +55,7 @@
           "justify": "space-between",
           "children": [
             {
-              "id": "9795ea16-8209-451b-9676-def02a08a123",
+              "id": "d61aadf5-0ef3-464f-82b3-7a052fb8910b",
               "name": "Sign up prompt",
               "hidden": false,
               "locked": false,
@@ -66,61 +66,25 @@
               "width": "fill",
               "height": "fit",
               "opacity": 1,
-              "fill": "#ffffff",
-              "border": "#c9cad3",
-              "stroke": 0,
-              "radius": 0,
-              "transparent": true,
-              "kind": "frame",
-              "layout": "row",
-              "align": "start",
-              "gap": 4,
-              "padding": 0,
-              "justify": "end",
-              "children": [
+              "kind": "text",
+              "text": "New to Halden? Create an account",
+              "runs": [
                 {
-                  "id": "adf4d2b3-e5f9-4eea-896c-1278383797f6",
-                  "name": "New to Halden?",
-                  "hidden": false,
-                  "locked": false,
-                  "x": 0,
-                  "y": 0,
-                  "w": 102,
-                  "h": 21,
-                  "width": "fit",
-                  "height": "fit",
-                  "opacity": 1,
-                  "kind": "text",
-                  "text": "New to Halden?",
-                  "font": "Geist",
-                  "weight": 400,
-                  "fontSize": 14,
-                  "lineHeight": 1.5,
-                  "color": "#52525b",
-                  "align": "left"
+                  "text": "New to Halden? "
                 },
                 {
-                  "id": "a754c4c6-ba2d-4093-8b20-3cda44c9e5fd",
-                  "name": "Create an account",
-                  "hidden": false,
-                  "locked": false,
-                  "x": 0,
-                  "y": 0,
-                  "w": 120,
-                  "h": 21,
-                  "width": "fit",
-                  "height": "fit",
-                  "opacity": 1,
-                  "kind": "text",
                   "text": "Create an account",
-                  "font": "Geist",
                   "weight": 500,
-                  "fontSize": 14,
-                  "lineHeight": 1.5,
                   "color": "#4f46e5",
-                  "align": "left"
+                  "href": "https://example.com/signup"
                 }
-              ]
+              ],
+              "font": "Geist",
+              "weight": 400,
+              "fontSize": 14,
+              "lineHeight": 1.5,
+              "color": "#52525b",
+              "align": "right"
             },
             {
               "id": "041f628d-7b43-4af3-96e6-34b04349021c",
@@ -268,7 +232,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "19b2dab4-9acd-4277-bfef-642044b37011",
+                          "id": "5e2c8ead-b23b-4be6-9170-551a612a2afb",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -279,9 +243,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "5459bb3f22042ba91cbb16f5bf3daadd0490026efd6cbd8a58c52da5ca0d8b34",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "KeyRound",
+                          "color": "#3f3f46",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "913c4c90-f60f-4048-a682-ef4122c2b45c",
@@ -336,7 +301,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "d794f1af-8ed6-4184-b099-bc6e1f4c50c5",
+                          "id": "27cae228-6469-4408-9c8d-84c3628084e5",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -347,9 +312,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "728b8d352831c48a1ac14dfae73dc0cf498c5117413ccfba464fa3c0a36806ea",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "FingerprintPattern",
+                          "color": "#3f3f46",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "43df41e9-effa-4038-b4ed-d713c5a024b4",
@@ -739,7 +705,7 @@
                               "align": "left"
                             },
                             {
-                              "id": "5bc87437-ea36-4fcd-bedd-2d14d0f64bbd",
+                              "id": "21435d44-72f6-4a6a-b31c-d25a32617583",
                               "name": "Show password",
                               "hidden": false,
                               "locked": false,
@@ -750,9 +716,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "3c56f48fe0fb34e843575b79ed6e0b7f8faad7331983f6cc6248786ea8d97d7f",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Eye",
+                              "color": "#71717a",
+                              "strokeWidth": 2
                             }
                           ]
                         },
@@ -781,7 +748,7 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "71989b36-093b-4cb2-8605-ce6550087f4b",
+                              "id": "9d3481cd-6365-4e0a-926e-0c65074ae8c3",
                               "name": "Error icon",
                               "hidden": false,
                               "locked": false,
@@ -792,9 +759,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "40f59017cfaaf930d73205cd39107cfa8aacbcb7d3e4eaad812e126c62905269",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "CircleExclamationPoint",
+                              "color": "#b91c1c",
+                              "strokeWidth": 2
                             },
                             {
                               "id": "8ad8b900-10dd-4d11-b472-e33c09ceff4a",
@@ -872,7 +840,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "f4c199b7-a6c5-42b2-a67f-d919ddd3b4f2",
+                          "id": "8010183d-f1a2-4fe2-bcc4-6610c70e7491",
                           "name": "Check",
                           "hidden": false,
                           "locked": false,
@@ -883,9 +851,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "Check",
+                          "color": "#ffffff",
+                          "strokeWidth": 2
                         }
                       ]
                     },
@@ -1177,7 +1146,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "9f689a47-ed30-4104-9b1b-9a0fb2756a60",
+                      "id": "bdeee769-b7f9-4478-b120-553c31aa909b",
                       "name": "Mark",
                       "hidden": false,
                       "locked": false,
@@ -1188,9 +1157,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "15e67b6867867a12255b5a81d33ffa8c2f18afffcf423b3e68d66c04b02fb054",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Layers",
+                      "color": "#4338ca",
+                      "strokeWidth": 2
                     }
                   ]
                 },
@@ -1372,7 +1342,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "7e7a1f03-51fa-4d40-aee7-5efae4e7ff71",
+                          "id": "a8b909bf-8f34-4bdf-86eb-7e091927be88",
                           "name": "Trend icon",
                           "hidden": false,
                           "locked": false,
@@ -1383,9 +1353,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "9fd127c5b5be8d99c1b27d22d26e10f53774aa34fc86ce758c8ac4b15d90a83a",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "TrendingUp",
+                          "color": "#15803d",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "62170fbb-1d35-4cd5-bced-c84658ace066",
@@ -2190,7 +2161,7 @@
           "justify": "space-between",
           "children": [
             {
-              "id": "bc59c788-305b-4902-b85b-aac587d1ac30",
+              "id": "99a5c628-47b9-43c4-a85c-159cc3212681",
               "name": "Sign in prompt",
               "hidden": false,
               "locked": false,
@@ -2201,61 +2172,25 @@
               "width": "fill",
               "height": "fit",
               "opacity": 1,
-              "fill": "#ffffff",
-              "border": "#c9cad3",
-              "stroke": 0,
-              "radius": 0,
-              "transparent": true,
-              "kind": "frame",
-              "layout": "row",
-              "align": "start",
-              "gap": 4,
-              "padding": 0,
-              "justify": "end",
-              "children": [
+              "kind": "text",
+              "text": "Already have an account? Sign in",
+              "runs": [
                 {
-                  "id": "60724f92-64ef-40f1-89e2-f584b6cf5904",
-                  "name": "Already have an account?",
-                  "hidden": false,
-                  "locked": false,
-                  "x": 0,
-                  "y": 0,
-                  "w": 165,
-                  "h": 21,
-                  "width": "fit",
-                  "height": "fit",
-                  "opacity": 1,
-                  "kind": "text",
-                  "text": "Already have an account?",
-                  "font": "Geist",
-                  "weight": 400,
-                  "fontSize": 14,
-                  "lineHeight": 1.5,
-                  "color": "#52525b",
-                  "align": "left"
+                  "text": "Already have an account? "
                 },
                 {
-                  "id": "6f063ecf-e3d8-4bb2-b044-19b69ff7cfb3",
-                  "name": "Sign in",
-                  "hidden": false,
-                  "locked": false,
-                  "x": 0,
-                  "y": 0,
-                  "w": 45,
-                  "h": 21,
-                  "width": "fit",
-                  "height": "fit",
-                  "opacity": 1,
-                  "kind": "text",
                   "text": "Sign in",
-                  "font": "Geist",
                   "weight": 500,
-                  "fontSize": 14,
-                  "lineHeight": 1.5,
                   "color": "#4f46e5",
-                  "align": "left"
+                  "href": "https://example.com/signin"
                 }
-              ]
+              ],
+              "font": "Geist",
+              "weight": 400,
+              "fontSize": 14,
+              "lineHeight": 1.5,
+              "color": "#52525b",
+              "align": "right"
             },
             {
               "id": "076ef167-3577-4fae-a9be-7305e1450cb8",
@@ -2265,7 +2200,7 @@
               "x": 0,
               "y": 0,
               "w": 400,
-              "h": 616,
+              "h": 652,
               "width": "fixed",
               "height": "fit",
               "opacity": 1,
@@ -2403,7 +2338,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "edaf5061-c0ec-46b1-ba71-8a7a8aab8116",
+                          "id": "679579b2-4d0d-45f3-affa-7fbe5190fbd3",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -2414,9 +2349,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "5459bb3f22042ba91cbb16f5bf3daadd0490026efd6cbd8a58c52da5ca0d8b34",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "KeyRound",
+                          "color": "#3f3f46",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "04b1ce3d-8e42-4459-a1be-01b94a186514",
@@ -2471,7 +2407,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "f4747ad3-a8f3-4b3c-be52-1d5828a6229b",
+                          "id": "b05b4a22-eec0-4a85-bdb3-543033481a75",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -2482,9 +2418,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "728b8d352831c48a1ac14dfae73dc0cf498c5117413ccfba464fa3c0a36806ea",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "FingerprintPattern",
+                          "color": "#3f3f46",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "55c51923-b4f1-43a3-af29-98f8c6707bd2",
@@ -2979,7 +2916,7 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "ee01033a-e4ab-42d9-92e9-bc5aff361ee2",
+                                  "id": "440b225a-1848-4551-867b-f373f7d27fb3",
                                   "name": "Show password",
                                   "hidden": false,
                                   "locked": false,
@@ -2990,9 +2927,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "3c56f48fe0fb34e843575b79ed6e0b7f8faad7331983f6cc6248786ea8d97d7f",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Eye",
+                                  "color": "#71717a",
+                                  "strokeWidth": 2
                                 }
                               ]
                             }
@@ -3071,7 +3009,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "304a67df-ccc8-40a2-afd3-10a9e9a59b5f",
+                                      "id": "1a390479-a9ac-4712-9a38-e0f95c6bb0d8",
                                       "name": "Met",
                                       "hidden": false,
                                       "locked": false,
@@ -3082,9 +3020,10 @@
                                       "width": "fixed",
                                       "height": "fixed",
                                       "opacity": 1,
-                                      "kind": "image",
-                                      "asset": "7d4f6332beb4c3e2950ef2d5da0ba416fa0df2e4233b2a319124ec5d2eaab3d1",
-                                      "fit": "cover"
+                                      "kind": "icon",
+                                      "icon": "CircleCheck",
+                                      "color": "#15803d",
+                                      "strokeWidth": 2
                                     },
                                     {
                                       "id": "33449f40-ef18-409d-b83c-5b89878daded",
@@ -3134,7 +3073,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "aa5f7983-9dca-47bd-95a0-25d3946f525b",
+                                      "id": "b5f73a23-876f-4496-ab99-9a4119ec38f9",
                                       "name": "Met",
                                       "hidden": false,
                                       "locked": false,
@@ -3145,9 +3084,10 @@
                                       "width": "fixed",
                                       "height": "fixed",
                                       "opacity": 1,
-                                      "kind": "image",
-                                      "asset": "7d4f6332beb4c3e2950ef2d5da0ba416fa0df2e4233b2a319124ec5d2eaab3d1",
-                                      "fit": "cover"
+                                      "kind": "icon",
+                                      "icon": "CircleCheck",
+                                      "color": "#15803d",
+                                      "strokeWidth": 2
                                     },
                                     {
                                       "id": "2281187e-12cc-4ece-a0fb-7bec444a9c81",
@@ -3223,7 +3163,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "c6e07db9-8256-44ee-9527-b1b0805610ee",
+                                      "id": "7f347e1d-a51f-4c4f-9916-4ea569e396e8",
                                       "name": "Not met",
                                       "hidden": false,
                                       "locked": false,
@@ -3234,9 +3174,10 @@
                                       "width": "fixed",
                                       "height": "fixed",
                                       "opacity": 1,
-                                      "kind": "image",
-                                      "asset": "f5bb0ffdd832ea36be0527372811a37937391cf11ae30b83ebcd2461b1afb90e",
-                                      "fit": "cover"
+                                      "kind": "icon",
+                                      "icon": "Circle",
+                                      "color": "#8a8a93",
+                                      "strokeWidth": 2
                                     },
                                     {
                                       "id": "05fb9da6-636f-4d68-bf05-127b07fdca50",
@@ -3286,7 +3227,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "32a32533-8e8f-4077-aa07-f100fd295367",
+                                      "id": "d775aef3-60c5-4c03-9921-f26463cf1570",
                                       "name": "Not met",
                                       "hidden": false,
                                       "locked": false,
@@ -3297,9 +3238,10 @@
                                       "width": "fixed",
                                       "height": "fixed",
                                       "opacity": 1,
-                                      "kind": "image",
-                                      "asset": "f5bb0ffdd832ea36be0527372811a37937391cf11ae30b83ebcd2461b1afb90e",
-                                      "fit": "cover"
+                                      "kind": "icon",
+                                      "icon": "Circle",
+                                      "color": "#8a8a93",
+                                      "strokeWidth": 2
                                     },
                                     {
                                       "id": "4b7a1c55-2558-4e44-a6cf-08784d61d912",
@@ -3385,137 +3327,50 @@
                   ]
                 },
                 {
-                  "id": "deb59728-0145-40d5-9f4a-37050b41eff7",
+                  "id": "ede57f75-dc2a-47a8-849f-34abe1f9127e",
                   "name": "Terms",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
                   "w": 400,
-                  "h": 18,
+                  "h": 54,
                   "width": "fill",
                   "height": "fit",
                   "opacity": 1,
-                  "fill": "#ffffff",
-                  "border": "#c9cad3",
-                  "stroke": 0,
-                  "radius": 0,
-                  "transparent": true,
-                  "kind": "frame",
-                  "layout": "row",
-                  "align": "start",
-                  "gap": 0,
-                  "padding": 0,
-                  "justify": "start",
-                  "children": [
+                  "kind": "text",
+                  "text": "By creating an account, you agree to the Halden Terms of Service and Privacy Policy. We send account and billing emails to this address, and you can turn off product news at any time.",
+                  "runs": [
                     {
-                      "id": "2114c176-0e01-4dfe-9245-358619a31b41",
-                      "name": "By signing up, you agree to our",
-                      "hidden": false,
-                      "locked": false,
-                      "x": 0,
-                      "y": 0,
-                      "w": 172,
-                      "h": 18,
-                      "width": "fit",
-                      "height": "fit",
-                      "opacity": 1,
-                      "kind": "text",
-                      "text": "By signing up, you agree to our ",
-                      "font": "Geist",
-                      "weight": 400,
-                      "fontSize": 12,
-                      "lineHeight": 1.5,
-                      "color": "#52525b",
-                      "align": "left"
+                      "text": "By creating an account, you agree to the Halden "
                     },
                     {
-                      "id": "fdec3e70-5a40-49c8-a09f-774ee5c62259",
-                      "name": "Terms",
-                      "hidden": false,
-                      "locked": false,
-                      "x": 0,
-                      "y": 0,
-                      "w": 34,
-                      "h": 18,
-                      "width": "fit",
-                      "height": "fit",
-                      "opacity": 1,
-                      "kind": "text",
-                      "text": "Terms",
-                      "font": "Geist",
+                      "text": "Terms of Service",
                       "weight": 500,
-                      "fontSize": 12,
-                      "lineHeight": 1.5,
                       "color": "#4f46e5",
-                      "align": "left",
-                      "decoration": "underline"
+                      "decoration": "underline",
+                      "href": "https://example.com/terms"
                     },
                     {
-                      "id": "fefa757b-d3e1-44c1-9843-56fe5e013016",
-                      "name": "and",
-                      "hidden": false,
-                      "locked": false,
-                      "x": 0,
-                      "y": 0,
-                      "w": 27,
-                      "h": 18,
-                      "width": "fit",
-                      "height": "fit",
-                      "opacity": 1,
-                      "kind": "text",
-                      "text": " and ",
-                      "font": "Geist",
-                      "weight": 400,
-                      "fontSize": 12,
-                      "lineHeight": 1.5,
-                      "color": "#52525b",
-                      "align": "left"
+                      "text": " and "
                     },
                     {
-                      "id": "0277d855-1b5c-46c9-b21a-b27e85c5bc12",
-                      "name": "Privacy Policy",
-                      "hidden": false,
-                      "locked": false,
-                      "x": 0,
-                      "y": 0,
-                      "w": 78,
-                      "h": 18,
-                      "width": "fit",
-                      "height": "fit",
-                      "opacity": 1,
-                      "kind": "text",
                       "text": "Privacy Policy",
-                      "font": "Geist",
                       "weight": 500,
-                      "fontSize": 12,
-                      "lineHeight": 1.5,
                       "color": "#4f46e5",
-                      "align": "left",
-                      "decoration": "underline"
+                      "decoration": "underline",
+                      "href": "https://example.com/privacy"
                     },
                     {
-                      "id": "57de2550-1b0f-4d2a-887d-0f4128534ca4",
-                      "name": ".",
-                      "hidden": false,
-                      "locked": false,
-                      "x": 0,
-                      "y": 0,
-                      "w": 2,
-                      "h": 18,
-                      "width": "fit",
-                      "height": "fit",
-                      "opacity": 1,
-                      "kind": "text",
-                      "text": ".",
-                      "font": "Geist",
-                      "weight": 400,
-                      "fontSize": 12,
-                      "lineHeight": 1.5,
-                      "color": "#52525b",
-                      "align": "left"
+                      "text": ". We send account and billing emails to this address, and you can turn off product news at any time."
                     }
-                  ]
+                  ],
+                  "font": "Geist",
+                  "weight": 400,
+                  "fontSize": 12,
+                  "lineHeight": 1.5,
+                  "color": "#52525b",
+                  "align": "left"
                 }
               ]
             },
@@ -3730,7 +3585,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "bc1d0e2e-30b2-44bd-9dc3-1d15d38dc635",
+                      "id": "e4d561c0-5903-4abb-b75d-79a315ad302e",
                       "name": "Mark",
                       "hidden": false,
                       "locked": false,
@@ -3741,9 +3596,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "15e67b6867867a12255b5a81d33ffa8c2f18afffcf423b3e68d66c04b02fb054",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Layers",
+                      "color": "#4338ca",
+                      "strokeWidth": 2
                     }
                   ]
                 },
@@ -3925,7 +3781,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "bdbad4a7-9e09-4f2e-94af-f74f1bdf594e",
+                          "id": "fc5e5cdb-95b2-4475-86ef-65917953ce38",
                           "name": "Trend icon",
                           "hidden": false,
                           "locked": false,
@@ -3936,9 +3792,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "9fd127c5b5be8d99c1b27d22d26e10f53774aa34fc86ce758c8ac4b15d90a83a",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "TrendingUp",
+                          "color": "#15803d",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "b3391c23-c23c-4e07-b882-64b885aa19ee",
@@ -4762,7 +4619,7 @@
               "justify": "center",
               "children": [
                 {
-                  "id": "f5c368c2-ecfa-43c3-8cfc-fcae030f89be",
+                  "id": "60359b7e-766c-4df8-9e5e-2cbf23e5bc26",
                   "name": "Mark",
                   "hidden": false,
                   "locked": false,
@@ -4773,9 +4630,10 @@
                   "width": "fixed",
                   "height": "fixed",
                   "opacity": 1,
-                  "kind": "image",
-                  "asset": "61b0091629131b193cee3dc7bec03490b6927b8697ee7931c090157998c7b1e0",
-                  "fit": "cover"
+                  "kind": "icon",
+                  "icon": "Layers",
+                  "color": "#ffffff",
+                  "strokeWidth": 2
                 }
               ]
             },
@@ -4859,7 +4717,7 @@
               "justify": "center",
               "children": [
                 {
-                  "id": "45760202-8df8-48e4-a857-f5be0a68e4ae",
+                  "id": "5f97ecc8-08f7-4bd9-85c4-512fbb4ca9b3",
                   "name": "Key icon",
                   "hidden": false,
                   "locked": false,
@@ -4870,9 +4728,10 @@
                   "width": "fixed",
                   "height": "fixed",
                   "opacity": 1,
-                  "kind": "image",
-                  "asset": "f80945e0c9c76e550632437cb63b7b01544207e53a44fb90c96ea9b125caa905",
-                  "fit": "cover"
+                  "kind": "icon",
+                  "icon": "KeyRound",
+                  "color": "#4f46e5",
+                  "strokeWidth": 2
                 }
               ]
             },
@@ -5120,7 +4979,7 @@
               "justify": "center",
               "children": [
                 {
-                  "id": "d9d8b86a-a3c0-4448-adc6-3afe87029465",
+                  "id": "85354aaf-e2f3-42c1-872e-8b6d9aae2a58",
                   "name": "Back icon",
                   "hidden": false,
                   "locked": false,
@@ -5131,9 +4990,10 @@
                   "width": "fixed",
                   "height": "fixed",
                   "opacity": 1,
-                  "kind": "image",
-                  "asset": "ca6592d82232268a386087c5f3aabddf97153e6ba92a6750ecfc0f65a4b36ecd",
-                  "fit": "cover"
+                  "kind": "icon",
+                  "icon": "ArrowLeft",
+                  "color": "#4f46e5",
+                  "strokeWidth": 2
                 },
                 {
                   "id": "8a7b9659-cc88-4318-99f6-5322e999d203",
@@ -5353,7 +5213,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "862f79b7-7534-4698-909b-8c4d4ef9ebdc",
+                      "id": "e490384f-a042-4b2f-a0b8-56bb650c0eb6",
                       "name": "Signal",
                       "hidden": false,
                       "locked": false,
@@ -5364,12 +5224,13 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "97e3349f9b9c2348ddd0f11eb9adf2dea1a1300a0204de48f208aee9d4e012a7",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Signal",
+                      "color": "#18181b",
+                      "strokeWidth": 2
                     },
                     {
-                      "id": "67ceb44d-32ba-4356-86c2-62ba0baece28",
+                      "id": "869f7154-881d-4e96-8f37-54899e8fd3cd",
                       "name": "Wifi",
                       "hidden": false,
                       "locked": false,
@@ -5380,12 +5241,13 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "f4c03848b4eed5092cf75c06b6821a984f570ddb8657c80cd8d40292c3313483",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Wifi",
+                      "color": "#18181b",
+                      "strokeWidth": 2
                     },
                     {
-                      "id": "ce6f1a15-7314-4c57-b3f6-b580efeb70fa",
+                      "id": "6951cc50-729e-4d3d-9811-b6d9fea85fbc",
                       "name": "Battery",
                       "hidden": false,
                       "locked": false,
@@ -5396,9 +5258,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "c34c50480c7a1846264e9cbb2dfac18666f539054b2b26caf6d32e55bc597e95",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "BatteryFull",
+                      "color": "#18181b",
+                      "strokeWidth": 2
                     }
                   ]
                 }
@@ -5477,7 +5340,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "5118fc5d-e548-4f81-9e42-4c224e748a71",
+                          "id": "74feab61-0a56-418e-a2ba-81be79f9d0b7",
                           "name": "Mark",
                           "hidden": false,
                           "locked": false,
@@ -5488,9 +5351,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "61b0091629131b193cee3dc7bec03490b6927b8697ee7931c090157998c7b1e0",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "Layers",
+                          "color": "#ffffff",
+                          "strokeWidth": 2
                         }
                       ]
                     },
@@ -5851,7 +5715,7 @@
                               "align": "left"
                             },
                             {
-                              "id": "f92b4008-6c9a-45bc-90b1-d1b0265c9490",
+                              "id": "54b9a18f-bc4e-410a-bee8-3dcbb45200f3",
                               "name": "Show password",
                               "hidden": false,
                               "locked": false,
@@ -5862,9 +5726,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "3c56f48fe0fb34e843575b79ed6e0b7f8faad7331983f6cc6248786ea8d97d7f",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Eye",
+                              "color": "#71717a",
+                              "strokeWidth": 2
                             }
                           ]
                         }
@@ -6051,7 +5916,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "0c2c6dcf-12de-4a3a-94da-b781d5098c90",
+                      "id": "6f3375a0-4a5d-4220-8efa-57514bf1dba7",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -6062,9 +5927,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "728b8d352831c48a1ac14dfae73dc0cf498c5117413ccfba464fa3c0a36806ea",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "FingerprintPattern",
+                      "color": "#3f3f46",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "2c33ed38-de05-4155-9d4f-49f0e9dae511",
@@ -6123,7 +5989,7 @@
           "justify": "start",
           "children": [
             {
-              "id": "d8843a95-4772-455c-ba54-8303acba3a8c",
+              "id": "704ccf83-97dc-4eab-9cf0-1b559e8cdf3b",
               "name": "Sign up prompt",
               "hidden": false,
               "locked": false,
@@ -6134,61 +6000,25 @@
               "width": "fit",
               "height": "fit",
               "opacity": 1,
-              "fill": "#ffffff",
-              "border": "#c9cad3",
-              "stroke": 0,
-              "radius": 0,
-              "transparent": true,
-              "kind": "frame",
-              "layout": "row",
-              "align": "start",
-              "gap": 0,
-              "padding": 0,
-              "justify": "start",
-              "children": [
+              "kind": "text",
+              "text": "New to Halden? Create an account",
+              "runs": [
                 {
-                  "id": "5f04dbad-c752-4435-8c90-9524226ab524",
-                  "name": "New to Halden?",
-                  "hidden": false,
-                  "locked": false,
-                  "x": 0,
-                  "y": 0,
-                  "w": 106,
-                  "h": 21,
-                  "width": "fit",
-                  "height": "fit",
-                  "opacity": 1,
-                  "kind": "text",
-                  "text": "New to Halden? ",
-                  "font": "Geist",
-                  "weight": 400,
-                  "fontSize": 14,
-                  "lineHeight": 1.5,
-                  "color": "#52525b",
-                  "align": "left"
+                  "text": "New to Halden? "
                 },
                 {
-                  "id": "3a26e66b-85b9-4dd3-a6a6-f331952d38ad",
-                  "name": "Create an account",
-                  "hidden": false,
-                  "locked": false,
-                  "x": 0,
-                  "y": 0,
-                  "w": 120,
-                  "h": 21,
-                  "width": "fit",
-                  "height": "fit",
-                  "opacity": 1,
-                  "kind": "text",
                   "text": "Create an account",
-                  "font": "Geist",
                   "weight": 500,
-                  "fontSize": 14,
-                  "lineHeight": 1.5,
                   "color": "#4f46e5",
-                  "align": "left"
+                  "href": "https://example.com/signup"
                 }
-              ]
+              ],
+              "font": "Geist",
+              "weight": 400,
+              "fontSize": 14,
+              "lineHeight": 1.5,
+              "color": "#52525b",
+              "align": "center"
             },
             {
               "id": "d5247aff-aa4c-4ca2-8d75-6ff640ee5ef9",

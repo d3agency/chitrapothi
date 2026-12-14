@@ -5,14 +5,14 @@ import { examples } from '../src/examples.ts'
 import { fontLibrary } from '../src/fonts.ts'
 import { frame, icon, image, rect, text, type Layer } from '../src/model.ts'
 import { checkLayers } from './check.ts'
-import { designGuide, recipes } from './guide.ts'
+import { designGuide, instructions, recipes } from './guide.ts'
 import { importHtml } from './html.ts'
 import { buildLayers } from './operations.ts'
 import { closeRenderer, renderFrame } from './render.ts'
 
 after(closeRenderer)
 
-const guide = designGuide('Instructions', true)
+const guide = designGuide(instructions, true)
 const groups: Record<string, string[]> = { all: ['frame', 'rect', 'text', 'image', 'icon'], frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
 
 test('the guide documents every field of every layer kind, generated from the model', () => {
@@ -32,6 +32,11 @@ test('the guide fits an agent context budget and asks for check_design before do
   const size = JSON.stringify(guide).length
   assert(size < 16_000, `get_design_guide is ${size} characters; keep it under 16000`)
   assert(guide.workflow.some(step => step.includes('check_design')))
+})
+
+test('the guide lists recipes by name and use and points to get_recipe', () => {
+  assert.deepEqual(guide.recipes, recipes.map(({ name, use }) => ({ name, use })))
+  assert(guide.workflow.some(step => step.includes('get_recipe')))
 })
 
 test('the guide names every registered example by ID and points to list_examples', () => {

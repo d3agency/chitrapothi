@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Link, Lock, Shapes, Square, Strikethrough, Trash2, Type, Underline, Unlink, Unlock } from 'lucide-react'
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { findIcons, iconComponent } from './icons'
@@ -11,102 +11,166 @@ import type { Session, Snapshot } from './session'
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
 const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image, icon: Shapes }
 
-export function Tree({ session, plane, zoom, menu }: PanelProps & { menu: (id: string, at: Point) => void }) {
-  const [folded, setFolded] = useState(() => new Set([...session.entries.values()]
+type TreeProps = {
+  session: Session
+  current: Snapshot
+  plane: React.RefObject<HTMLDivElement | null>
+  zoom: () => number
+  menu: (id: string, at: Point) => void
+}
+
+type TreeActions = {
+  session: Session
+  folds: ReturnType<typeof foldStore>
+  menu: (id: string, at: Point) => void
+  drop: (e: React.DragEvent, target?: string) => void
+  rename: (id: string) => void
+}
+
+const none: string[] = []
+
+function foldStore(initial: Iterable<string>) {
+  const folded = new Set(initial)
+  const listeners = new Set<() => void>()
+  const emit = () => listeners.forEach(listener => listener())
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    has: (id: string) => folded.has(id),
+    set(id: string, closed: boolean) {
+      if (closed === folded.has(id)) return
+      if (closed) folded.add(id)
+      else folded.delete(id)
+      emit()
+    },
+    clear() {
+      if (!folded.size) return
+      folded.clear()
+      emit()
+    },
+  }
+}
+
+function holds(session: Session, selection: string[], id: string) {
+  return selection.some(item => {
+    for (let entry = session.entries.get(item); entry; entry = entry.parent && session.entries.get(entry.parent.id)) {
+      if (entry.layer.id === id) return true
+    }
+    return false
+  })
+}
+
+export const Tree = memo(function Tree({ session, current, plane, zoom, menu }: TreeProps) {
+  const [folds] = useState(() => foldStore([...session.entries.values()]
     .filter(e => e.depth >= 3 && e.layer.kind === 'frame').map(e => e.layer.id)))
   const [renaming, setRenaming] = useState('')
-  const selectedId = session.current.selection[0]
+  const selectedId = current.selection[0]
   useLayoutEffect(() => {
     let parent = selectedId && session.entries.get(selectedId)?.parent
-    const next = new Set(folded)
     while (parent) {
-      next.delete(parent.id)
+      folds.set(parent.id, false)
       parent = session.entries.get(parent.id)?.parent
     }
-    if (next.size !== folded.size) setFolded(next)
   }, [selectedId])
-  function drop(e: React.DragEvent, target?: string) {
-    e.stopPropagation()
-    e.preventDefault()
-    if (!plane.current) return
-    const id = e.dataTransfer.getData('application/x-layer')
-    const rect = planeBox(id, plane.current, zoom)
-    const parent = target && session.entries.get(target)?.layer
-    const local = origin(parent && parent.kind === 'frame' ? parent : undefined, plane.current, zoom)
-    if (rect) session.moveInto(id, target, Math.round(rect.x - local.x), Math.round(rect.y - local.y))
-    setFolded(new Set())
-  }
-  function row(layer: Layer, depth: number): ReactNode {
-    const selected = session.current.selection.includes(layer.id)
-    const Icon = icons[layer.kind]
-    const id = layer.id
-    const closed = folded.has(id)
-    const entry = session.entries.get(id)
-    const parentLocked = entry?.parent && session.entries.get(entry.parent.id)?.locked
-    const rename = (name: string) => {
-      setRenaming('')
-      if (!name.trim() || name.trim() === layer.name) return
-      session.change(entries => {
-        const item = entries.get(id)
-        if (item) item.layer.name = name.trim()
-      })
-    }
-    const toggle = (key: 'hidden' | 'locked') => session.change(entries => {
-      const item = entries.get(id)
-      if (item) item.layer[key] = !item.layer[key]
-    })
-    return <div key={id}>
-      <div className={`layer-row ${selected ? 'chosen' : ''} ${entry?.hidden ? 'dim' : ''}`}
-        style={{ paddingLeft: 4 + depth * 13 }}
-        draggable={!session.readOnly && !entry?.locked && renaming !== id}
-        onDragStart={e => e.dataTransfer.setData('application/x-layer', id)}
-        onDragOver={e => {
-          if (layer.kind === 'frame') {
-            e.preventDefault()
-            e.currentTarget.classList.add('over')
-          }
-        }}
-        onDragLeave={e => e.currentTarget.classList.remove('over')}
-        onContextMenu={e => {
-          if (renaming === id) return
-          e.preventDefault()
-          menu(id, { x: e.clientX, y: e.clientY })
-        }}
-        onDrop={e => {
-          e.currentTarget.classList.remove('over')
-          if (layer.kind === 'frame') drop(e, id)
-          else e.stopPropagation()
-        }}>
-        {layer.kind === 'frame' && layer.children.length ? <button title="Toggle children" onClick={() => {
-          const next = new Set(folded)
-          if (closed) next.delete(id)
-          else next.add(id)
-          setFolded(next)
-        }}>{closed ? <ChevronRight/> : <ChevronDown/>}</button> : <span className="indent"/>}
-        {renaming === id ? <input autoFocus defaultValue={layer.name} maxLength={150} onFocus={e => e.target.select()}
-          onBlur={e => rename(e.target.value)} onKeyDown={e => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-            if (e.key === 'Escape') setRenaming('')
-          }}/> :
-          <button className="layer-name" aria-pressed={selected} onClick={e => session.select(id, e.shiftKey)}
-            onDoubleClick={() => { if (!entry?.locked && !session.readOnly) setRenaming(id) }}>
-            <Icon/><span>{layerName(layer)}</span></button>}
-        {!session.readOnly && !parentLocked && <>
-          <button className={layer.locked ? '' : 'quiet'} title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => toggle('locked')}>{layer.locked ? <Lock/> : <Unlock/>}</button>
-          <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>
-        </>}
-      </div>
-      {layer.kind === 'frame' && !closed && layer.children.map(child => row(child, depth + 1))}
-    </div>
-  }
+  const tree = useMemo<TreeActions>(() => ({
+    session, folds, menu, rename: setRenaming,
+    drop(e, target) {
+      e.stopPropagation()
+      e.preventDefault()
+      if (!plane.current) return
+      const id = e.dataTransfer.getData('application/x-layer')
+      const scale = zoom()
+      const rect = planeBox(id, plane.current, scale)
+      const parent = target && session.entries.get(target)?.layer
+      const local = origin(parent && parent.kind === 'frame' ? parent : undefined, plane.current, scale)
+      if (rect) session.moveInto(id, target, Math.round(rect.x - local.x), Math.round(rect.y - local.y))
+      folds.clear()
+    },
+  }), [session, folds, plane, zoom, menu])
   return <aside className="tree">
     <div className="panel-heading">Layers <Layers/></div>
-    <div className="tree-content" onDrop={e => drop(e)} onDragOver={e => e.preventDefault()}>
-      {session.current.document.layers.map(layer => row(layer, 0))}
+    <div className="tree-content" onDrop={e => tree.drop(e)} onDragOver={e => e.preventDefault()}>
+      {current.document.layers.map(layer => <Row key={layer.id} layer={layer} depth={0} hidden={false} locked={false}
+        selection={holds(session, current.selection, layer.id) ? current.selection : none} renaming={renaming} tree={tree}/>)}
     </div>
     <div className="tip">Drag a layer onto a frame to nest it. Drop below the list to move it out.</div>
   </aside>
+})
+
+type RowProps = {
+  layer: Layer
+  depth: number
+  hidden: boolean
+  locked: boolean
+  selection: string[]
+  renaming: string
+  tree: TreeActions
 }
+
+const Row = memo(function Row({ layer, depth, hidden: hiddenAbove, locked: parentLocked, selection, renaming, tree }: RowProps) {
+  const { session, folds, menu, drop } = tree
+  const id = layer.id
+  const closed = useSyncExternalStore(folds.subscribe, () => folds.has(id))
+  const selected = selection.includes(id)
+  const Icon = icons[layer.kind]
+  const hidden = hiddenAbove || layer.hidden
+  const locked = parentLocked || layer.locked
+  const rename = (name: string) => {
+    tree.rename('')
+    if (!name.trim() || name.trim() === layer.name) return
+    session.change(entries => {
+      const item = entries.get(id)
+      if (item) item.layer.name = name.trim()
+    })
+  }
+  const toggle = (key: 'hidden' | 'locked') => session.change(entries => {
+    const item = entries.get(id)
+    if (item) item.layer[key] = !item.layer[key]
+  })
+  return <div>
+    <div className={`layer-row ${selected ? 'chosen' : ''} ${hidden ? 'dim' : ''}`}
+      style={{ paddingLeft: 4 + depth * 13 }}
+      draggable={!session.readOnly && !locked && renaming !== id}
+      onDragStart={e => e.dataTransfer.setData('application/x-layer', id)}
+      onDragOver={e => {
+        if (layer.kind === 'frame') {
+          e.preventDefault()
+          e.currentTarget.classList.add('over')
+        }
+      }}
+      onDragLeave={e => e.currentTarget.classList.remove('over')}
+      onContextMenu={e => {
+        if (renaming === id) return
+        e.preventDefault()
+        menu(id, { x: e.clientX, y: e.clientY })
+      }}
+      onDrop={e => {
+        e.currentTarget.classList.remove('over')
+        if (layer.kind === 'frame') drop(e, id)
+        else e.stopPropagation()
+      }}>
+      {layer.kind === 'frame' && layer.children.length ? <button title="Toggle children" onClick={() => folds.set(id, !closed)}>
+        {closed ? <ChevronRight/> : <ChevronDown/>}</button> : <span className="indent"/>}
+      {renaming === id ? <input autoFocus defaultValue={layer.name} maxLength={150} onFocus={e => e.target.select()}
+        onBlur={e => rename(e.target.value)} onKeyDown={e => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') tree.rename('')
+        }}/> :
+        <button className="layer-name" aria-pressed={selected} onClick={e => session.select(id, e.shiftKey)}
+          onDoubleClick={() => { if (!locked && !session.readOnly) tree.rename(id) }}>
+          <Icon/><span>{layerName(layer)}</span></button>}
+      {!session.readOnly && !parentLocked && <>
+        <button className={layer.locked ? '' : 'quiet'} title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => toggle('locked')}>{layer.locked ? <Lock/> : <Unlock/>}</button>
+        <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>
+      </>}
+    </div>
+    {layer.kind === 'frame' && !closed && layer.children.map(child => <Row key={child.id} layer={child} depth={depth + 1}
+      hidden={hidden} locked={locked} selection={selection !== none && holds(session, selection, child.id) ? selection : none}
+      renaming={renaming} tree={tree}/>)}
+  </div>
+})
 
 const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
@@ -538,7 +602,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
             {layer.layout !== 'free' && <>
               <div className="pair">
                 <Value label="Gap" value={layer.gap} max={2000} onChange={gap => patch({ gap })}/>
-                <Choice label="Align" value={layer.align} options={['start', 'center', 'end']} onChange={align => patch({ align })}/>
+                <Choice label="Align" value={layer.align} options={['start', 'center', 'end', 'baseline']} onChange={align => patch({ align })}/>
               </div>
               <Split key={layer.id} title="Padding" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Pad top', 'Pad right', 'Pad bottom', 'Pad left']}
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
