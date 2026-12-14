@@ -68,7 +68,7 @@ export function buildLayers(input: unknown, warnings: OperationWarning[] = []): 
 const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Each layer requires kind: frame, rect, text or image. IDs are generated. Other fields are optional, as in update.props. ' +
   'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
-  'Frames and rects: fill, border, stroke, radius, transparent, gradient. Colors: #rrggbb. ' +
+  'Frames and rects: fill, border, stroke, radius, transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
   'Frames: layout (free/row/column), gap, padX, padY, align (start/center/end), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +

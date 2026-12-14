@@ -6,7 +6,8 @@ z.config({ jitless: true })
 const number = z.number().min(-1000000).max(1000000)
 const size = z.number().min(1).max(16000)
 const spacing = z.number().min(0).max(2000)
-const color = z.string().regex(/^#[0-9a-f]{6}$/i)
+export const colorPattern = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i
+const color = z.string().regex(colorPattern)
 const sizing = z.enum(['fixed', 'fit', 'fill'])
 export const decorationLines = ['none', 'underline', 'line-through', 'underline line-through'] as const
 export const decorationStyles = ['solid', 'dotted', 'dashed', 'wavy', 'double'] as const
@@ -44,6 +45,14 @@ const image = box.extend({
 })
 
 export { frame, rect, text, image }
+
+export function colorAlpha(color: string) {
+  return color.length === 9 ? parseInt(color.slice(7), 16) / 255 : 1
+}
+
+export function withAlpha(color: string, alpha: number) {
+  return color.slice(0, 7) + Math.round(colorAlpha(color) * alpha * 255).toString(16).padStart(2, '0')
+}
 
 export type Frame = z.infer<typeof frame> & { children: Layer[] }
 export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image>
