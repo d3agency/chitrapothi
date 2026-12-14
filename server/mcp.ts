@@ -17,7 +17,7 @@ import { encodeDesign, type fileApi } from './files.ts'
 import { importHtml } from './html.ts'
 import { readJson } from './http.ts'
 import type { liveEditors } from './live.ts'
-import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
+import { applyOperations, buildLayers, operationsSchema, type OperationWarning } from './operations.ts'
 import { renderFrame } from './render.ts'
 
 type Context = {
@@ -167,10 +167,10 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
 
   function apply(id: string, revision: number, operations: z.infer<typeof operationsSchema>) {
     const file = checkRevision(id, revision)
-    const { document, created, changed } = applyOperations(file.document, operations)
+    const { document, created, changed, warnings } = applyOperations(file.document, operations)
     const info = save(id, revision, document)
     const index = indexDesign(document)
-    return { ...info, created: created.map(key => index.get(key)?.layer).filter(layer => !!layer).map(summary), changed }
+    return { ...info, created: created.map(key => index.get(key)?.layer).filter(layer => !!layer).map(summary), changed, ...warnings.length && { warnings } }
   }
 
   server.registerTool('get_design_guide', {
@@ -185,7 +185,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     frame: 'layout: free, row or column; align: start, center or end; justify: start, center, end or space-between; padX, padY, gap, children: Layer[].',
     text: 'text, font (one of fonts below, default Inter), weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through/"underline line-through", decorationStyle: solid/dotted/dashed/wavy/double, decorationColor (#rrggbb, defaults to the text color), decorationThickness (0.5-100 px) and underlineOffset (-100 to 100 px); omit or set null for auto. italic: boolean, applied only on fonts whose italic is true (others stay upright, never a fake slant). textTransform: none/uppercase/lowercase/capitalize. maxLines: 1-100, clamps with an ellipsis (needs a fixed or fill width to wrap). HTML: text-decoration shorthand ("underline wavy #f00 2px"), its longhands, text-underline-offset, em/i, font-style, text-transform, -webkit-line-clamp or line-clamp, and text-overflow:ellipsis with white-space:nowrap for one line.',
     fonts: fontLibrary.map(({ family, category, weights, italic }) => ({ family, category, weights: `${weights[0]}-${weights[1]}`, italic })),
-    fontNotes: 'Fonts are bundled and work offline. In HTML, font-family picks the first bundled family in the stack; system stacks (system-ui, Helvetica, Georgia, ui-monospace...) map to Inter, Source Serif 4 or JetBrains Mono with a warning. Use weights inside the family range.',
+    fontNotes: 'Fonts are bundled and work offline. In HTML, font-family picks the first bundled family in the stack; system stacks (system-ui, Helvetica, Georgia, ui-monospace...) map to Inter, Source Serif 4 or JetBrains Mono with a warning. weight must sit inside the family range; batch_edit, create_file and write_html clamp anything outside it and return a warning.',
     image: 'asset: sunset or SHA256 from upload_image or create_icon. fit: contain or cover. Search the bundled icons with find_icons.',
     exampleLayers: [{ kind: 'frame', name: 'Mobile', w: 390, h: 844, layout: 'column', padX: 24, padY: 36, children: [{ kind: 'text', text: 'Hello', fontSize: 38, weight: 700 }] }],
     review: 'Before reporting done, call check_design on each artboard you changed. Apply the suggested fix operations with batch_edit or make a better edit, then check again until passed is true.',
@@ -328,10 +328,12 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   }, ({ name, html, layers, sample }) => {
     if ([html, layers, sample || undefined].filter(v => v !== undefined).length > 1) throw new Error('Choose one of html, layers or sample.')
     const parsed = html ? htmlLayers(html) : undefined
-    const document: Design = sample ? exampleDocument('pricing-card') : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? []) }
+    const built: OperationWarning[] = []
+    const document: Design = sample ? exampleDocument('pricing-card') : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? [], built) }
+    const warnings = parsed?.warnings ?? built
     const file = files.write('POST', '/api/files', '', { name, document })
     if (!('id' in file)) throw new Error('Could not create file.')
-    return result({ ...file, fileId: file.id, url: `${origin}/#file/${file.id}`, layers: document.layers.map(summary), warnings: parsed?.warnings ?? [] })
+    return result({ ...file, fileId: file.id, url: `${origin}/#file/${file.id}`, layers: document.layers.map(summary), warnings })
   })
 
   server.registerTool('manage_file', {

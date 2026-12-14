@@ -1,5 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
-import { findFont, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
+import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
 import { decorationStyles, maxDepth, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
@@ -320,7 +320,7 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (tag === 'em' || tag === 'i') font.italic = true
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
-  font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 100, 900)) ?? font.weight
+  font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 1, 1000)) ?? font.weight
   font.font = read('font-family', v => fontFamily(v, warn)) ?? font.font
   font.lineHeight = read('line-height', v => {
     if (v === 'normal') return 1.3
@@ -487,9 +487,13 @@ function content(nodes: Node[]) {
   return items
 }
 
-function textLayer(value: string, parent?: Context) {
+const weightHint = 'Use a weight inside the family range listed under fonts in get_design_guide.'
+
+function textLayer(value: string, parent: Context | undefined, warn: Warn) {
   if (value.length > 50000) throw new Error('A text layer cannot exceed 50000 characters.')
   const layer = { ...newText(value, 16), ...parent?.font }
+  const weight = layer.weight
+  layer.weight = fitWeight(layer.font, weight, message => warn({ severity: 'ignored', property: 'font-weight', value: String(weight), message, suggestion: weightHint }))
   layer.name = value.trim().slice(0, 60) || 'Text'
   if (parent?.stretch && parent.frame.layout === 'column' && parent.frame.width !== 'fit') layer.width = 'fill'
   return layer
@@ -525,7 +529,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
         if (!inlineFlow || i === 0) value = value.replace(/^ +/, '')
         if (!inlineFlow || i === items.length - 1) value = value.replace(/ +$/, '')
         if (!value) continue
-        const layer = textLayer(value, parent)
+        const layer = textLayer(value, parent, warner(parentSite ?? fragmentSite))
         if (items.length > 1 && layer.maxLines) {
           delete layer.maxLines
           warner(parentSite ?? fragmentSite)({ severity: 'dropped', property: '-webkit-line-clamp', message: 'Line clamp applies only to an element with plain text; ignored on mixed inline content.',
@@ -564,7 +568,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       } else if (image && !boxed) {
         layer = image
       } else if (textTag && !boxed && !flex && children.length === 1 && typeof first === 'string') {
-        layer = textLayer(first.replace(/^ +| +$/g, ''), context)
+        layer = textLayer(first.replace(/^ +| +$/g, ''), context, warn)
       } else {
         if (image) {
           image.width = image.height = 'fill'
