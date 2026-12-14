@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
-import { indexDesign, type Design, type Layer } from '../src/model.ts'
+import type { Layer } from '../src/model.ts'
 import { renderFrame } from './render.ts'
 
 export const examplesDir = resolve(import.meta.dirname, '../examples')
@@ -13,11 +13,6 @@ export function exampleAsset(id: string) {
     const path = resolve(examplesDir, 'assets', `${id}.${ext}`)
     if (existsSync(path)) return { mime, data: readFileSync(path) }
   }
-}
-
-export function assetIds(document: Design) {
-  return [...new Set([...indexDesign(document).values()].flatMap(({ layer }) =>
-    layer.kind === 'image' && layer.asset !== 'sunset' ? [layer.asset] : []))]
 }
 
 export async function renderPreview(layer: Layer, distDir: string) {
