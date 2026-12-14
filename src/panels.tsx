@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Layers, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
-import { bounds, free, origin, planeBox, type Axis } from './geometry'
-import type { Layer } from './model'
+import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
+import { layerName, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
 const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image }
 
-export function Tree({ session, plane, zoom }: PanelProps) {
+export function Tree({ session, plane, zoom, menu }: PanelProps & { menu: (id: string, at: Point) => void }) {
   const [folded, setFolded] = useState(() => new Set([...session.entries.values()]
     .filter(e => e.depth >= 3 && e.layer.kind === 'frame').map(e => e.layer.id)))
   const [renaming, setRenaming] = useState('')
@@ -63,6 +63,11 @@ export function Tree({ session, plane, zoom }: PanelProps) {
           }
         }}
         onDragLeave={e => e.currentTarget.classList.remove('over')}
+        onContextMenu={e => {
+          if (renaming === id) return
+          e.preventDefault()
+          menu(id, { x: e.clientX, y: e.clientY })
+        }}
         onDrop={e => {
           e.currentTarget.classList.remove('over')
           if (layer.kind === 'frame') drop(e, id)
@@ -81,7 +86,7 @@ export function Tree({ session, plane, zoom }: PanelProps) {
           }}/> :
           <button className="layer-name" aria-pressed={selected} onClick={e => session.select(id, e.shiftKey)}
             onDoubleClick={() => { if (!entry?.locked && !session.readOnly) setRenaming(id) }}>
-            <Icon/><span>{layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name}</span></button>}
+            <Icon/><span>{layerName(layer)}</span></button>}
         {!session.readOnly && !parentLocked && <>
           <button className={layer.locked ? '' : 'quiet'} title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => toggle('locked')}>{layer.locked ? <Lock/> : <Unlock/>}</button>
           <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>

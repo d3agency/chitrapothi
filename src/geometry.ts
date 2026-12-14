@@ -6,6 +6,8 @@ export type Camera = Point & { zoom: number }
 export type Axis = 'x' | 'y'
 export type Guide = { axis: Axis; at: number }
 
+export const pixels = (size: number) => Math.ceil(size - .01)
+
 export function bounds(boxes: Box[]): Box {
   const x = Math.min(...boxes.map(b => b.x))
   const y = Math.min(...boxes.map(b => b.y))

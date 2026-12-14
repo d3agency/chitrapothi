@@ -4,8 +4,8 @@ import { Stage, type Tool } from './stage'
 import { Tree, Inspector } from './panels'
 import { LayerView } from './layers'
 import { Session } from './session'
-import { bounds, free, origin, planeBox, type Camera, type Point } from './geometry'
-import { newImage, type Frame as FrameLayer } from './model'
+import { bounds, free, origin, pixels, planeBox, type Camera, type Point } from './geometry'
+import { layerName, newImage, type Layer } from './model'
 import type { EditorOptions } from './workspace'
 import './studio.css'
 
@@ -34,8 +34,9 @@ export function Studio(options: EditorOptions) {
   const [tool, setTool] = useState<Tool>('select')
   const [space, setSpace] = useState(false)
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 })
-  const [preview, setPreview] = useState<FrameLayer>()
-  const [menu, setMenu] = useState(false)
+  const [preview, setPreview] = useState<Layer>()
+  const [menu, setMenu] = useState<false | 'header' | Point>(false)
+  const [transparent, setTransparent] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const { readOnly } = session
@@ -43,6 +44,7 @@ export function Studio(options: EditorOptions) {
   const selected = session.selected[0]
   const active = selected?.layer.kind === 'frame' ? selected.layer : selected?.parent
   const frame = selected?.hidden ? undefined : active
+  const target = selected?.hidden ? undefined : selected?.layer
   const exportRoot = useRef<HTMLDivElement>(null)
 
   function fit(onlySelection = false) {
@@ -165,15 +167,23 @@ export function Studio(options: EditorOptions) {
     } finally { setBusy(false) }
   }
 
-  function outputFrame() {
-    const node = frame && plane.current?.querySelector(`[data-id="${frame.id}"]`)
-    if (!frame || !(node instanceof HTMLElement)) return
-    return { ...frame, w: node.offsetWidth, h: node.offsetHeight, width: 'fixed', height: 'fixed' } satisfies FrameLayer
+  function output(layer: Layer | undefined): Layer | undefined {
+    const node = layer && plane.current?.querySelector(`[data-id="${layer.id}"]`)
+    if (!layer || !(node instanceof HTMLElement)) return
+    const { width, height } = node.getBoundingClientRect()
+    const unscaled = (size: number) => Math.round(size / zoom * 64) / 64
+    return { ...layer, w: unscaled(width), h: unscaled(height), width: 'fixed', height: 'fixed' }
+  }
+
+  function openMenu(id: string, at: Point) {
+    if (preview || busy) return
+    session.select(id)
+    if (!session.entries.get(id)?.hidden) setMenu(at)
   }
 
   async function download(format: 'zip' | 'png' | 'png2x') {
     const node = exportRoot.current?.firstElementChild
-    if (!(node instanceof HTMLElement) || !frame) return
+    if (!(node instanceof HTMLElement) || !target) return
     setBusy(true)
     try {
       const response = await fetch('/api/session', { cache: 'no-store' })
@@ -182,7 +192,7 @@ export function Studio(options: EditorOptions) {
         throw new Error('Sign in again to export this file.')
       }
       const { exportFrame } = await import('./export')
-      await exportFrame(node, frame.name, format)
+      await exportFrame(node, layerName(target).slice(0, 100), format, { transparent: transparent && target.kind === 'frame' })
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Export failed.')
     } finally {
@@ -192,7 +202,7 @@ export function Studio(options: EditorOptions) {
   }
 
   const panel = { session, plane, zoom }
-  const output = menu && outputFrame()
+  const exported = menu ? output(target) : undefined
   return <div className="studio">
     <header>
       <div className="studio-file">
@@ -217,16 +227,16 @@ export function Studio(options: EditorOptions) {
         <button title="MCP connections" onClick={options.agents}><Plug/>MCP</button>
         <button title="Undo" disabled={!session.past.length} onClick={() => session.undo()}><Undo2/></button>
         <button title="Redo" disabled={!session.future.length} onClick={() => session.undo(true)}><Redo2/></button>
-        <button title="Preview" disabled={!frame} onClick={() => setPreview(outputFrame())}><Play/></button>
-        <button className="primary" disabled={!frame || busy} onClick={() => setMenu(!menu)}>
-          <Download/>{busy ? 'Working…' : 'Export'} <ChevronDown/></button>
+        <button title="Preview" disabled={!frame} onClick={() => setPreview(output(frame))}><Play/></button>
+        <button className="primary" disabled={!target || busy} onClick={() => setMenu(menu ? false : 'header')}>
+          <Download/><span>{busy ? 'Working…' : target ? `Export ${layerName(target)}` : 'Export'}</span><ChevronDown/></button>
       </div>
     </header>
     <main>
-      <Tree {...panel}/>
+      <Tree {...panel} menu={openMenu}/>
       <div className="viewport">
         <Stage {...panel} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
-          space={space} zoomAt={zoomAt} upload={upload}/>
+          space={space} zoomAt={zoomAt} upload={upload} menu={openMenu}/>
         <div className="zoom-bar">
           <button title="Zoom out" onClick={() => zoomAt(zoom / 1.25)}><Minus/></button>
           <button title="Actual size" onClick={() => zoomAt(1)}>{Math.round(zoom * 100)}%</button>
@@ -240,14 +250,20 @@ export function Studio(options: EditorOptions) {
         imageInput.current?.click()
       }}/>
     </main>
-    {output && <>
-      <div className="dismiss" onClick={() => setMenu(false)}/>
-      <div ref={exportRoot} className="export-source"><LayerView layer={output} root/></div>
-      <div className="download-menu">
-        <strong>{output.name}</strong>
+    {exported && <>
+      <div className="dismiss" onClick={() => setMenu(false)} onContextMenu={e => { e.preventDefault(); setMenu(false) }}/>
+      <div ref={exportRoot} className="export-source"><LayerView layer={exported} root/></div>
+      <div className="download-menu" style={typeof menu === 'object' ? {
+        position: 'fixed', right: 'auto', left: Math.min(menu.x, innerWidth - 240), top: Math.min(menu.y, innerHeight - 230),
+      } : undefined}>
+        <strong>{layerName(exported)}</strong>
         <button disabled={busy} onClick={() => download('zip')}>HTML + CSS <span>ZIP</span></button>
-        <button disabled={busy} onClick={() => download('png')}>PNG 1× <span>{output.w} × {output.h}</span></button>
-        <button disabled={busy} onClick={() => download('png2x')}>PNG 2× <span>{output.w * 2} × {output.h * 2}</span></button>
+        <button disabled={busy} onClick={() => download('png')}>PNG 1× <span>{pixels(exported.w)} × {pixels(exported.h)}</span></button>
+        <button disabled={busy} onClick={() => download('png2x')}>PNG 2× <span>{pixels(exported.w) * 2} × {pixels(exported.h) * 2}</span></button>
+        {exported.kind === 'frame' && !exported.transparent && <label className="menu-check">
+          <input type="checkbox" checked={transparent} onChange={e => setTransparent(e.target.checked)}/>
+          Transparent PNG background
+        </label>}
       </div>
     </>}
     {preview && <div className="preview-overlay" role="dialog" aria-label="Preview">
