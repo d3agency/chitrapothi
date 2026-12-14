@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { formatVersion, parseDesign } from '../src/model.ts'
 import { createApp } from './app.ts'
 
-const document = { version: 1, layers: [] }
+const document = { version: formatVersion, layers: [] }
 const password = randomUUID()
 const fileInfo = z.strictObject({
   id: z.uuid(),
@@ -177,7 +177,7 @@ test('simultaneous tabs, stale saves, lease renewal, expiry and delayed close', 
 test('metadata edits preserve revision, copy is independent, trash revokes the lease', async t => {
   const { api, setup } = await fixture(t)
   await setup()
-  await api('/files', { name: 'Invalid', document: { version: 2, layers: [] } }, 400)
+  await api('/files', { name: 'Invalid', document: { version: formatVersion + 1, layers: [] } }, 400)
   await api('/files', { name: '   ', document }, 400)
   const file = fileInfo.parse(await api('/files', { name: 'Draft', document }))
   const path = '/files/' + file.id

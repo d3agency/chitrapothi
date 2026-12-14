@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { exampleDocument } from '../src/examples.ts'
-import { indexDesign, type Layer } from '../src/model.ts'
+import { formatVersion, indexDesign, type Layer } from '../src/model.ts'
 import { checkLayers, type Finding, type Rule } from './check.ts'
 import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
 import { closeRenderer, renderFrame } from './render.ts'
@@ -18,7 +18,7 @@ async function check(root: Layer, scope = root.id) {
 function build(layer: unknown) {
   const [root] = buildLayers([layer])
   assert(root)
-  const ids = new Map([...indexDesign({ version: 1, layers: [root] }).values()].map(({ layer }) => [layer.name, layer.id]))
+  const ids = new Map([...indexDesign({ layers: [root] }).values()].map(({ layer }) => [layer.name, layer.id]))
   return { root, id: (name: string) => ids.get(name) ?? assert.fail(`No layer named ${name}`) }
 }
 
@@ -28,7 +28,7 @@ function only(findings: Finding[], rule: Rule) {
 
 async function applyFixes(root: Layer, findings: Finding[], rule: Rule) {
   const operations = operationsSchema.parse(findings.filter(f => f.rule === rule).map(f => f.fix ?? assert.fail(`No fix for ${f.layerId}`)))
-  const [fixed] = applyOperations({ version: 1, layers: [root] }, operations).document.layers
+  const [fixed] = applyOperations({ version: formatVersion, layers: [root] }, operations).document.layers
   assert(fixed)
   return only(await check(fixed), rule)
 }
@@ -53,7 +53,7 @@ test('text-overflow: fixed-height text taller than its box', async () => {
 })
 
 test('text-clipped: text wider than its column frame', async () => {
-  const { root, id } = build({ kind: 'frame', name: 'Card', layout: 'column', w: 240, height: 'fit', padX: 20, children: [
+  const { root, id } = build({ kind: 'frame', name: 'Card', layout: 'column', w: 240, height: 'fit', padding: { top: 0, right: 20, bottom: 0, left: 20 }, children: [
     text('Headline', 'A headline set wider than the card', { w: 400 }),
     text('Body', 'Wraps inside the card', { width: 'fill' }),
   ] })
@@ -74,7 +74,7 @@ test('clipped: a child outside its free-layout frame is moved back inside', asyn
 })
 
 test('fixed-height-overflow: a fixed-height stack reports the frame, not each cut-off child', async () => {
-  const { root, id } = build({ kind: 'frame', name: 'Panel', layout: 'column', w: 300, h: 80, padY: 20, gap: 12, children: [
+  const { root, id } = build({ kind: 'frame', name: 'Panel', layout: 'column', w: 300, h: 80, padding: { top: 20, right: 0, bottom: 20, left: 0 }, gap: 12, children: [
     text('First', 'One'), text('Second', 'Two'), text('Third', 'Three'),
   ] })
   const findings = await check(root)
@@ -84,7 +84,7 @@ test('fixed-height-overflow: a fixed-height stack reports the frame, not each cu
 })
 
 test('zero-size: fill inside a fit row, and empty text', async () => {
-  const { root, id } = build({ kind: 'frame', name: 'Toolbar', layout: 'row', width: 'fit', height: 'fit', padX: 8, padY: 8, children: [
+  const { root, id } = build({ kind: 'frame', name: 'Toolbar', layout: 'row', width: 'fit', height: 'fit', padding: 8, children: [
     text('Save', 'Save'), { kind: 'rect', name: 'Spacer', width: 'fill', h: 20 }, text('Caption', ''),
   ] })
   const findings = await check(root)

@@ -30,7 +30,7 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
   const pinned = ids.some(id => known.get(id)?.layer.kind === 'frame' && !known.get(id)?.parent)
   const reach = Math.max(...ids.flatMap(id => {
     const layer = known.get(id)?.layer
-    return layer ? [...indexDesign({ version: 1, layers: [layer] }).values()].map(entry => entry.depth) : []
+    return layer ? [...indexDesign({ layers: [layer] }).values()].map(entry => entry.depth) : []
   }))
   const clones = ids.flatMap(id => {
     const copy = node(id)?.cloneNode(true)

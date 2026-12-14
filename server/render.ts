@@ -21,7 +21,7 @@ const chrome = process.env.CHROME_PATH || (process.platform === 'darwin'
   : '/usr/bin/chromium')
 
 function imagesFor({ targets, asset }: Options) {
-  const nodes = indexDesign({ version: 1, layers: [...new Set(targets.map(target => target.layer))] })
+  const nodes = indexDesign({ layers: [...new Set(targets.map(target => target.layer))] })
   if (nodes.size > 5000) throw new Error('Render at most 5000 layers at once.')
   const images = new Map<string, { contentType: string; body: Buffer }>()
   let bytes = 0
