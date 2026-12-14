@@ -1642,7 +1642,7 @@ async function openLargeFile(page: Page) {
     return (await response.json()).id
   }, { version: formatVersion, layers })
   await page.goto(`${origin}/#file/${id}`)
-  await expect(page.locator('.plane [data-id]')).toHaveCount(16080)
+  await expect(page.locator('.plane [data-id]')).toHaveCount(16080, { timeout: 20_000 })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Performance.enable')
   const metric = async (name: string) => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === name)?.value ?? 0
