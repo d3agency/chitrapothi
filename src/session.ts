@@ -161,7 +161,7 @@ export class Session {
     const dest = target ? this.entries.get(target) : undefined
     if (!source || source.locked || source.parent?.id === target || dest?.locked || dest?.hidden) return
     if (dest && dest.layer.kind !== 'frame') return
-    const subtree = indexDesign({ version: 1, layers: [source.layer] })
+    const subtree = indexDesign({ layers: [source.layer] })
     if (target && subtree.has(target)) return
     const depth = dest ? dest.depth + 1 : 0
     if ([...subtree.values()].some(e => e.depth + depth >= maxDepth)) return
