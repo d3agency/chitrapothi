@@ -9,11 +9,11 @@ import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { exampleDocument } from '../src/examples.ts'
-import { fontLibrary } from '../src/fonts.ts'
 import { fileBase, indexDesign, layerName, uniqueNames, newFrame, parseDesign, type Design, type Entry, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { checkLayers, type Measured } from './check.ts'
 import { encodeDesign, type fileApi } from './files.ts'
+import { designGuide } from './guide.ts'
 import { importHtml } from './html.ts'
 import { readJson } from './http.ts'
 import type { liveEditors } from './live.ts'
@@ -174,25 +174,9 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   }
 
   server.registerTool('get_design_guide', {
-    description: 'Read before authoring. Layer fields, HTML examples, supported styles, fonts, limits and workflow.',
+    description: 'Read before authoring. Workflow, quality bar, every layer field with type and default, fonts, supported HTML and CSS, and tested recipes.',
     inputSchema: {}, annotations: read,
-  }, () => result({
-    instructions, access: editable ? 'edit' : 'read',
-    exampleHtml: '<div layer-name="Welcome" style="display:flex;flex-direction:column;width:440px;padding:32px;gap:16px;background:#ffffff;border-radius:20px"><h1 style="font-size:34px;color:#191826">Welcome</h1><button style="background:#315efb;color:white;padding:12px;border-radius:8px">Get started</button></div>',
-    authoring: 'Pass layers without IDs. Coordinates are local to the parent. Position free children with x/y. For flow layouts use order, gap, padding, align and justify; set height:"fit" on content-sized frames and width:"fill" on wrapping text. Keep top-level artboards fixed width. Use images by hash, not URLs.',
-    common: 'kind, name, x, y, w, h, width and height (fixed, fit, fill), opacity (0..1), hidden, locked, shadow:{x,y,blur,spread,color,opacity}. Numbers in pixels except opacity, weight and lineHeight. Colors #rrggbb.',
-    surfaces: 'frame and rect: fill, border, stroke, radius, transparent, gradient:{angle,from,to}. Set shadow/gradient to null in update to clear.',
-    frame: 'layout: free, row or column; align: start, center or end; justify: start, center, end or space-between; padX, padY, gap, children: Layer[].',
-    text: 'text, font (one of fonts below, default Inter), weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through/"underline line-through", decorationStyle: solid/dotted/dashed/wavy/double, decorationColor (#rrggbb, defaults to the text color), decorationThickness (0.5-100 px) and underlineOffset (-100 to 100 px); omit or set null for auto. italic: boolean, applied only on fonts whose italic is true (others stay upright, never a fake slant). textTransform: none/uppercase/lowercase/capitalize. maxLines: 1-100, clamps with an ellipsis (needs a fixed or fill width to wrap). HTML: text-decoration shorthand ("underline wavy #f00 2px"), its longhands, text-underline-offset, em/i, font-style, text-transform, -webkit-line-clamp or line-clamp, and text-overflow:ellipsis with white-space:nowrap for one line.',
-    fonts: fontLibrary.map(({ family, category, weights, italic }) => ({ family, category, weights: `${weights[0]}-${weights[1]}`, italic })),
-    fontNotes: 'Fonts are bundled and work offline. In HTML, font-family picks the first bundled family in the stack; system stacks (system-ui, Helvetica, Georgia, ui-monospace...) map to Inter, Source Serif 4 or JetBrains Mono with a warning. weight must sit inside the family range; batch_edit, create_file and write_html clamp anything outside it and return a warning.',
-    image: 'asset: sunset or SHA256 from upload_image or create_icon. fit: contain or cover. Search the bundled icons with find_icons.',
-    exampleLayers: [{ kind: 'frame', name: 'Mobile', w: 390, h: 844, layout: 'column', padX: 24, padY: 36, children: [{ kind: 'text', text: 'Hello', fontSize: 38, weight: 700 }] }],
-    review: 'Before reporting done, call check_design on each artboard you changed. Apply the suggested fix operations with batch_edit or make a better edit, then check again until passed is true.',
-    quality: 'Production quality, the bar the bundled examples meet: spacing from the 4/8 scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128); at most 2 font families and one type scale of up to 7 sizes, body 14 to 16 px in apps; one neutral ramp plus one brand color; text contrast at least 4.5:1 (3:1 at 24 px and up); real, specific copy and consistent data, never placeholders; every layer named for its role, never Frame or Text; row and column frames with fill and fit everywhere except decorative art; text height fit; artboards 1440, 1280 or 390 wide.',
-    export: 'export_layer exports any layer, not only artboards: pass up to 10 nodeIds and format zip (offline bundle), png (scale 1 or 2, transparent outside the layer) or html. Nested layers export alone at their rendered size, so fit and fill resolve to pixels. Files are named after each layer, for example Button.zip or Button@2x.png.',
-    limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design. HTML accepts a static inline CSS subset. Warnings list severity (dropped changed the look, ignored did not), element (a CSS selector path), attribute or property, value, message, suggestion and layerId; fix dropped ones first.',
-  }))
+  }, () => result(designGuide(instructions, editable)))
 
   server.registerTool('list_files', {
     description: 'List workspace files with revision, browser URL, and active editor state. Optionally include trash.',

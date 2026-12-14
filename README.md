@@ -58,6 +58,8 @@ The server has 24 tools:
 
 `write_html` and `create_file` report every part of the HTML they could not import, up to 100 warnings. Each warning gives the element as a CSS selector path (for example `section[layer-name="Plan"] > div:nth-of-type(2)`), the attribute or CSS property and its value, and a severity: `dropped` means the look changed, and `ignored` means it did not. It also says what to use instead and gives the `layerId` of the layer the element became, or of its nearest imported ancestor, so `batch_edit` can fix it.
 
+`get_design_guide` is generated from the model in `server/guide.ts`. It gives each layer field's type and default from the zod schemas, with a note, plus the bundled fonts from the registry, the workflow, the quality bar, the supported HTML and CSS, and seven recipes (buttons, input with label, nav bar, card, table row, modal, avatar with badge). Tests check that every recipe imports with zero warnings and passes `check_design`.
+
 A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.
 
 ## Agent evals

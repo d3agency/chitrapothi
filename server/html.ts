@@ -20,9 +20,9 @@ type Note = Omit<ImportWarning, 'element' | 'layerId'>
 type Warn = (note: Note) => void
 type Site = { path: string; parent?: Site; layer?: Layer }
 
-const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
-const inline = new Set('span strong b a small label u s del em i'.split(' '))
-const paragraphs = new Set('h1 h2 h3 h4 h5 h6 p blockquote figcaption'.split(' '))
+export const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
+export const inline = new Set('span strong b a small label u s del em i'.split(' '))
+export const paragraphs = new Set('h1 h2 h3 h4 h5 h6 p blockquote figcaption'.split(' '))
 const forbidden = new Set('script iframe object embed link base audio video source'.split(' '))
 const colors = new Map(Object.entries({
   black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff',
