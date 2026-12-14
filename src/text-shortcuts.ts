@@ -1,37 +1,58 @@
 import { fitWeight } from './fonts'
-import type { Layer } from './model'
+import { look, looks, restyle, runsOf, setRuns, type Look, type Run, type RunStyle, type Text } from './rich-text'
 
-type Text = Extract<Layer, { kind: 'text' }>
-type Shortcut = { name: string; code: string; key: string; shift?: boolean; alt?: boolean; apply: (texts: Text[]) => (layer: Text) => void }
+type Mark = { on: (look: Look) => boolean; set: (on: boolean, look: Look) => RunStyle }
+type Shortcut = { name: string; code: string; key: string; shift?: boolean; alt?: boolean; mark?: Mark; apply: (texts: Text[]) => (layer: Text) => void }
 
-const lines = (layer: Text) => new Set(layer.decoration?.split(' ').filter(line => line !== 'none'))
+const lines = (look: Look) => new Set(look.decoration?.split(' ').filter(line => line !== 'none'))
 
-function toggleLine(line: 'underline' | 'line-through') {
+function line(name: 'underline' | 'line-through'): Mark {
+  return {
+    on: look => lines(look).has(name),
+    set: (on, look) => {
+      const next = lines(look)
+      if (on) next.add(name)
+      else next.delete(name)
+      return { decoration: next.size === 2 ? 'underline line-through' : next.has('underline') ? 'underline' : next.has('line-through') ? 'line-through' : 'none' }
+    },
+  }
+}
+
+const marks = {
+  bold: { on: look => look.weight >= 600, set: (on, look) => ({ weight: fitWeight(look.font, on ? 700 : 400) }) },
+  italic: { on: look => !!look.italic, set: on => ({ italic: on }) },
+  underline: line('underline'),
+  strike: line('line-through'),
+} satisfies Record<string, Mark>
+
+function whole(mark: Mark) {
   return (texts: Text[]) => {
-    const on = texts.every(text => lines(text).has(line))
+    const on = texts.every(text => looks(text).every(mark.on))
     return (layer: Text) => {
-      const next = lines(layer)
-      if (on) next.delete(line)
-      else next.add(line)
-      layer.decoration = next.size === 2 ? 'underline line-through' : next.has('underline') ? 'underline' : next.has('line-through') ? 'line-through' : 'none'
+      const patch = mark.set(!on, look(layer, {}))
+      Object.assign(layer, patch)
+      setRuns(layer, runsOf(layer).map(run => {
+        const next: Run = { ...run }
+        for (const key of Object.keys(patch) as (keyof RunStyle)[]) delete next[key]
+        return next
+      }))
     }
   }
+}
+
+export function markRange(mark: Mark, layer: Text, from: number, to: number, runs = runsOf(layer)) {
+  const on = looks(layer, from, to, runs).every(mark.on)
+  restyle(layer, from, to, (_, current) => mark.set(!on, current), runs)
 }
 
 const resize = (delta: number) => () => (layer: Text) => { layer.fontSize = Math.min(1000, Math.max(1, layer.fontSize + delta)) }
 const align = (value: Text['align']) => () => (layer: Text) => { layer.align = value }
 
 export const textShortcuts: Shortcut[] = [
-  { name: 'Bold', code: 'KeyB', key: 'B', apply: texts => {
-    const bold = texts.every(text => text.weight >= 600)
-    return layer => { layer.weight = fitWeight(layer.font, bold ? 400 : 700) }
-  } },
-  { name: 'Italic', code: 'KeyI', key: 'I', apply: texts => {
-    const italic = texts.every(text => text.italic)
-    return layer => { layer.italic = !italic }
-  } },
-  { name: 'Underline', code: 'KeyU', key: 'U', apply: toggleLine('underline') },
-  { name: 'Strikethrough', code: 'KeyX', key: 'X', shift: true, apply: toggleLine('line-through') },
+  { name: 'Bold', code: 'KeyB', key: 'B', mark: marks.bold, apply: whole(marks.bold) },
+  { name: 'Italic', code: 'KeyI', key: 'I', mark: marks.italic, apply: whole(marks.italic) },
+  { name: 'Underline', code: 'KeyU', key: 'U', mark: marks.underline, apply: whole(marks.underline) },
+  { name: 'Strikethrough', code: 'KeyX', key: 'X', shift: true, mark: marks.strike, apply: whole(marks.strike) },
   { name: 'Larger', code: 'Period', key: '>', shift: true, apply: resize(1) },
   { name: 'Smaller', code: 'Comma', key: '<', shift: true, apply: resize(-1) },
   { name: 'Align left', code: 'KeyL', key: 'L', alt: true, apply: align('left') },

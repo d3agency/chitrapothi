@@ -5,6 +5,7 @@ import {
   duplicate, frame, icon, image, indexDesign, maxDepth, newFrame, newIcon, newImage, newRect, newText,
   parseDesign, rect, text, type Design, type Entry, type Layer,
 } from '../src/model.ts'
+import { retext, setRuns, type Run, type Text } from '../src/rich-text.ts'
 
 const maxCreated = 1000
 const maxBytes = 8 * 1024 * 1024
@@ -32,10 +33,22 @@ export type OperationWarning = {
 }
 const weightHint = 'Use a weight inside the family range listed under fonts in get_design_guide.'
 
-function clampWeight(layer: Extract<Layer, { kind: 'text' }>, warnings: OperationWarning[]) {
-  const value = layer.weight
-  layer.weight = fitWeight(layer.font, value, message =>
+function clampWeight(layer: Text, warnings: OperationWarning[]) {
+  const fit = (font: Text['font'], value: number) => fitWeight(font, value, message =>
     warnings.push({ severity: 'ignored', layerId: layer.id, property: 'weight', value, message, suggestion: weightHint }))
+  layer.weight = fit(layer.font, layer.weight)
+  for (const run of layer.runs ?? []) if (run.weight !== undefined) run.weight = fit(run.font ?? layer.font, run.weight)
+}
+
+function writeText(layer: Text, text: string | undefined, runs: Run[] | null | undefined) {
+  if (runs === null) delete layer.runs
+  if (!runs) {
+    if (text !== undefined) retext(layer, text)
+    return
+  }
+  const joined = runs.map(run => run.text).join('')
+  if (text !== undefined && text !== joined) throw new Error('runs must join to exactly the text; send runs alone to set both')
+  setRuns(layer, runs)
 }
 
 export function buildLayers(input: unknown, warnings: OperationWarning[] = []): Layer[] {
@@ -58,12 +71,14 @@ export function buildLayers(input: unknown, warnings: OperationWarning[] = []): 
         case 'icon':
           return { ...newIcon(), ...layer }
         case 'text':
-          bytes -= Buffer.byteLength(layer.text ?? '')
+          bytes -= Buffer.byteLength(layer.text ?? '') + Buffer.byteLength(JSON.stringify(layer.runs ?? []))
           if (bytes < 0) throw new Error('Too much text; limit is 8 MiB')
-          const text = {
+          const { text: value, runs, ...rest } = layer
+          const text: Text = {
             ...newText(), width: layer.w === undefined ? 'fit' as const : 'fixed' as const,
-            height: layer.h === undefined ? 'fit' as const : 'fixed' as const, ...layer,
+            height: layer.h === undefined ? 'fit' as const : 'fixed' as const, ...rest,
           }
+          writeText(text, value, runs)
           clampWeight(text, warnings)
           return text
       }
@@ -79,7 +94,8 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Frames: layout (free/row/column), gap, padding (px, or {top,right,bottom,left}), align (start/center/end), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
-  'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis). ' +
+  'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis), ' +
+  'runs (styled ranges [{text, weight?, italic?, color?, decoration?, font?, href?}] that join to the text; send runs without text to set both). ' +
   'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
   'Icon: icon (Lucide name from find_icons), color, strokeWidth (0.25-6, default 2 in a 24 unit box); size with w and h (default 24). ' +
   'Example: [{"kind":"frame","layout":"column","padding":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
@@ -90,9 +106,9 @@ const props = z.strictObject({
   shadow: shadow.nullable(), gradient: gradient.nullable(),
   decorationStyle: text.shape.decorationStyle.nullable(), decorationColor: text.shape.decorationColor.nullable(),
   decorationThickness: text.shape.decorationThickness.nullable(), underlineOffset: text.shape.underlineOffset.nullable(),
-  maxLines: text.shape.maxLines.nullable(), borderStyle: frame.shape.borderStyle.nullable(),
+  maxLines: text.shape.maxLines.nullable(), borderStyle: frame.shape.borderStyle.nullable(), runs: text.shape.runs.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle or a decoration style field to null to clear it. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),
@@ -200,8 +216,12 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
       const { layer, siblings, parent } = editable(op.id, unlock)
       if (op.op === 'update') {
         const patch = Object.fromEntries(Object.entries(op.props).map(([key, value]) => [key, value ?? undefined]))
-        Object.assign(layer, fields[layer.kind].parse(patch))
-        if (layer.kind === 'text') clampWeight(layer, warnings)
+        const { text, runs, ...rest } = fields[layer.kind].parse(patch) as Partial<Text>
+        Object.assign(layer, rest)
+        if (layer.kind === 'text') {
+          writeText(layer, text, op.props.runs === null ? null : runs)
+          clampWeight(layer, warnings)
+        }
         changed.add(layer.id)
         continue
       }
