@@ -12,9 +12,9 @@ export type Rule = 'text-overflow' | 'text-clipped' | 'clipped' | 'fixed-height-
 export type Finding = { rule: Rule; layerId: string; name: string; message: string; fix?: Operation }
 
 const tolerance = .5
-const defaultName = /^((?:frame|rectangle|image|icon|text|layer|group|html fragment)(?: copy)*(?: \d+)?|(?:div|span|section|article|header|footer|main|nav|aside|ul|ol|li|p|a|button|figure|label|form|strong|b))$/i
+const defaultName = /^((?:frame|rectangle|image|text|layer|group|html fragment)(?: copy)*(?: \d+)?|(?:div|span|section|article|header|footer|main|nav|aside|ul|ol|li|p|a|button|figure|label|form|strong|b))$/i
 const tagName = /^[a-z0-9]+$/
-const isDefaultName = (name: string) => defaultName.test(name) && (/^(frame|rectangle|image|icon|text|layer|group|html fragment)/i.test(name) || tagName.test(name))
+const isDefaultName = (name: string) => defaultName.test(name) && (/^(frame|rectangle|image|text|layer|group|html fragment)/i.test(name) || tagName.test(name))
 
 function update(id: string, props: Props): Operation {
   return { op: 'update', id, props }
