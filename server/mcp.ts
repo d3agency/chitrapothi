@@ -313,10 +313,6 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     annotations: read,
   }, ({ fileId, nodeIds, format, scale }) => exportLayers(fileId, nodeIds, format, scale))
 
-  server.registerTool('export_frame', {
-    description: 'Deprecated alias of export_layer with format zip for one layer. It will be removed in the next release, so call export_layer instead.',
-    inputSchema: { fileId, nodeId }, annotations: read,
-  }, ({ fileId, nodeId }) => exportLayers(fileId, [nodeId], 'zip'))
   if (!editable) return server
 
   server.registerTool('create_file', {

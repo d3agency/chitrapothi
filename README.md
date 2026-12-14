@@ -46,12 +46,12 @@ After you sign in, Chitrapothi names the app and asks for **View and edit design
 
 The server uses OAuth 2.1 with dynamic client registration, S256 PKCE, and resource-bound tokens. Access tokens last one hour. Refresh tokens rotate on each use and expire after 30 days without use. The database stores only SHA-256 digests of codes, tokens, and client secrets. Backups drop all connections, so connect again after a restore.
 
-The server has 24 tools:
+The server has 23 tools:
 
 | Group | Tools |
 | --- | --- |
 | Read | `get_design_guide`, `list_examples` (bundled examples with their artboards and sections), `list_files`, `get_selection`, `get_tree`, `find_layers`, `get_node`, `list_versions`, `list_images`, `find_icons` |
-| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds and overflowing content), `check_design` (layout mistakes with suggested fixes), `get_html`, `export_layer` (one or more layers of any kind as offline ZIP, PNG at 1x or 2x, or HTML, named after each layer), `export_frame` (deprecated alias of `export_layer` for one ZIP; removed in the next release) |
+| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds and overflowing content), `check_design` (layout mistakes with suggested fixes), `get_html`, `export_layer` (one or more layers of any kind as offline ZIP, PNG at 1x or 2x, or HTML, named after each layer) |
 | Edit | `create_file` (empty, from HTML, from layers, or from an example), `insert_example` (copy an example artboard or section into a file), `manage_file` (rename, duplicate, trash, restore), `create_artboard`, `write_html` (HTML and inline CSS to layers), `batch_edit` (insert, update, move, delete, align, and distribute in one undoable step), `create_icon` (Lucide), `upload_image`, `restore_revision`, `set_selection` |
 
 `check_design` renders the artboard and reports text that overflows or is cut off, children clipped by their frame, fixed heights shorter than their content, zero-size and hidden layers, text below WCAG AA contrast (4.5:1, or 3:1 for large text), characters outside the font's bundled Latin subset (such as ✓ or →, which each machine would draw with its own fallback font), overlapping siblings in free layout, fractional pixels, and default names such as Frame or div. Each finding names the layer and rule and suggests a `batch_edit` operation. Agents should run it on each artboard before reporting done.
