@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import sharp, { type OutputInfo } from 'sharp'
 import { fontLibrary, fontPackage } from '../src/fonts'
+import { exampleAsset } from '../server/examples'
 import { importHtml } from '../server/html'
 import { closeRenderer, renderFrame } from '../server/render'
 
@@ -48,14 +49,18 @@ for (const file of readdirSync(fixtures).filter(name => name.endsWith('.html')).
 
     await page.route(`${origin}/**`, route => {
       const path = new URL(route.request().url()).pathname
-      if (path === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><style>${faces}\n${baseline}</style><body>${html}</body>` })
+      if (path === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><style>${faces}\n${baseline}</style><body>${html}</body>` })
+      if (path === '/sunset') return route.fulfill({ contentType: 'image/svg+xml', body: readFileSync(resolve('src/cover.svg')) })
+      const image = exampleAsset(path.slice(1))
+      if (/^\/[0-9a-f]{64}$/.test(path) && image) return route.fulfill({ contentType: image.mime, body: Buffer.from(image.data) })
       const font = /^\/fonts\/([a-z0-9-]+\/files\/[a-z0-9-]+\.woff2)$/.exec(path)?.[1]
       return font ? route.fulfill({ contentType: 'font/woff2', body: readFileSync(join(fonts, font)) }) : route.abort()
     })
     await page.goto(`${origin}/`)
     await page.evaluate(() => document.fonts.ready)
+    await page.waitForFunction(() => [...document.images].every(image => image.complete && image.naturalWidth > 0))
     const chrome = await page.locator('body > *').first().screenshot({ omitBackground: true })
-    const [imported] = await renderFrame({ targets: [{ layer: layers[0]! }], format: 'png', distDir: resolve('dist'), asset: () => undefined })
+    const [imported] = await renderFrame({ targets: [{ layer: layers[0]! }], format: 'png', distDir: resolve('dist'), asset: exampleAsset })
     const [a, b] = await Promise.all([chrome, imported!.bytes].map(input =>
       sharp(input).flatten({ background: '#ffffff' }).raw().toBuffer({ resolveWithObject: true })))
     await info.attach('chrome.png', { body: chrome, contentType: 'image/png' })
