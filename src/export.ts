@@ -11,7 +11,7 @@ body { margin: 0; font-family: Inter, sans-serif; }
 
 const tags = new Set([
   'div', 'span', 'br', 'img', 'section', 'article', 'main', 'header', 'footer',
-  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'b', 'i',
+  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'b', 'i', 'a',
 ])
 
 function snapshot(frame: HTMLElement) {
@@ -23,6 +23,8 @@ function snapshot(frame: HTMLElement) {
     const node = doc.createElement(element.localName)
     const id = element.getAttribute('data-id')
     if (id !== null) node.setAttribute('data-id', id)
+    const href = element.getAttribute('href')
+    if (node instanceof HTMLAnchorElement && href && /^(?:https?:|mailto:)/i.test(href)) node.setAttribute('href', href)
     const css = element.style.cssText
     if (/(?:url|image|image-set|src)\s*\(|\\/i.test(css)) {
       throw new Error('Use image layers instead of CSS image URLs to export this layer.')

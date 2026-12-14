@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlock } from 'lucide-react'
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { shortcutHint } from './text-shortcuts'
+import { retext } from './rich-text'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
 import { decorationLines, decorationStyles, layerName, textTransforms, type Layer } from './model'
 import type { Session, Snapshot } from './session'
@@ -476,7 +477,11 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           {layer.kind === 'text' && <section>
             <h3>Typography</h3>
             <textarea aria-label="Content" rows={3} maxLength={50000} value={layer.text}
-              onChange={e => { live.begin(); patch({ text: e.target.value }) }}
+              onChange={e => {
+                live.begin()
+                const text = e.target.value
+                session.modify(item => { if (item.kind === 'text') retext(item, text) }, pending.current)
+              }}
               onBlur={() => live.end()}
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }

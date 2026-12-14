@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { exampleDocument } from '../src/examples.ts'
-import { indexDesign, type Layer } from '../src/model.ts'
+import { formatVersion, indexDesign, type Layer } from '../src/model.ts'
 import { checkLayers, type Finding, type Rule } from './check.ts'
 import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
 import { renderFrame } from './render.ts'
@@ -16,7 +16,7 @@ async function check(root: Layer, scope = root.id) {
 function build(layer: unknown) {
   const [root] = buildLayers([layer])
   assert(root)
-  const ids = new Map([...indexDesign({ version: 1, layers: [root] }).values()].map(({ layer }) => [layer.name, layer.id]))
+  const ids = new Map([...indexDesign({ layers: [root] }).values()].map(({ layer }) => [layer.name, layer.id]))
   return { root, id: (name: string) => ids.get(name) ?? assert.fail(`No layer named ${name}`) }
 }
 
@@ -26,7 +26,7 @@ function only(findings: Finding[], rule: Rule) {
 
 async function applyFixes(root: Layer, findings: Finding[], rule: Rule) {
   const operations = operationsSchema.parse(findings.filter(f => f.rule === rule).map(f => f.fix ?? assert.fail(`No fix for ${f.layerId}`)))
-  const [fixed] = applyOperations({ version: 1, layers: [root] }, operations).document.layers
+  const [fixed] = applyOperations({ version: formatVersion, layers: [root] }, operations).document.layers
   assert(fixed)
   return only(await check(fixed), rule)
 }
@@ -113,6 +113,17 @@ test('low-contrast: WCAG AA on the fill below, with large text at 3:1 and text o
   const findings = await check(root)
   assert.deepEqual(only(findings, 'low-contrast'), [id('Hint'), id('Promo')].sort())
   assert.match(findings.find(f => f.layerId === id('Promo'))?.message ?? '', /"Backdrop"/)
+  assert.deepEqual(await applyFixes(root, findings, 'low-contrast'), [])
+})
+
+test('low-contrast: each styled run is checked with its own color and weight, and the fix recolors that run', async () => {
+  const { root, id } = build({ kind: 'frame', name: 'Card', w: 480, h: 200, fill: '#ffffff', children: [
+    { kind: 'text', name: 'Terms', x: 20, y: 20, fontSize: 16, color: '#202025', runs: [{ text: 'Read the ' }, { text: 'faint terms', color: '#b0b0b0' }, { text: ' today' }] },
+    { kind: 'text', name: 'Readable', x: 20, y: 80, fontSize: 16, color: '#202025', runs: [{ text: 'Plain ' }, { text: 'link', color: '#1f4fd1' }] },
+  ] })
+  const findings = await check(root)
+  assert.deepEqual(only(findings, 'low-contrast'), [id('Terms')])
+  assert.match(findings.find(f => f.rule === 'low-contrast')?.message ?? '', /^"faint terms" has contrast/)
   assert.deepEqual(await applyFixes(root, findings, 'low-contrast'), [])
 })
 

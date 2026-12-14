@@ -72,10 +72,10 @@ function suggestedName(layer: Layer, parent: Frame | undefined) {
 }
 
 export function checkLayers(root: Layer, scopeId: string, measured: Measured): Finding[] {
-  const index = indexDesign({ version: 1, layers: [root] })
+  const index = indexDesign({ layers: [root] })
   const scope = index.get(scopeId)
   if (!scope) throw new Error('Layer not found. Read get_tree for current IDs.')
-  const inScope = new Set(indexDesign({ version: 1, layers: [scope.layer] }).keys())
+  const inScope = new Set(indexDesign({ layers: [scope.layer] }).keys())
   const order = [...index.values()]
   const findings: Finding[] = []
   const flagged = new Map<string, Set<Rule>>()
@@ -174,21 +174,30 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
       if (backgrounds) {
         const opacity = alpha(entry)
         const ratio = (color: Rgb) => Math.min(...(backgrounds ?? []).map(bg => contrast(mix(bg, color, opacity), bg)))
-        const large = layer.fontSize >= 24 || (layer.fontSize >= 18.66 && layer.weight >= 700)
-        const needed = large ? 3 : 4.5
-        const actual = ratio(rgb(layer.color))
-        if (actual < needed) {
+        const ranges = (layer.runs ?? [{ text: layer.text }]).filter(run => run.text.trim()).map(run => {
+          const weight = run.weight ?? layer.weight
+          const large = layer.fontSize >= 24 || (layer.fontSize >= 18.66 && weight >= 700)
+          const needed = large ? 3 : 4.5
+          const color = run.color ?? layer.color
+          return { run, color, large, needed, actual: ratio(rgb(color)) }
+        })
+        const worst = ranges.filter(range => range.actual < range.needed).sort((a, b) => a.actual / a.needed - b.actual / b.needed)[0]
+        if (worst) {
+          const { run, color: current, large, needed, actual } = worst
           const average = luminance(backgrounds.reduce((sum, c) => mix(sum, c, 1 / backgrounds!.length), backgrounds[0] ?? [255, 255, 255]))
           const target: Rgb = average > .179 ? [0, 0, 0] : [255, 255, 255]
           let fix: Operation | undefined
           for (let step = 1; step <= 20; step++) {
-            const color = mix(rgb(layer.color), target, step / 20)
-            if (ratio(color) >= needed) {
-              fix = update(layer.id, { color: hex(color) })
+            const color = hex(mix(rgb(current), target, step / 20))
+            if (ratio(rgb(color)) >= needed) {
+              fix = run.color && layer.runs
+                ? update(layer.id, { runs: layer.runs.map(item => item.color === run.color ? { ...item, color } : item) })
+                : update(layer.id, { color })
               break
             }
           }
-          report(entry, 'low-contrast', `Contrast is ${actual.toFixed(2)}:1 on ${backdrop}; ${large ? 'large' : 'body'} text needs ${needed}:1.`, fix)
+          const where = run.color && layer.runs ? `"${run.text.trim().slice(0, 40)}" has contrast` : 'Contrast is'
+          report(entry, 'low-contrast', `${where} ${actual.toFixed(2)}:1 on ${backdrop}; ${large ? 'large' : 'body'} text needs ${needed}:1.`, fix)
         }
       }
     }

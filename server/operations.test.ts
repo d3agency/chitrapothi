@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { z } from 'zod'
-import { indexDesign, maxDepth, newFrame, newRect, newText, parseDesign, type Design } from '../src/model.ts'
+import { formatVersion, indexDesign, maxDepth, newFrame, newRect, newText, parseDesign, type Design } from '../src/model.ts'
 import { fontFamilies } from '../src/fonts.ts'
 import { applyOperations, buildLayers, operationsSchema, type OperationWarning } from './operations.ts'
 
@@ -61,7 +61,7 @@ test('invalid or misplaced properties are errors, even inside children or effect
     { op: 'update', id, props: { shadow: { ...shadow, typo: 1 } } },
     { op: 'update', id, props: { text: 'Okay', typo: 1 } }, { op: 'update', id, props: { radius: 10 } },
     { op: 'update', id, props: { align: 'end' } }, { op: 'insert', layers: [] },
-  ]) assert.throws(() => edit({ version: 1, layers: [title] }, [op]))
+  ]) assert.throws(() => edit({ version: formatVersion, layers: [title] }, [op]))
 })
 
 test('ordered inserts, updates and replacement preserve siblings and report generated IDs in tree order', () => {
@@ -69,7 +69,7 @@ test('ordered inserts, updates and replacement preserve siblings and report gene
   const before = newRect()
   const after = newText('Before')
   card.children = [before, after]
-  const original: Design = { version: 1, layers: [card] }
+  const original: Design = { version: formatVersion, layers: [card] }
   const { document, created, changed } = edit(original, [
     { op: 'insert', parentId: card.id, index: 1, layers: [{ kind: 'frame', children: [{ kind: 'text', text: 'Hi' }] }] },
     { op: 'update', id: after.id, props: { text: 'After', align: 'right', shadow } },
@@ -91,7 +91,7 @@ test('move reorders after removal, changes parent, and supports moving back to t
   const a = newRect()
   const b = newRect()
   const group = newFrame()
-  const { document } = edit({ version: 1, layers: [a, group, b] }, [
+  const { document } = edit({ version: formatVersion, layers: [a, group, b] }, [
     { op: 'move', id: a.id, parentId: group.id, x: 12, y: 42 },
     { op: 'move', id: b.id, parentId: group.id },
     { op: 'move', id: a.id, index: 1 },
@@ -104,10 +104,10 @@ test('move reorders after removal, changes parent, and supports moving back to t
 test('duplicates are independent subtrees with fresh IDs; delete removes the whole original', () => {
   const group = newFrame()
   group.children.push(newText('Title'))
-  const canvas = edit({ version: 1, layers: [group] }, [{ op: 'duplicate', id: group.id }])
+  const canvas = edit({ version: formatVersion, layers: [group] }, [{ op: 'duplicate', id: group.id }])
   const adjacent = canvas.document.layers[1]
   assert(adjacent && adjacent.x > group.x + group.w && adjacent.y === group.y)
-  const { document, created, changed } = edit({ version: 1, layers: [group] }, [
+  const { document, created, changed } = edit({ version: formatVersion, layers: [group] }, [
     { op: 'duplicate', id: group.id, x: 500, y: 0 },
     { op: 'delete', id: group.id },
   ])
@@ -126,7 +126,7 @@ test('a failed operation rolls back earlier edits and moves cannot create cycles
   const child = newFrame()
   const title = newText()
   group.children = [child]
-  const design: Design = { version: 1, layers: [group, title] }
+  const design: Design = { version: formatVersion, layers: [group, title] }
   const before = structuredClone(design)
   for (const op of [
     { op: 'move', id: group.id, parentId: child.id },
@@ -147,7 +147,7 @@ test('an ancestor lock blocks changes to descendants and destinations until expl
   const outside = newRect()
   card.children.push(child)
   card.locked = true
-  const original: Design = { version: 1, layers: [card, outside] }
+  const original: Design = { version: formatVersion, layers: [card, outside] }
   for (const op of [
     { op: 'update', id: card.id, props: { locked: false, x: 1 } },
     { op: 'update', id: child.id, props: { locked: false } },
@@ -172,7 +172,7 @@ test('align and distribute fixed-size siblings without changing stacking order',
   const b = { ...newRect(), w: 20, h: 6, x: 80, y: 0 }
   const c = { ...newRect(), w: 15, h: 10, x: 120, y: 10 }
   const ids = [c.id, a.id, b.id]
-  const { document } = edit({ version: 1, layers: [a, b, c] }, [
+  const { document } = edit({ version: formatVersion, layers: [a, b, c] }, [
     { op: 'align', ids, align: 'bottom' }, { op: 'distribute', ids, axis: 'x' },
   ])
   assert.deepEqual(document.layers.map(layer => [layer.id, layer.x, layer.y]), [
@@ -184,7 +184,7 @@ test('nesting, cyclic inputs, operation counts and total new layers are bounded'
   let nested: unknown = { kind: 'rect' }
   for (let i = 0; i < maxDepth; i++) nested = { kind: 'frame', children: [nested] }
   const outer = newFrame()
-  assert.throws(() => edit({ version: 1, layers: [outer] }, [
+  assert.throws(() => edit({ version: formatVersion, layers: [outer] }, [
     { op: 'insert', parentId: outer.id, layers: [nested] },
   ]), /nested frames/)
   const cyclic: unknown[] = []
@@ -193,7 +193,7 @@ test('nesting, cyclic inputs, operation counts and total new layers are bounded'
   assert.throws(() => operationsSchema.parse(Array(101).fill({ op: 'delete', id: outer.id })))
   const group = newFrame()
   group.children = Array.from({ length: 500 }, () => newRect())
-  assert.throws(() => edit({ version: 1, layers: [group] }, [
+  assert.throws(() => edit({ version: formatVersion, layers: [group] }, [
     { op: 'duplicate', id: group.id }, { op: 'duplicate', id: group.id },
   ]), /new layers/)
   const text = 'x'.repeat(50000)
@@ -216,7 +216,7 @@ test('decoration fields build, update and clear with null', () => {
   const [layer] = buildLayers([{ kind: 'text', text: 'Link', ...style }])
   assert(layer?.kind === 'text')
   assert.partialDeepStrictEqual(layer, style)
-  const document: Design = { version: 1, layers: [layer] }
+  const document: Design = { version: formatVersion, layers: [layer] }
   const props = { decorationStyle: null, decorationColor: null, decorationThickness: null, underlineOffset: null }
   const [cleared] = edit(document, [{ op: 'update', id: layer.id, props }]).document.layers
   assert(cleared?.kind === 'text')
@@ -232,7 +232,7 @@ test('italic, textTransform and maxLines build, update and clear', () => {
   const [layer] = buildLayers([{ kind: 'text', text: 'Label', italic: true, textTransform: 'uppercase', maxLines: 2 }])
   assert(layer?.kind === 'text')
   assert.partialDeepStrictEqual(layer, { italic: true, textTransform: 'uppercase', maxLines: 2 })
-  const document: Design = { version: 1, layers: [layer] }
+  const document: Design = { version: formatVersion, layers: [layer] }
   const [updated] = edit(document, [{ op: 'update', id: layer.id, props: { italic: false, textTransform: 'none', maxLines: null } }]).document.layers
   assert(updated?.kind === 'text')
   assert.equal(updated.italic, false)
@@ -249,11 +249,46 @@ test('weights clamp to the font range on insert, update and font changes, with w
   assert(layer?.kind === 'text')
   assert.equal(layer.weight, 700)
   assert.deepEqual(warnings.map(warning => [warning.layerId, warning.value, warning.message]), [[layer.id, 900, "Weight 900 is outside Lora's 400-700 range; using 700."]])
-  const document: Design = { version: 1, layers: [{ ...layer, font: 'Inter', weight: 300 }] }
+  const document: Design = { version: formatVersion, layers: [{ ...layer, font: 'Inter', weight: 300 }] }
   const changed = edit(document, [{ op: 'update', id: layer.id, props: { font: 'Playfair Display' } }])
   assert.equal(changed.document.layers[0]?.kind === 'text' && changed.document.layers[0].weight, 400)
   assert.deepEqual(changed.warnings.map(warning => warning.message), ["Weight 300 is outside Playfair Display's 400-900 range; using 400."])
   const fine = edit(document, [{ op: 'update', id: layer.id, props: { weight: 800 } }, { op: 'insert', layers: [{ kind: 'text', font: 'DM Sans', weight: 1000 }] }])
   assert.deepEqual(fine.warnings, [])
   assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props: { weight: 1001 } }]))
+})
+
+test('runs build from runs alone, keep their styles when text changes, and clear with null', () => {
+  const runs = [{ text: 'Read the ' }, { text: 'terms', weight: 700, href: 'https://example.com/terms' }, { text: ' now' }]
+  const [layer] = buildLayers([{ kind: 'text', runs }])
+  assert(layer?.kind === 'text')
+  assert.equal(layer.text, 'Read the terms now')
+  assert.deepEqual(layer.runs, runs)
+  const document: Design = { version: formatVersion, layers: [layer] }
+  const [retyped] = edit(document, [{ op: 'update', id: layer.id, props: { text: 'Read the terms today' } }]).document.layers
+  assert(retyped?.kind === 'text')
+  assert.deepEqual(retyped.runs, [{ text: 'Read the ' }, { text: 'terms', weight: 700, href: 'https://example.com/terms' }, { text: ' today' }])
+  const [restyled] = edit(document, [{ op: 'update', id: layer.id, props: { runs: [{ text: 'Read ' }, { text: 'the terms now', italic: true }] } }]).document.layers
+  assert(restyled?.kind === 'text')
+  assert.equal(restyled.text, 'Read the terms now')
+  assert.deepEqual(restyled.runs?.map(run => run.italic), [undefined, true])
+  const [plain] = edit(document, [{ op: 'update', id: layer.id, props: { runs: null } }]).document.layers
+  assert(plain?.kind === 'text')
+  assert.equal(plain.runs, undefined)
+  assert.equal(plain.text, 'Read the terms now')
+  const [merged] = buildLayers([{ kind: 'text', text: 'Same', runs: [{ text: 'Sa', weight: 400 }, { text: 'me' }] }])
+  assert(merged?.kind === 'text')
+  assert.equal(merged.runs, undefined)
+  for (const props of [{ text: 'Other', runs }, { runs: [] }, { runs: [{ text: '' }] }, { runs: [{ text: 'x', href: 'javascript:alert(1)' }] }, { runs: [{ text: 'x', font: 'Comic Sans' }] }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
+  }
+  assert.throws(() => parseDesign({ version: formatVersion, layers: [{ ...layer, text: 'Different' }] }), /join/)
+})
+
+test('run weights clamp to the run font range with a warning', () => {
+  const warnings: OperationWarning[] = []
+  const [layer] = buildLayers([{ kind: 'text', runs: [{ text: 'Serif ', font: 'Lora', weight: 900 }, { text: 'sans', weight: 900 }] }], warnings)
+  assert(layer?.kind === 'text')
+  assert.deepEqual(layer.runs?.map(run => run.weight), [700, 900])
+  assert.deepEqual(warnings.map(warning => warning.message), ["Weight 900 is outside Lora's 400-700 range; using 700."])
 })
