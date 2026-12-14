@@ -59,7 +59,8 @@ A read-only client sees only the read and look tools. A failed batch changes not
 
 `npm test` builds the app and runs three suites:
 
-- `server/*.test.ts` runs 22 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, and `operations.test.ts` covers batch edits and rollback.
+- `server/*.test.ts` runs 30 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, and `examples.test.ts` checks that every example is registered, parses, stays within its size budget, and ships its assets.
+- `checks/examples.spec.ts` runs 2 Chrome tests per example. One renders the example and compares it with its stored preview; under 0.1% of pixels may differ. The other opens the example on the canvas, exports every artboard as a ZIP, and checks that every layer has the same bounds offline, to within half a pixel.
 - `checks/studio.spec.ts` runs 13 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, underline and strikethrough styles, inspector live preview, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
 - `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
 
