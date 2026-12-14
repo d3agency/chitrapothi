@@ -1316,8 +1316,7 @@ test('select a word on canvas, Cmd+B bolds only that word, and undo reverts it i
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 
-test('panning and zooming a file with 80 artboards and 16,000 layers runs little script per frame', async ({ studio: page }) => {
-  test.setTimeout(60_000)
+async function openLargeFile(page: Page) {
   const layers = Array.from({ length: 80 }, (_, i) => {
     const board = { ...newFrame(`Page ${i + 1}`), layout: 'column' as const, x: i * 1560, w: 1440, h: 2400, padding: 24, gap: 12 }
     board.children = Array.from({ length: 40 }, (_, j) => {
@@ -1336,14 +1335,12 @@ test('panning and zooming a file with 80 artboards and 16,000 layers runs little
     return (await response.json()).id
   }, { version: formatVersion, layers })
   await page.goto(`${origin}/#file/${id}`)
-  const plane = page.locator('.plane')
-  await expect(plane.locator('[data-id]')).toHaveCount(16080)
+  await expect(page.locator('.plane [data-id]')).toHaveCount(16080)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Performance.enable')
-  const scriptSeconds = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration')?.value ?? 0
-  const frames = 30
-  const scriptPerFrame = async (zoom: boolean) => {
-    const start = await scriptSeconds()
+  const metric = async (name: string) => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === name)?.value ?? 0
+  return async function wheel(zoom: boolean, frames = 30) {
+    const [script, layouts] = [await metric('ScriptDuration'), await metric('LayoutCount')]
     await page.evaluate(async ([zoom, frames]) => {
       const stage = document.querySelector('.stage')
       if (!stage) throw new Error('Missing canvas')
@@ -1355,14 +1352,58 @@ test('panning and zooming a file with 80 artboards and 16,000 layers runs little
       }
       await new Promise(done => requestAnimationFrame(done))
     }, [zoom, frames] as const)
-    return (await scriptSeconds() - start) * 1000 / frames
+    return { scriptPerFrame: (await metric('ScriptDuration') - script) * 1000 / frames, layouts: await metric('LayoutCount') - layouts }
   }
+}
+
+test('panning and zooming a file with 80 artboards and 16,000 layers runs little script per frame', async ({ studio: page }) => {
+  test.setTimeout(60_000)
+  const wheel = await openLargeFile(page)
+  const plane = page.locator('.plane')
   const before = await plane.getAttribute('style')
-  expect(await scriptPerFrame(false)).toBeLessThan(25)
+  expect((await wheel(false)).scriptPerFrame).toBeLessThan(25)
   const panned = await plane.getAttribute('style')
   expect(panned).not.toEqual(before)
-  expect(await scriptPerFrame(true)).toBeLessThan(25)
+  expect((await wheel(true)).scriptPerFrame).toBeLessThan(25)
   expect(await plane.getAttribute('style')).not.toEqual(panned)
+})
+
+test('with a frame selected on the canvas or in the layer panel, panning only moves the camera', async ({ studio: page }) => {
+  test.setTimeout(60_000)
+  const wheel = await openLargeFile(page)
+  const studio = page.locator('.studio')
+  await studio.evaluate(root => {
+    const changed: string[] = []
+    const camera = (node: Node) => node instanceof HTMLElement && node.matches('.stage, .plane, .ghosts, .overlay')
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'attributes' && record.attributeName === 'style' && camera(record.target)) continue
+        const node = record.target instanceof Element ? record.target : record.target.parentElement
+        if (node?.closest('.ws-status')) continue
+        changed.push(`${record.type} ${record.attributeName ?? ''} on ${node?.className || node?.tagName}`)
+      }
+    }).observe(root, { subtree: true, attributes: true, childList: true, characterData: true })
+    Object.assign(window, { changed })
+  })
+  const changes = () => page.evaluate(() => (window as unknown as { changed: string[] }).changed.splice(0))
+  await page.getByTitle('Fit selection (Shift+2)').click()
+  for (const select of [
+    () => page.locator('.frame-label').filter({ hasText: /^Page 1$/ }).click(),
+    () => page.locator('.tree .layer-name').filter({ hasText: /^Card 3$/ }).first().click(),
+  ]) {
+    await select()
+    await expect(page.locator('.selection .handle')).toHaveCount(8)
+    await page.waitForTimeout(300)
+    await changes()
+    const { scriptPerFrame, layouts } = await wheel(false)
+    expect(await changes()).toEqual([])
+    expect(scriptPerFrame).toBeLessThan(25)
+    expect(layouts).toBeLessThan(5)
+  }
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  for (let i = 0; i < 6; i++) await wheel(true, 40)
+  await expect(page.getByTitle('Actual size')).toHaveText('800%')
 })
 
 test('the layer tree unfolds to a canvas selection, folds, and dims and locks descendants', async ({ studio: page }) => {

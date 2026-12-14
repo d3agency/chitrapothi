@@ -1,7 +1,7 @@
-import { duplicate, indexDesign, maxDepth, reuse, type Design, type Entry, type Layer } from './model'
+import { draft, duplicate, indexDesign, maxDepth, reuse, type Design, type Draft, type Entry, type Layer } from './model.ts'
 
 export type Snapshot = { document: Design; selection: string[] }
-type Change = (entries: Map<string, Entry>, design: Design) => string[] | void
+type Change = (entries: Draft['entries'], design: Design) => string[] | void
 
 export class Session {
   current: Snapshot
@@ -49,20 +49,22 @@ export class Session {
 
   receive(steps: Design[], selection?: string[]) {
     for (const step of steps) {
-      const document = reuse(step, this.current.document)
+      const document = reuse(step, this.current.document, this.entries)
       if (!this.readOnly) {
         this.past.push(this.current)
         if (this.past.length > 80) this.past.shift()
         this.future.length = 0
       }
-      const index = indexDesign(document)
-      const ids = this.current.selection.filter(id => index.has(id))
-      const parent = index.get(ids[0] ?? '')?.parent
-      this.current = { document, selection: ids.filter(id => index.get(id)?.parent === parent) }
-      this.entries = index
+      this.entries = indexDesign(document)
+      this.current = { document, selection: this.siblings(this.current.selection) }
     }
-    if (selection) this.current = { ...this.current, selection: selection.filter(id => this.entries.has(id)) }
+    if (selection) this.current = { ...this.current, selection: this.siblings(selection) }
     this.update()
+  }
+
+  private siblings(ids: string[]) {
+    const first = ids.map(id => this.entries.get(id)).find(entry => entry)
+    return [...new Set(ids)].filter(id => this.entries.get(id)?.siblings === first?.siblings && first)
   }
 
   commit(before: Snapshot) {
@@ -85,11 +87,18 @@ export class Session {
   change(action: Change, start?: Snapshot) {
     if (this.readOnly) return
     const before = start ?? this.current
-    const document = structuredClone(before.document)
-    const entries = indexDesign(document)
-    const selection = action(entries, document) ?? before.selection
-    this.preview({ document: reuse(document, before.document), selection })
+    const index = this.index(before.document)
+    const { design, entries } = draft(before.document, index)
+    const selection = action(entries, design) ?? before.selection
+    this.preview({ document: reuse(design, before.document, index), selection })
     if (!start) this.commit(before)
+  }
+
+  private held?: { document: Design; entries: Map<string, Entry> }
+  private index(document: Design) {
+    if (document === this.current.document) return this.entries
+    if (this.held?.document !== document) this.held = { document, entries: indexDesign(document) }
+    return this.held.entries
   }
 
   modify(action: (layer: Layer) => void, start?: Snapshot) {

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
+import type { SetCamera, ZoomAt } from './camera'
+import { flushSync } from 'react-dom'
 import { newFrame, newIcon, newRect, newText } from './model'
 import { Session } from './session'
 import { LayerView, type Content } from './layers'
@@ -11,11 +13,11 @@ type Props = {
   session: Session
   plane: React.RefObject<HTMLDivElement | null>
   camera: Camera
-  setCamera: (camera: Camera) => void
+  setCamera: SetCamera
   tool: Tool
   setTool: (tool: Tool) => void
   space: boolean
-  zoomAt: (zoom: number, point: Point) => void
+  zoomAt: ZoomAt
   upload: (file: File, location?: Point) => void
   menu: (id: string, at: Point) => void
   onComment?: (anchor: Anchor) => void
@@ -33,6 +35,8 @@ const pointer = (e: Pointer): Pointer => ({ clientX: e.clientX, clientY: e.clien
 
 export function Stage({ session, plane, camera, setCamera, tool, setTool, space, zoomAt, upload, menu, onComment, children }: Props) {
   const { zoom } = camera
+  const scale = useRef(zoom)
+  scale.current = zoom
   const [editing, setEditing] = useState<string>()
   const [hint, setHint] = useState<Hint>(noHint)
   const [draft, setDraft] = useState<Box>()
@@ -49,10 +53,14 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
   useLayoutEffect(() => { drag.current?.paint?.() })
 
   useLayoutEffect(() => {
+    if (editing && session.entries.get(editing)?.layer.kind !== 'text') setEditing(undefined)
+  }, [session, editing, design])
+
+  useLayoutEffect(() => {
     const root = plane.current
     if (!root) return
     const measure = () => {
-      const boxes = selection.flatMap(id => planeBox(id, root, zoom) ?? [])
+      const boxes = selection.flatMap(id => planeBox(id, root, scale.current) ?? [])
       const next = boxes.length ? bounds(boxes) : undefined
       setBox(prev => same(prev, next) ? prev : next)
     }
@@ -64,23 +72,24 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       if (node && node.parentElement !== root) observer.observe(node)
     }
     return () => observer.disconnect()
-  }, [plane, selection, design, zoom, editing])
+  }, [plane, selection, design, editing])
 
   useEffect(() => {
     const el = area.current
     if (!el) return
     const wheel = (event: WheelEvent) => {
       event.preventDefault()
-      if (event.ctrlKey || event.metaKey) {
-        const rect = el.getBoundingClientRect()
-        zoomAt(zoom * Math.exp(-event.deltaY / 180), { x: event.clientX - rect.x, y: event.clientY - rect.y })
-      } else {
-        setCamera({ ...camera, x: camera.x - event.deltaX, y: camera.y - event.deltaY })
-      }
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientHeight : 1
+      const dx = event.deltaX * unit, dy = event.deltaY * unit
+      const rect = el.getBoundingClientRect()
+      flushSync(() => {
+        if (event.ctrlKey || event.metaKey) zoomAt(current => current * Math.exp(-dy / 180), { x: event.clientX - rect.x, y: event.clientY - rect.y })
+        else setCamera(current => ({ ...current, x: current.x - dx, y: current.y - dy }))
+      })
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [camera, zoom, setCamera, zoomAt])
+  }, [setCamera, zoomAt])
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -112,7 +121,7 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     frame.current = 0
     const next = queued.current
     queued.current = null
-    if (next) drag.current?.move(next)
+    if (next) flushSync(() => drag.current?.move(next))
   }
 
   const point = (event: { clientX: number; clientY: number }) => {
@@ -284,6 +293,12 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     left: camera.x + rect.x * zoom, top: camera.y + rect.y * zoom,
     width: rect.w * zoom, height: rect.h * zoom,
   })
+  const shift = { transform: `translate(${camera.x}px,${camera.y}px)` }
+  const editPath = useMemo(() => {
+    const path: string[] = []
+    for (let entry = editing ? session.entries.get(editing) : undefined; entry; entry = entry.parent && session.entries.get(entry.parent.id)) path.unshift(entry.layer.id)
+    return path.length ? path : undefined
+  }, [session, editing, design])
   return <div ref={area} className="stage" data-tool={space ? 'pan' : tool} aria-label="Canvas"
     style={{ backgroundPosition: `${camera.x}px ${camera.y}px` }}
     onPointerDown={start} onPointerMove={e => { if (drag.current) queue(pointer(e)) }}
@@ -310,22 +325,26 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       if (layer && layer.kind === 'frame') session.select(layer.children.find(child => !child.hidden)?.id ?? layer.id)
     }}>
     <div className="plane" ref={plane} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}>
-      {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editing} finish={onFinish}/>)}
+      {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editPath?.[0] === layer.id ? editPath : undefined} finish={onFinish}/>)}
     </div>
     <div className="ghosts" ref={ghosts} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}/>
     {!design.layers.length && <div className="empty">Draw a frame with <kbd>F</kbd> to get started</div>}
-    {design.layers.map(layer => layer.kind === 'frame' && !layer.hidden &&
-      <span className="frame-label" key={layer.id} data-frame={layer.id}
-        style={{ left: camera.x + layer.x * zoom, top: camera.y + layer.y * zoom - 23 }}>{layer.name}</span>)}
+    <div className="overlay" style={shift}>
+      {design.layers.map(layer => layer.kind === 'frame' && !layer.hidden &&
+        <span className="frame-label" key={layer.id} data-frame={layer.id}
+          style={{ translate: `${layer.x * zoom}px ${layer.y * zoom - 23}px` }}>{layer.name}</span>)}
+    </div>
     {hint.target && <div className="drop-target" style={marker(hint.target)}/>}
     {hint.slots.map((slot, i) => <div key={i} className="slot" style={marker(slot)}/>)}
     {hint.guides.map(g => <div key={g.axis} className={`guide ${g.axis}`}
       style={g.axis === 'x' ? { left: camera.x + g.at * zoom } : { top: camera.y + g.at * zoom }}/>)}
     {draft && <div className="selection draft" style={marker(draft)}/>}
-    {shown && !editing && <div className="selection" style={marker(shown)}>
-      {session.editable && tool === 'select' && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir =>
-        <span key={dir} data-handle={dir} className={`handle ${dir}`} style={{ cursor: `${dir}-resize` }}/>)}
-      <span className="dimensions">{Math.round(shown.w)} × {Math.round(shown.h)}</span>
+    {shown && !editing && <div className="overlay" style={shift}>
+      <div className="selection" style={{ left: shown.x * zoom, top: shown.y * zoom, width: shown.w * zoom, height: shown.h * zoom }}>
+        {session.editable && tool === 'select' && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir =>
+          <span key={dir} data-handle={dir} className={`handle ${dir}`} style={{ cursor: `${dir}-resize` }}/>)}
+        <span className="dimensions">{Math.round(shown.w)} × {Math.round(shown.h)}</span>
+      </div>
     </div>}
     {children}
   </div>

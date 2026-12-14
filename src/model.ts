@@ -224,22 +224,69 @@ export function indexDesign(design: Pick<Design, 'layers'>) {
   return result
 }
 
-export function reuse(next: Design, previous: Design): Design {
-  const layers = reuseLayers(next.layers, previous.layers)
+function copyLayer(layer: Layer): Layer {
+  if (layer.kind !== 'frame') return structuredClone(layer)
+  const { children, ...fields } = layer
+  return { ...structuredClone(fields), children: [...children] }
+}
+
+export type Draft = { design: Design; entries: { get(id: string): Entry | undefined } }
+
+export function draft(design: Design, index: Map<string, Entry>): Draft {
+  const layers = [...design.layers]
+  const owned = new Map<string, Layer>()
+  function own(layer: Layer, container: Layer[]) {
+    const known = owned.get(layer.id)
+    if (known) return known
+    const copy = copyLayer(layer)
+    owned.set(layer.id, copy)
+    const at = container.indexOf(layer)
+    if (at >= 0) container[at] = copy
+    return copy
+  }
+  function ownAll(layer: Layer) {
+    if (layer.kind === 'frame') for (const child of layer.children) ownAll(own(child, layer.children))
+  }
+  return {
+    design: { ...design, layers },
+    entries: {
+      get(id) {
+        const entry = index.get(id)
+        if (!entry) return
+        const path: Layer[] = []
+        for (let at: Entry | undefined = entry; at; at = at.parent && index.get(at.parent.id)) path.unshift(at.layer)
+        let parent: Frame | undefined
+        let layer: Layer | undefined
+        for (const item of path) {
+          layer = own(item, parent ? parent.children : layers)
+          if (item !== entry.layer && layer.kind === 'frame') parent = layer
+        }
+        if (!layer) return
+        ownAll(layer)
+        return { ...entry, layer, parent, siblings: parent ? parent.children : layers }
+      },
+    },
+  }
+}
+
+export function reuse(next: Design, previous: Design, known?: Map<string, Entry>): Design {
+  const layers = reuseLayers(next.layers, previous.layers, known)
   return layers === previous.layers ? previous : { ...next, layers }
 }
 
-function reuseLayers(next: Layer[], previous: Layer[]): Layer[] {
+function reuseLayers(next: Layer[], previous: Layer[], known?: Map<string, Entry>): Layer[] {
   let before: Map<string, Layer> | undefined
   const layers = next.map((layer, i) => {
-    const old = previous[i]?.id === layer.id ? previous[i] : (before ??= new Map(previous.map(item => [item.id, item]))).get(layer.id)
-    return old ? reuseLayer(layer, old) : layer
+    const old = previous[i]?.id === layer.id ? previous[i]
+      : (before ??= new Map(previous.map(item => [item.id, item]))).get(layer.id) ?? known?.get(layer.id)?.layer
+    return old ? reuseLayer(layer, old, known) : layer
   })
   return layers.length === previous.length && layers.every((layer, i) => layer === previous[i]) ? previous : layers
 }
 
-function reuseLayer(next: Layer, previous: Layer): Layer {
-  if (next.kind === 'frame' && previous.kind === 'frame') next.children = reuseLayers(next.children, previous.children)
+function reuseLayer(next: Layer, previous: Layer, known?: Map<string, Entry>): Layer {
+  if (next === previous) return previous
+  if (next.kind === 'frame' && previous.kind === 'frame') next.children = reuseLayers(next.children, previous.children, known)
   const a: Record<string, unknown> = next
   const b: Record<string, unknown> = previous
   for (const key in a) {

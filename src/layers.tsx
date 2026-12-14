@@ -76,7 +76,7 @@ type Props = {
   layer: Layer
   parent?: Frame
   root?: boolean
-  editing?: string
+  editing?: string[]
   finish?: (value: Content) => void
 }
 
@@ -214,7 +214,7 @@ export const LayerView = memo(LayerNode)
 
 function LayerNode({ layer, parent, root = false, editing, finish }: Props) {
   const assets = useContext(AssetBase)
-  const edit = editing === layer.id
+  const edit = editing?.at(-1) === layer.id
   if (layer.hidden) return null
   const css = style(layer, parent, root)
   if (layer.kind === 'image') {
@@ -233,7 +233,7 @@ function LayerNode({ layer, parent, root = false, editing, finish }: Props) {
   }
   return <div style={css} data-id={layer.id}>
     {layer.kind === 'frame' && layer.children.map(child =>
-      <LayerView key={child.id} layer={child} parent={layer} editing={editing} finish={finish}/>
+      <LayerView key={child.id} layer={child} parent={layer} editing={editing?.includes(child.id) ? editing : undefined} finish={finish}/>
     )}
   </div>
 }

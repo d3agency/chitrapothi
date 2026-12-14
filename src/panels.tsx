@@ -8,7 +8,13 @@ import { bounds, free, origin, planeBox, type Axis, type Point } from './geometr
 import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, textTransforms, sideKeys, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
-type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
+type InspectorProps = {
+  session: Session
+  current: Snapshot
+  plane: React.RefObject<HTMLDivElement | null>
+  zoom: () => number
+  replaceImage: () => void
+}
 const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image, icon: Shapes }
 
 type TreeProps = {
@@ -92,7 +98,7 @@ export const Tree = memo(function Tree({ session, current, plane, zoom, menu }: 
   return <aside className="tree">
     <div className="panel-heading">Layers <Layers/></div>
     <div className="tree-content" onDrop={e => tree.drop(e)} onDragOver={e => e.preventDefault()}>
-      {current.document.layers.map(layer => <Row key={layer.id} layer={layer} depth={0} hidden={false} locked={false}
+      {current.document.layers.map(layer => <LayerRow key={layer.id} layer={layer} depth={0} hidden={false} locked={false}
         selection={holds(session, current.selection, layer.id) ? current.selection : none} renaming={renaming} tree={tree}/>)}
     </div>
     <div className="tip">Drag a layer onto a frame to nest it. Drop below the list to move it out.</div>
@@ -109,7 +115,9 @@ type RowProps = {
   tree: TreeActions
 }
 
-const Row = memo(function Row({ layer, depth, hidden: hiddenAbove, locked: parentLocked, selection, renaming, tree }: RowProps) {
+const LayerRow = memo(Row)
+
+function Row({ layer, depth, hidden: hiddenAbove, locked: parentLocked, selection, renaming, tree }: RowProps) {
   const { session, folds, menu, drop } = tree
   const id = layer.id
   const closed = useSyncExternalStore(folds.subscribe, () => folds.has(id))
@@ -166,11 +174,11 @@ const Row = memo(function Row({ layer, depth, hidden: hiddenAbove, locked: paren
         <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>
       </>}
     </div>
-    {layer.kind === 'frame' && !closed && layer.children.map(child => <Row key={child.id} layer={child} depth={depth + 1}
+    {layer.kind === 'frame' && !closed && layer.children.map(child => <LayerRow key={child.id} layer={child} depth={depth + 1}
       hidden={hidden} locked={locked} selection={selection !== none && holds(session, selection, child.id) ? selection : none}
       renaming={renaming} tree={tree}/>)}
   </div>
-})
+}
 
 const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
@@ -478,7 +486,7 @@ function TextStyle({ layer, patch }: { layer: TextLayer; patch: (changes: Partia
   </>
 }
 
-export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & { replaceImage: () => void }) {
+export const Inspector = memo(function Inspector({ session, current, plane, zoom, replaceImage }: InspectorProps) {
   const [entry, ...rest] = session.selected
   const [measured, setMeasured] = useState<{ w: number; h: number }>()
   const pending = useRef<Snapshot | undefined>(undefined)
@@ -507,7 +515,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [entry?.layer.id, entry?.hidden, plane, session.current.document])
+  }, [entry?.layer.id, entry?.hidden, plane, current.document])
   if (!entry) return <aside><div className="panel-heading">Properties</div>
     <div className="tip">Select a layer to edit its properties.</div></aside>
   const { layer } = entry
@@ -517,11 +525,12 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
   function align(axis: Axis, fraction: number) {
     const root = plane.current
     if (!root) return
-    const rects = session.selected.flatMap(item => planeBox(item.layer.id, root, zoom) ?? [])
+    const scale = zoom()
+    const rects = session.selected.flatMap(item => planeBox(item.layer.id, root, scale) ?? [])
     const all = bounds(rects)
     const dim = axis === 'x' ? 'w' : 'h'
     session.modify(item => {
-      const rect = planeBox(item.id, root, zoom)
+      const rect = planeBox(item.id, root, scale)
       if (rect) item[axis] += Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction)
     })
   }
@@ -573,8 +582,9 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               onChange={layout => {
                 if (layout !== 'free' || !plane.current) return patch({ layout })
                 const root = plane.current
-                const local = origin(layer, root, zoom)
-                const rect = planeBox(layer.id, root, zoom)
+                const scale = zoom()
+                const local = origin(layer, root, scale)
+                const rect = planeBox(layer.id, root, scale)
                 session.modify(node => {
                   if (node.kind !== 'frame' || !rect) return
                   node.layout = 'free'
@@ -582,7 +592,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                   node.h = Math.round(rect.h)
                   node.width = node.height = 'fixed'
                   for (const child of node.children) {
-                    const childBox = planeBox(child.id, root, zoom)
+                    const childBox = planeBox(child.id, root, scale)
                     if (!childBox) continue
                     child.x = Math.round(childBox.x - local.x)
                     child.y = Math.round(childBox.y - local.y)
@@ -688,4 +698,4 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
         </>}
     </fieldset></Live.Provider>
   </aside>
-}
+})

@@ -1,5 +1,5 @@
 import { bounds, origin, planeBox, size, snap, type Box, type Guide } from './geometry'
-import { indexDesign, maxDepth, type Design, type Entry } from './model'
+import { indexDesign, maxDepth, type Design, type Draft, type Entry } from './model'
 import type { Session } from './session'
 
 export type Pointer = { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }
@@ -55,6 +55,7 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
   let moved = false
   let last = ''
   let frame: Frame | undefined
+  let fixed: Box[] | undefined
 
   function container(p: Pointer): Entry | undefined {
     if (pinned) return
@@ -66,7 +67,7 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
     }
   }
 
-  function place(entries: Map<string, Entry>, design: Design, plan: Plan) {
+  function place(entries: Draft['entries'], design: Design, plan: Plan) {
     const moving = ids.flatMap(id => entries.get(id) ?? [])
     const dest = plan.parent ? entries.get(plan.parent)?.layer : undefined
     const list = dest?.kind === 'frame' ? dest.children : design.layers
@@ -133,9 +134,14 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
       })
       if (next >= 0) index = next
     } else if (!p.altKey) {
-      const others = peers.flatMap(layer => planeBox(layer.id, root, zoom) ?? [])
-      const own = parent && planeBox(parent.id, root, zoom)
-      if (own) others.push(own)
+      const still = parent?.id === home
+      let others = still ? fixed : undefined
+      if (!others) {
+        others = peers.flatMap(layer => planeBox(layer.id, root, zoom) ?? [])
+        const own = parent && planeBox(parent.id, root, zoom)
+        if (own) others.push(own)
+        if (still) fixed = others
+      }
       const match = snap({ ...from, x: from.x + dx, y: from.y + dy }, others, zoom)
       guides = match.guides.filter(guide => guide.axis !== lock)
       if (lock !== 'x') dx += match.offset.x

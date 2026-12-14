@@ -246,13 +246,21 @@ export function Studio(options: EditorOptions) {
     }
   }
 
-  const panel = { session, plane, zoom }
-  const latest = useRef({ zoom, openMenu })
-  latest.current = { zoom, openMenu }
+  const latest = useRef({ zoom, openMenu, upload })
+  latest.current = { zoom, openMenu, upload }
   const [treeView] = useState(() => ({
     zoom: () => latest.current.zoom,
     menu: (id: string, at: Point) => latest.current.openMenu(id, at),
   }))
+  const [replaceImage] = useState(() => () => {
+    replacing.current = session.selected[0]?.layer.id
+    imageInput.current?.click()
+  })
+  const [imagePicker] = useState(() => <input type="file" hidden ref={imageInput} accept="image/png,image/jpeg,image/webp" onChange={e => {
+    const file = e.target.files?.[0]
+    if (file) void latest.current.upload(file)
+    e.target.value = ''
+  }}/>)
   const exported = menu ? targets.flatMap(layer => output(layer) ?? []) : []
   const [single] = exported.length === 1 ? exported : []
   const batch = `ZIP of ${exported.length}`
@@ -272,11 +280,7 @@ export function Studio(options: EditorOptions) {
           </button>)}
         <button title="Image" aria-label="Image" disabled={readOnly || busy}
           onClick={() => { replacing.current = undefined; imageInput.current?.click() }}><ImagePlus/></button>
-        <input type="file" hidden ref={imageInput} accept="image/png,image/jpeg,image/webp" onChange={e => {
-          const file = e.target.files?.[0]
-          if (file) void upload(file)
-          e.target.value = ''
-        }}/>
+        {imagePicker}
       </div>
       <div className="end">
         <button title="MCP connections" onClick={options.agents}><Plug/>MCP</button>
@@ -294,7 +298,7 @@ export function Studio(options: EditorOptions) {
     <main>
       <Tree session={session} current={session.current} plane={plane} {...treeView}/>
       <div className="viewport">
-        <Stage {...panel} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
+        <Stage session={session} plane={plane} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
           space={space} zoomAt={zoomAt} upload={upload} menu={openMenu} onComment={comments.start}>
           {commenting && <CommentOverlay comments={comments} plane={plane} camera={camera} setCamera={setCamera}
             design={session.current.document}/>}
@@ -307,10 +311,8 @@ export function Studio(options: EditorOptions) {
           <button title="Fit selection (Shift+2)" disabled={!selected} onClick={() => fit(true)}>Selection</button>
         </div>
       </div>
-      {commenting ? <CommentsPanel comments={comments}/> : <Inspector {...panel} replaceImage={() => {
-        replacing.current = selected?.layer.id
-        imageInput.current?.click()
-      }}/>}
+      {commenting ? <CommentsPanel comments={comments}/>
+        : <Inspector session={session} current={session.current} plane={plane} zoom={treeView.zoom} replaceImage={replaceImage}/>}
     </main>
     {exported.length > 0 && <>
       <div className="dismiss" onClick={() => setMenu(false)} onContextMenu={e => { e.preventDefault(); setMenu(false) }}/>
