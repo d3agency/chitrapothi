@@ -424,8 +424,10 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
   let again = false
   let pointerDown = false
   function busy() {
-    return pointerDown || !!running || latest !== saved ||
-      !!root.querySelector('input:focus,textarea:focus,select:focus,[contenteditable],.preview-overlay,.download-menu')
+    const active = document.hasFocus() ? document.activeElement : null
+    const typing = active instanceof HTMLElement && root.contains(active) && (active.matches('input,textarea,select') || active.isContentEditable)
+    const overlay = Array.from(root.querySelector('.studio')?.children ?? []).some(node => node.matches('.preview-overlay,.download-menu'))
+    return pointerDown || !!running || latest !== saved || typing || overlay
   }
   function syncEditor(): Promise<void> {
     if (presence) {

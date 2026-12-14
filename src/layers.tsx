@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import { iconComponent } from './icons'
 import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
@@ -210,7 +210,9 @@ function RichText({ layer }: { layer: Text }) {
     : <span key={index} style={runStyle(layer, run)}>{run.text}</span>)
 }
 
-export function LayerView({ layer, parent, root = false, editing, finish }: Props) {
+export const LayerView = memo(LayerNode)
+
+function LayerNode({ layer, parent, root = false, editing, finish }: Props) {
   const assets = useContext(AssetBase)
   const edit = editing === layer.id
   if (layer.hidden) return null
