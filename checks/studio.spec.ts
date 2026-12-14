@@ -537,7 +537,7 @@ test('underline and strikethrough styles round-trip from the inspector to canvas
   const exported = offline.getByText('$24')
   for (const [name, value] of Object.entries(expected)) await expect(exported).toHaveCSS(name, value)
   const imported = importHtml(await exported.evaluate(node => node.outerHTML))
-  expect(imported.warnings.filter(warning => /decoration|underline/.test(warning))).toEqual([])
+  expect(imported.warnings.filter(warning => /decoration|underline/.test(`${warning.property} ${warning.message}`))).toEqual([])
   const [wrapper] = imported.layers
   const layer = wrapper?.kind === 'frame' ? wrapper.children[0] : wrapper
   expect(layer).toMatchObject({
