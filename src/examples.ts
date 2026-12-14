@@ -1,3 +1,4 @@
+import designSystem from '../examples/design-system.json' with { type: 'json' }
 import pricingCard from '../examples/pricing-card.json' with { type: 'json' }
 import { indexDesign, parseDesign, type Design } from './model.ts'
 
@@ -14,10 +15,20 @@ export const examples: readonly Example[] = [
     description: 'A plan card for a design tool, with cover art, price, features and a trial button.',
     document: parseDesign(pricingCard),
   },
+  {
+    id: 'design-system', name: 'Design system',
+    description: 'One sheet of color ramps, type scale, buttons, inputs, badges, avatars, cards, a table and a toast for a finance app.',
+    document: parseDesign(designSystem),
+  },
 ]
 
 export function artboards(example: Example) {
   return example.document.layers.map(({ name, w, h }) => ({ name, w, h }))
+}
+
+export function assetIds(document: Design) {
+  return [...new Set([...indexDesign(document).values()].flatMap(({ layer }) =>
+    layer.kind === 'image' && layer.asset !== 'sunset' ? [layer.asset] : []))]
 }
 
 export function exampleDocument(id: string): Design {

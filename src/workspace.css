@@ -260,6 +260,18 @@
   transition: transform .18s;
 }
 
+.ws-starter .ws-art.ws-tall { align-items: end; }
+
+.ws-starter .ws-tall img {
+  width: calc(100% - 48px);
+  max-height: none;
+  height: 112px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 6px 6px 0 0;
+  transform-origin: bottom;
+}
+
 .ws-starter .ws-label {
   display: block;
   padding: 12px 14px 13px;
@@ -398,6 +410,7 @@
   .ws-starters { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .ws-starter .ws-art { height: 104px; }
   .ws-starter .ws-art img { max-height: 80px; max-width: calc(100% - 32px); }
+  .ws-starter .ws-tall img { height: 88px; width: calc(100% - 32px); max-height: none; }
   .ws-tools { margin-top: 28px; }
   .ws-tools button { padding-inline: 8px; }
   .ws-row time { display: none; }

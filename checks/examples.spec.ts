@@ -8,9 +8,9 @@ import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
 import { checkLayers } from '../server/check'
-import { assetIds, exampleAsset, examplesDir, renderPreview } from '../server/examples'
+import { exampleAsset, examplesDir, renderPreview } from '../server/examples'
 import { renderFrame } from '../server/render'
-import { examples } from '../src/examples'
+import { assetIds, examples } from '../src/examples'
 
 const distDir = resolve('dist')
 type Box = { x: number; y: number; w: number; h: number }
