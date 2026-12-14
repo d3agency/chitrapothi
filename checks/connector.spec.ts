@@ -193,6 +193,17 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     expect(legacy?.type === 'resource' && legacy.resource.uri).toMatch(/\/Report\.zip$/)
     const bounds = (await call(client, 'inspect_layout', { fileId, nodeId })).content[1]
     expect(bounds?.type === 'text' && bounds.text).toContain('"w":640')
+    const review = z.object({ passed: z.boolean(), findings: z.array(z.object({ rule: z.string(), layerId: id, fix: z.unknown() })) })
+    const first = review.parse(await read(client, 'check_design', { fileId, nodeId }))
+    expect(first.passed).toBe(false)
+    expect(first.findings.map(f => f.rule)).toContain('default-name')
+    const fixes = { fileId, revision: 5, operations: first.findings.map(f => f.fix) }
+    await expect.poll(async () => {
+      const res = await call(client, 'batch_edit', fixes)
+      const text = res.content[0]?.type === 'text' ? res.content[0].text : ''
+      return res.isError && text.includes('unsaved changes') ? 'busy' : res.isError ? text : 'applied'
+    }).toBe('applied')
+    expect(review.parse(await read(client, 'check_design', { fileId, nodeId }))).toEqual({ passed: true, findings: [] })
     await page.getByTitle('MCP connections').click()
     await expect(page.getByRole('dialog').getByText(`${url}/mcp`, { exact: true })).toBeVisible()
     await expect(page.getByText('Studio agent', { exact: false })).toBeVisible()
