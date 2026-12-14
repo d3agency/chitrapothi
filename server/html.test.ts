@@ -165,6 +165,29 @@ test('border-radius imports one to four values, 50% and per-corner longhands', (
   assert.equal(importHtml('<div style="border-radius:8px / 4px">A</div>').warnings[0]?.property, 'border-radius')
 })
 
+test('Lucide svg, data-icon and data-lucide import as icon layers with color, size and stroke width', () => {
+  const [button, bell, edit, link] = editable(`
+    <button layer-name="Next" style="display:flex;gap:8px;align-items:center;color:#2f5bea"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Next</button>
+    <svg layer-name="Alerts" data-icon="bell" style="color:rgb(0 0 0 / 50%);opacity:.8"></svg>
+    <i data-lucide="edit" stroke="#e5484d"></i>
+    <p>Read more <svg data-icon="chevron-right" width="12" height="12"></svg></p>`)
+  assert(button?.kind === 'frame' && link?.kind === 'frame')
+  assert.partialDeepStrictEqual(button.children[0], { kind: 'icon', icon: 'ArrowRight', name: 'ArrowRight icon', color: '#2f5bea', strokeWidth: 1.5, w: 16, h: 16, width: 'fixed', height: 'fixed' })
+  assert.partialDeepStrictEqual(bell, { kind: 'icon', icon: 'Bell', name: 'Alerts', color: '#00000080', strokeWidth: 2, w: 24, h: 24, opacity: .8 })
+  assert.partialDeepStrictEqual(edit, { kind: 'icon', icon: 'SquarePen', color: '#e5484d' })
+  assert.equal(link.layout, 'row')
+  assert.partialDeepStrictEqual(link.children[1], { kind: 'icon', icon: 'ChevronRight', w: 12, h: 12 })
+})
+
+test('unknown icons and plain inline svg warn instead of failing the import', () => {
+  const { layers, warnings } = importHtml('<div style="display:flex"><svg data-icon="not-an-icon"></svg><svg viewBox="0 0 10 10"><path d="M0 0h10"/></svg><span>Label</span></div>')
+  assert(layers[0]?.kind === 'frame')
+  assert.deepEqual(layers[0].children.map(layer => layer.kind), ['text'])
+  assert.deepEqual(warnings.map(w => w.message), ['Skipped unknown icon not-an-icon.', 'Skipped unsupported element <svg> and its content.'])
+  assert.match(warnings[1]?.suggestion ?? '', /data-icon/)
+  assert.partialDeepStrictEqual(importHtml('<svg data-icon="house"></svg>').layers[0], { kind: 'icon', icon: 'House' })
+})
+
 test('inline text runs retain spacing, inheritance, and literal markup', () => {
   const [line, rule, text] = editable('<p style="font-size:18px">Hello <strong>world</strong>!</p><hr>&lt;script&gt;')
   assert(line?.kind === 'text')

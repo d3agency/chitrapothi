@@ -59,7 +59,11 @@ const image = box.extend({
   fit: z.enum(['cover', 'contain']),
 })
 
-export { frame, rect, text, image }
+const icon = box.extend({
+  kind: z.literal('icon'), icon: z.string().regex(/^[A-Z][A-Za-z0-9]{0,99}$/), color, strokeWidth: z.number().min(.25).max(6),
+})
+
+export { frame, rect, text, image, icon }
 
 export function sidesOf(value: number | Sides): Sides {
   return typeof value === 'number' ? { top: value, right: value, bottom: value, left: value } : value
@@ -83,7 +87,7 @@ export function withAlpha(color: string, alpha: number) {
 }
 
 export type Frame = z.infer<typeof frame> & { children: Layer[] }
-export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image>
+export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image> | z.infer<typeof icon>
 export type Migration = (design: Record<string, unknown>) => Record<string, unknown>
 type Stored = Record<string, unknown>
 
@@ -129,7 +133,7 @@ export function previewDesign(input: unknown): Design {
 
 export type Design = { version: typeof formatVersion; layers: Layer[] }
 const layerSchema: z.ZodType<Layer> = z.lazy(() => z.discriminatedUnion('kind', [
-  frame.extend({ children: z.array(layerSchema) }), rect, text, image,
+  frame.extend({ children: z.array(layerSchema) }), rect, text, image, icon,
 ]))
 const schema = z.object({ version: z.literal(formatVersion), layers: z.array(layerSchema) })
 export const maxDepth = 32
@@ -174,6 +178,10 @@ export function newRect(): Layer {
 
 export function newImage(asset: string): Extract<Layer, { kind: 'image' }> {
   return { ...base('Image', 280, 180), kind: 'image', asset, fit: 'cover' }
+}
+
+export function newIcon(name = 'Star', color = '#202025'): Extract<Layer, { kind: 'icon' }> {
+  return { ...base('Icon', 24, 24), kind: 'icon', icon: name, color, strokeWidth: 2 }
 }
 
 export function layerName(layer: Layer) {

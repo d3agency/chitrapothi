@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { examples } from '../src/examples.ts'
 import { fontLibrary } from '../src/fonts.ts'
-import { colorPattern, frame, image, newFrame, newImage, newRect, newText, rect, text, type Layer } from '../src/model.ts'
+import { colorPattern, frame, icon, image, newFrame, newIcon, newImage, newRect, newText, rect, text, type Layer } from '../src/model.ts'
 import { containers, inline, paragraphs } from './html.ts'
 
 type Json = {
@@ -10,10 +10,10 @@ type Json = {
 }
 type Kind = Layer['kind']
 type Field<K extends Kind> = Exclude<keyof (typeof schemas)[K]['shape'], 'id' | 'kind'>
-export type FieldName = Field<'frame'> | Field<'rect'> | Field<'text'> | Field<'image'> | 'children'
+export type FieldName = Field<'frame'> | Field<'rect'> | Field<'text'> | Field<'image'> | Field<'icon'> | 'children'
 
-const schemas = { frame, rect, text, image }
-const defaults: Record<Kind, Record<string, unknown>> = { frame: newFrame(), rect: newRect(), text: newText(), image: newImage('sunset') }
+const schemas = { frame, rect, text, image, icon }
+const defaults: Record<Kind, Record<string, unknown>> = { frame: newFrame(), rect: newRect(), text: newText(), image: newImage('sunset'), icon: newIcon() }
 
 export const fieldNotes: Record<FieldName, string> = {
   name: 'Name the layer for its role (Sidebar, Primary button, Price). Never Frame, Rectangle or Image.',
@@ -25,20 +25,20 @@ export const fieldNotes: Record<FieldName, string> = {
   h: 'Height in px, used when height is fixed.',
   width: 'fixed uses w. fit hugs the content (text and row/column frames). fill takes the remaining space in a row or column parent.',
   height: 'Same as width, vertically. Content frames and text should be fit.',
-  opacity: 'Layer opacity from 0 to 1, applied to the layer and its children. For a see-through fill, border or text only, use a #rrggbbaa color instead.',
+  opacity: 'Applies to the layer and its children. For a see-through fill, border or text only, use a #rrggbbaa color.',
   shadow: 'One outer drop shadow. Keep it subtle: y 1 to 8, blur 2 to 24, opacity up to 0.12. opacity multiplies any alpha in color.',
-  fill: 'Background color. #rrggbbaa adds alpha for overlays, tints and glass (#0f172a80 is 50% slate).',
+  fill: 'Background color; #rrggbbaa adds alpha (#0f172a80 is 50% slate).',
   border: 'Border color, drawn when stroke is above 0.',
-  stroke: 'Border width in px, one number or per side. A bottom divider is { top: 0, right: 0, bottom: 1, left: 0 }.',
+  stroke: 'Border width in px; a bottom divider is { top: 0, right: 0, bottom: 1, left: 0 }.',
   borderStyle: 'Omit for solid.',
-  radius: 'Corner radius in px, one number or per corner (tabs, attached panels). Half the height makes a pill.',
+  radius: 'Corner radius in px; half the height makes a pill.',
   transparent: 'true skips the fill so the parent shows through.',
-  gradient: 'Linear gradient with two stops, painted instead of fill. Stops take alpha, so a fade shows what is behind. Decorative only, never behind body text.',
+  gradient: 'Two-stop linear gradient that replaces fill; stops take alpha for fades. Decorative only, never behind body text.',
   layout: 'free positions children by x/y. row and column use auto layout (flex): order, gap, padding, align and justify.',
   align: 'Frames: cross-axis alignment of children (start, center, end). Text: left, center or right.',
   justify: 'Main-axis distribution of children in row and column frames.',
   gap: 'Space between children in px, from the 4/8 scale.',
-  padding: 'Padding in px inside row and column frames, one number or per side.',
+  padding: 'Padding in px inside row and column frames.',
   children: 'Child layers, painted in order (later on top). Frames clip their children.',
   text: 'The text. Use \\n for line breaks.',
   runs: 'Ranges {text, weight?, italic?, color?, decoration?, font?, href?} joined into text.',
@@ -46,7 +46,7 @@ export const fieldNotes: Record<FieldName, string> = {
   weight: 'Inside the family\'s weight range; outside values are clamped with a warning.',
   fontSize: 'Size in px.',
   lineHeight: 'Multiplier: 1.4 to 1.6 for body, 1.1 to 1.3 for headings.',
-  color: 'Text color.',
+  color: 'Text or icon color.',
   letterSpacing: 'Tracking in px: about -0.02 × size for large text, 0 for body, +0.5 to +1 for uppercase labels.',
   decoration: 'Underline and/or line-through.',
   decorationStyle: 'Line style for the decoration.',
@@ -58,10 +58,15 @@ export const fieldNotes: Record<FieldName, string> = {
   maxLines: 'Clamp to this many lines with an ellipsis. Needs a fixed or fill width.',
   asset: 'sunset (built-in art) or a SHA-256 hash from upload_image or create_icon.',
   fit: 'cover crops to fill the box; contain shows the whole image.',
+  icon: 'Lucide name from find_icons, such as ArrowRight. Size it with w and h.',
+  strokeWidth: 'In the 24-unit icon box, so it scales with w and h; 1.5 to 2 for UI.',
 }
 
 function typeOf(schema: Json): string {
-  if (schema.anyOf) return schema.anyOf.map(typeOf).join(' | ')
+  if (schema.anyOf) {
+    const types = schema.anyOf.map(typeOf)
+    return types.map(type => types.reduce((short, other) => short.replace(`: ${other} }`, ' }'), type)).join(' | ')
+  }
   if (schema.const !== undefined) return String(schema.const)
   if (schema.enum) return schema.enum.map(String).join(' | ')
   if (schema.type === 'object') {
@@ -73,7 +78,7 @@ function typeOf(schema: Json): string {
     const unbounded = (schema.minimum ?? -Infinity) <= -1_000_000 && (schema.maximum ?? Infinity) >= 1_000_000
     return unbounded ? schema.type : `${schema.type} ${schema.minimum}..${schema.maximum}`
   }
-  if (schema.type === 'string' && schema.pattern === colorPattern.source) return '#rrggbb | #rrggbbaa'
+  if (schema.type === 'string' && schema.pattern === colorPattern.source) return '#rrggbb[aa]'
   if (schema.type === 'string' && schema.pattern?.includes('{64}')) return 'sha256'
   return schema.type ?? 'unknown'
 }
@@ -89,7 +94,7 @@ function describeFields() {
   const kinds = Object.keys(schemas) as Kind[]
   const all = new Map(kinds.map(kind => [kind, properties(kind)]))
   const shared = (key: string, among: Kind[]) => among.every(kind => all.get(kind)?.some(field => field.key === key))
-  const groups: Record<string, Kind[]> = { all: kinds, frameAndRect: ['frame', 'rect'], frame: ['frame'], text: ['text'], image: ['image'] }
+  const groups: Record<string, Kind[]> = { all: kinds, frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
   const placed = new Set<string>()
   const fields: Record<string, Record<string, string>> = {}
   for (const [group, among] of Object.entries(groups)) {
@@ -167,8 +172,8 @@ const workflow = [
 ]
 
 const html = {
-  elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br'] },
-  attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, href.',
+  elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br', 'svg'] },
+  attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, data-icon on svg (a find_icons name), href on a.',
   richText: 'Inline tags in text become runs.',
   css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
   notSupported: 'Dotted, double and multi-color borders, elliptical radius, margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each warns with a suggestion.',

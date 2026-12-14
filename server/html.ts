@@ -1,7 +1,8 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
+import { iconName } from '../src/icons.ts'
 import { describeCharacters, uncoveredCharacters } from './coverage.ts'
-import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, runKeys, sideKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, runKeys, sideKeys, textTransforms, newFrame, newIcon, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 import { setRuns, type Run } from '../src/rich-text.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
@@ -113,7 +114,7 @@ const valueHints: Record<string, string> = {
   'white-space': 'Only nowrap together with text-overflow:ellipsis is supported.',
 }
 const elementHints: [RegExp, string][] = [
-  [/^svg$/, 'Use find_icons and create_icon, then <img src="<hash>">.'],
+  [/^svg$/, 'Inline SVG paths are not imported. Use a Lucide icon from find_icons: <svg data-icon="arrow-right">, or a create_icon layer.'],
   [/^(input|textarea|select|option)$/, 'Draw the field as a div with a border, padding and placeholder text.'],
   [/^(table|thead|tbody|tfoot|tr|td|th|dl|dt|dd)$/, 'Use flex rows and columns of divs.'],
   [/^style$/, 'Stylesheets are not read. Put every style in the element\'s style attribute.'],
@@ -627,6 +628,16 @@ function textLayer(value: string, parent: Context | undefined, warn: Warn) {
 
 const maxWarnings = 100
 
+const vectorAttributes = new Set(['xmlns', 'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'aria-hidden', 'focusable', 'role', 'class', 'data-icon', 'data-lucide'])
+
+function iconOf(element: Element) {
+  const attrs = new Map(element.attrs.map(({ name, value }) => [name, value.trim()]))
+  const requested = attrs.get('data-icon') ?? attrs.get('data-lucide') ??
+    (element.tagName === 'svg' ? attrs.get('class')?.split(/\s+/).find(name => name.startsWith('lucide-'))?.slice(7) : undefined)
+  return requested === undefined ? undefined : { requested: requested.slice(0, 100), name: iconName(requested), attrs }
+}
+
 function selector(element: Element) {
   const tag = element.tagName.slice(0, 40)
   const attrs = new Map(element.attrs.map(({ name, value }) => [name, value.trim()]))
@@ -702,13 +713,36 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       const site: Site = { path: parentSite ? `${parentSite.path} > ${selector(item)}` : selector(item), parent: parentSite }
       const warn = warner(site)
       const textTag = paragraphs.has(tag) || inline.has(tag)
+      const vector = iconOf(item)
+      if (vector) {
+        if (!vector.name) {
+          warn({ severity: 'dropped', value: vector.requested, message: `Skipped unknown icon ${vector.requested}.`, suggestion: 'Use a Lucide name from find_icons, such as arrow-right or ArrowRight.' })
+          continue
+        }
+        const attrs = item.attrs.filter(({ name }) => !vectorAttributes.has(name.toLowerCase()))
+        for (const key of ['width', 'height']) {
+          if (!vector.attrs.has(key) && !/(^|;)\s*(width|height)\s*:/i.test(vector.attrs.get('style') ?? '')) attrs.push({ name: key, value: '24' })
+        }
+        const { frame, font, name } = styles({ ...item, attrs }, parent, false, warn)
+        const stroke = vector.attrs.get('stroke')?.toLowerCase()
+        const layer = newIcon(vector.name, stroke && stroke !== 'currentcolor' ? hexColor(stroke) ?? font.color : font.color)
+        const width = numeric(vector.attrs.get('stroke-width') ?? '2', .25, 6)
+        if (width === undefined) warn({ severity: 'dropped', attribute: 'stroke-width', value: vector.attrs.get('stroke-width'), message: 'Unsupported stroke-width; used 2.', suggestion: 'Use a number from 0.25 to 6, in the 24-unit icon box.' })
+        layer.strokeWidth = width ?? 2
+        layer.name = name || `${vector.name} icon`
+        Object.assign(layer, { width: frame.width, height: frame.height, w: frame.w, h: frame.h, hidden: frame.hidden, opacity: frame.opacity })
+        if (frame.shadow) layer.shadow = frame.shadow
+        site.layer = layer
+        layers.push(layer)
+        continue
+      }
       if (!textTag && !containers.has(tag) && tag !== 'img' && tag !== 'hr') {
         warn({ severity: 'dropped', message: `Skipped unsupported element <${tag.slice(0, 40)}> and its content.`,
           suggestion: hint(elementHints, tag, 'Use div, section, p, span, h1-h6, button, img or hr with inline styles.') })
         continue
       }
       const children = content(item.childNodes)
-      const inlineRow = children.length > 1 && children.every(child => typeof child === 'string' || inline.has(child.tagName))
+      const inlineRow = children.length > 1 && children.every(child => typeof child === 'string' || inline.has(child.tagName) || iconOf(child) !== undefined)
       const rich = children.length > 1 && children.every(child => typeof child === 'string' || runnable(child))
       const context = styles(item, parent, inlineRow && !rich, warn)
       const { frame, image, name, flex } = context
