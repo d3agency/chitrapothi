@@ -16,9 +16,9 @@ const origin = 'https://render.invalid'
 const media = new Map([
   ['.html', 'text/html'], ['.js', 'text/javascript'], ['.css', 'text/css'], ['.woff2', 'font/woff2'],
 ])
-const chrome = process.platform === 'darwin'
+const chrome = process.env.CHROME_PATH || (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  : '/usr/bin/chromium'
+  : '/usr/bin/chromium')
 
 function imagesFor({ targets, asset }: Options) {
   const nodes = indexDesign({ version: 1, layers: [...new Set(targets.map(target => target.layer))] })

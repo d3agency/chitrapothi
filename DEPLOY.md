@@ -225,7 +225,7 @@ npm run build
 npm start
 ```
 
-Without overrides, the server uses `HOST=127.0.0.1`, `PORT=3000`, and `DATA_DIR=./data`. Keep `DOCKER_LOOPBACK` unset outside Compose. Screenshots without Docker need Google Chrome in /Applications on macOS, or Chromium at `/usr/bin/chromium` on Linux.
+Without overrides, the server uses `HOST=127.0.0.1`, `PORT=3000`, and `DATA_DIR=./data`. Keep `DOCKER_LOOPBACK` unset outside Compose. Screenshots without Docker need Google Chrome in /Applications on macOS, or Chromium at `/usr/bin/chromium` on Linux. To use another Chrome or Chromium binary, set `CHROME_PATH` to its executable.
 
 ## Back up a running instance
 
