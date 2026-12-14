@@ -4,6 +4,7 @@ import { Stage, type Tool } from './stage'
 import { Tree, Inspector } from './panels'
 import { LayerView } from './layers'
 import { Session } from './session'
+import { textShortcut } from './text-shortcuts'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { bounds, free, measured, origin, pixels, planeBox, type Camera, type Point } from './geometry'
@@ -100,7 +101,17 @@ export function Studio(options: EditorOptions) {
   useEffect(() => {
     function keys(event: KeyboardEvent) {
       const target = event.target
-      if (document.querySelector('dialog[open]') || target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))) return
+      const field = target instanceof HTMLElement && target.matches('input,textarea,select')
+      const shortcut = textShortcut(event)
+      if (shortcut && !field && !document.querySelector('dialog[open]')) {
+        const texts = session.selected.flatMap(entry => entry.layer.kind === 'text' ? [entry.layer] : [])
+        if (!texts.length || !session.editable) return
+        event.preventDefault()
+        const apply = shortcut.apply(texts)
+        session.modify(layer => { if (layer.kind === 'text') apply(layer) })
+        return
+      }
+      if (document.querySelector('dialog[open]') || field || target instanceof HTMLElement && target.isContentEditable) return
       const key = event.key.toLowerCase()
       const cmd = event.metaKey || event.ctrlKey
       if (preview || menu) {
