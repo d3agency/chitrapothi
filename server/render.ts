@@ -1,7 +1,7 @@
-import { mkdtempDisposable, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
-import { chromium } from 'playwright-core'
+import { chromium, type Browser } from 'playwright-core'
 import { indexDesign, type Layer } from '../src/model.ts'
 
 type Target = { layer: Layer; nodeId?: string; name?: string }
@@ -39,24 +39,56 @@ function imagesFor({ targets, asset }: Options) {
 }
 
 let active = 0
+let shared: Promise<Browser> | undefined
+let idle: NodeJS.Timeout | undefined
+
+function launch() {
+  const pending = (async () => {
+    const home = await mkdtemp(join(tmpdir(), 'chitra-render-'))
+    try {
+      const browser = await chromium.launch({
+        executablePath: chrome, timeout: 10_000, chromiumSandbox: process.platform === 'darwin',
+        env: { HOME: home, TMPDIR: home, PATH: '/usr/bin:/bin' },
+        args: ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-lcd-text'],
+      })
+      browser.once('disconnected', () => {
+        if (shared === pending) shared = undefined
+        void rm(home, { recursive: true, force: true })
+      })
+      return browser
+    } catch (error) {
+      await rm(home, { recursive: true, force: true })
+      throw error
+    }
+  })()
+  pending.catch(() => { if (shared === pending) shared = undefined })
+  return pending
+}
+
+export async function closeRenderer() {
+  clearTimeout(idle)
+  const pending = shared
+  shared = undefined
+  await (await pending?.catch(() => undefined))?.close()
+}
 
 export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mime: string }[]> {
   if (active >= 2) throw new Error('Renderer busy. Try again shortly.')
   active++
+  clearTimeout(idle)
+  let context: Awaited<ReturnType<Browser['newContext']>> | undefined
+  let deadline: NodeJS.Timeout | undefined
   try {
     const { targets, format, distDir } = options
     const images = imagesFor(options)
     const scale = format === 'png2x' ? 2 : 1
-    await using home = await mkdtempDisposable(join(tmpdir(), 'chitra-render-'))
-    await using browser = await chromium.launch({
-      executablePath: chrome, timeout: 10_000, chromiumSandbox: process.platform === 'darwin',
-      env: { HOME: home.path, TMPDIR: home.path, PATH: '/usr/bin:/bin' },
-      args: ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-lcd-text'],
-    })
-    using deadline = setTimeout(() => browser.close({ reason: 'Render timed out.' }), 10_000 + 5_000 * targets.length)
-    const context = await browser.newContext({
+    shared ??= launch()
+    const browser = await shared
+    context = await browser.newContext({
       deviceScaleFactor: scale, offline: true, serviceWorkers: 'block', acceptDownloads: format === 'zip',
     })
+    const owned = context
+    deadline = setTimeout(() => void owned.close({ reason: 'Render timed out.' }), 10_000 + 5_000 * targets.length)
     await context.route('**/*', async route => {
       const request = route.request()
       if (request.method() !== 'GET' || !request.url().startsWith(`${origin}/`)) return route.abort()
@@ -92,6 +124,9 @@ export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mi
     }
     return results
   } finally {
+    clearTimeout(deadline)
+    await context?.close().catch(() => {})
     active--
+    if (!active) idle = setTimeout(() => void closeRenderer(), 30_000).unref()
   }
 }
