@@ -17,7 +17,7 @@ const defaults: Record<Kind, Record<string, unknown>> = { frame: newFrame(), rec
 
 export const fieldNotes: Record<FieldName, string> = {
   name: 'Name the layer for its role (Sidebar, Primary button, Price). Never Frame, Rectangle or Image.',
-  hidden: 'Hidden layers are left out of screenshots and exports.',
+  hidden: 'Left out of screenshots and exports.',
   locked: 'Locked layers cannot be edited until {"locked":false}.',
   x: 'Position in px from the parent\'s padding box. Used only in free layout and for top-level artboards.',
   y: 'Same as x, vertically.',
@@ -187,7 +187,7 @@ export function designGuide(instructions: string, editable: boolean) {
     authoring: 'Pass layers without IDs; fields you omit take the defaults above. Coordinates are parent-local. Update with batch_edit update props (only fields of that kind); set optional fields to null to clear.',
     examples: examples.map(({ id }) => id),
     html, recipes,
-    export: 'export_layer exports any layer: up to 10 nodeIds as zip (offline bundle), png (scale 1 or 2) or html, named after each layer.',
+    export: 'export_layer: up to 10 nodeIds of any kind as zip (offline bundle), png (scale 1 or 2) or html, each named after its layer.',
     limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design, 100 import warnings per call.',
   }
 }
