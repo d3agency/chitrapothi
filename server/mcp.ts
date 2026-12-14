@@ -291,7 +291,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   }
 
   server.registerTool('check_design', {
-    description: 'Run before reporting a design done. Renders the artboard and lists layout mistakes in a layer and its children: text overflowing or clipped, children cut off by their frame, fixed heights shorter than their content, zero-size and hidden layers, text contrast below WCAG AA, overlapping siblings in free layout, fractional pixels and default names. Each finding has layerId, rule, message and a suggested batch_edit operation in fix.',
+    description: 'Run before reporting a design done. Renders the artboard and lists layout mistakes in a layer and its children: text overflowing or clipped, children cut off by their frame, fixed heights shorter than their content, zero-size and hidden layers, text contrast below WCAG AA, characters the bundled font does not cover, overlapping siblings in free layout, fractional pixels and default names. Each finding has layerId, rule, message and a suggested batch_edit operation in fix.',
     inputSchema: { fileId, nodeId }, annotations: read,
   }, async ({ fileId, nodeId }) => {
     const { file, item } = view(fileId, nodeId)
@@ -312,10 +312,6 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     annotations: read,
   }, ({ fileId, nodeIds, format, scale }) => exportLayers(fileId, nodeIds, format, scale))
 
-  server.registerTool('export_frame', {
-    description: 'Deprecated alias of export_layer with format zip for one layer. It will be removed in the next release, so call export_layer instead.',
-    inputSchema: { fileId, nodeId }, annotations: read,
-  }, ({ fileId, nodeId }) => exportLayers(fileId, [nodeId], 'zip'))
   if (!editable) return server
 
   server.registerTool('create_file', {

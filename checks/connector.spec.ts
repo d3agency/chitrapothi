@@ -108,6 +108,7 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     await page.goto(url)
     const { tools } = await client.listTools()
     expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['get_selection', 'write_html', 'batch_edit', 'get_screenshot', 'export_layer', 'restore_revision']))
+    expect(tools.map(t => t.name)).not.toContain('export_frame')
     const found = z.string().array().parse(await read(client, 'find_icons', { query: 'house' }))
     expect(found).toContain('House')
     const icon = z.array(z.object({ asset: z.string().length(64), layer: z.object({ kind: z.literal('icon'), icon: z.literal('House') }).loose() })).parse(await read(client, 'create_icon', {
@@ -210,8 +211,6 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     expect(corner[3]).toBe(0)
     const html = (await call(client, 'export_layer', { fileId, nodeIds: [button.id], format: 'html' })).content[1]
     expect(html?.type === 'resource' && 'text' in html.resource && html.resource.text).toContain('Open report')
-    const legacy = (await call(client, 'export_frame', { fileId, nodeId })).content[1]
-    expect(legacy?.type === 'resource' && legacy.resource.uri).toMatch(/\/Report\.zip$/)
     const bounds = (await call(client, 'inspect_layout', { fileId, nodeId })).content[1]
     expect(bounds?.type === 'text' && bounds.text).toContain('"w":640')
     const review = z.object({ passed: z.boolean(), findings: z.array(z.object({ rule: z.string(), layerId: id, fix: z.unknown() })) })
