@@ -194,3 +194,17 @@ test('line clamps and one-line ellipsis import as maxLines on that element only'
   assert.deepEqual(mixed.warnings, ['Line clamp applies only to an element with plain text; ignored on mixed inline content.'])
   assert(importHtml('<p style="-webkit-line-clamp:500">X</p>').warnings.includes('Unsupported -webkit-line-clamp value.'))
 })
+
+test('font-weight outside the family range clamps with a warning', () => {
+  const weight = (style: string) => {
+    const { layers, warnings } = importHtml(`<p style="${style}">Aa</p>`)
+    const [layer] = layers
+    assert(layer?.kind === 'text')
+    return [layer.weight, warnings]
+  }
+  assert.deepEqual(weight('font-family:Lora;font-weight:900'), [700, ["Weight 900 is outside Lora's 400-700 range; using 700."]])
+  assert.deepEqual(weight('font-family:Playfair Display;font-weight:300'), [400, ["Weight 300 is outside Playfair Display's 400-900 range; using 400."]])
+  assert.deepEqual(weight('font-family:DM Sans;font-weight:1000'), [1000, []])
+  assert.deepEqual(weight('font-family:Space Grotesk;font-weight:bold'), [700, []])
+  assert.deepEqual(weight('font-weight:1100'), [400, ['Unsupported font-weight value.']])
+})
