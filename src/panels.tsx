@@ -594,7 +594,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
             {layer.layout !== 'free' && <>
               <div className="pair">
                 <Value label="Gap" value={layer.gap} max={2000} onChange={gap => patch({ gap })}/>
-                <Choice label="Align" value={layer.align} options={['start', 'center', 'end']} onChange={align => patch({ align })}/>
+                <Choice label="Align" value={layer.align} options={['start', 'center', 'end', 'baseline']} onChange={align => patch({ align })}/>
               </div>
               <Split key={layer.id} title="Padding" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Pad top', 'Pad right', 'Pad bottom', 'Pad left']}
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
