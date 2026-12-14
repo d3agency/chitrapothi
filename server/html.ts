@@ -23,7 +23,11 @@ type Note = Omit<ImportWarning, 'element' | 'layerId'>
 type Warn = (note: Note) => void
 type Site = { path: string; parent?: Site; layer?: Layer }
 
-export const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
+export const containers = new Set('div section article header footer main nav aside figure ul ol li button form table thead tbody tfoot tr td th'.split(' '))
+const fields = new Set(['input', 'textarea'])
+const textInputs = new Set(['text', 'email', 'password', 'search', 'tel', 'url', 'number'])
+const placeholderColor = '#757575'
+const semantic = /^(?:href|target|rel|type|role|for|name|title|tabindex|lang|dir|disabled|readonly|required|autocomplete|placeholder|value|rows|aria-[\w-]+)$/
 export const inline = new Set('span strong b a small label u s del em i code'.split(' '))
 export const paragraphs = new Set('h1 h2 h3 h4 h5 h6 p blockquote figcaption'.split(' '))
 const forbidden = new Set('script iframe object embed link base audio video source'.split(' '))
@@ -36,8 +40,7 @@ const colors = new Map(Object.entries({
 const families = fontLibrary.map(font => font.family).join(', ')
 const italicFamilies = fontLibrary.filter(font => font.italic).map(font => font.family).join(', ')
 const cssHelp = 'See get_design_guide for the supported CSS.'
-const harmless = new Set(['cursor', 'transition', 'animation', 'outline', 'user-select', 'pointer-events', 'list-style',
-  'list-style-type', 'text-rendering', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'will-change', 'content',
+const harmless = new Set(['cursor', 'transition', 'animation', 'outline', 'user-select', 'pointer-events', 'text-rendering', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'will-change', 'content',
   'appearance', '-webkit-appearance', 'box-sizing', 'flex-shrink', 'flex-basis', 'vertical-align', 'resize'])
 const propertyHints: [RegExp, string][] = [
   [/^(min|max)-(width|height)$/, 'Min and max sizes are not supported. Use width:100% (fill) inside a fixed-width parent, or a fixed px size.'],
@@ -58,6 +61,12 @@ const propertyHints: [RegExp, string][] = [
   [/^(text-shadow|text-indent|word-spacing|text-align-last)$/, 'Not supported for text. Remove it.'],
 ]
 const valueHints: Record<string, string> = {
+  'list-style': 'Use none, disc or decimal.',
+  'list-style-type': 'Use none, disc or decimal.',
+  'table-layout': 'Use fixed or auto.',
+  'border-collapse': 'Use collapse or separate.',
+  'border-spacing': 'Use one px value.',
+  'vertical-align': 'Use top, middle or bottom on table cells.',
   display: 'Use display:flex (with flex-direction) or block. Grid, table and inline-grid are not supported; nest flex rows and columns.',
   'flex-direction': 'Use row or column. Reverse directions are not supported; reorder the elements.',
   'align-items': 'Use start, center, end or stretch.',
@@ -116,7 +125,7 @@ const valueHints: Record<string, string> = {
 const elementHints: [RegExp, string][] = [
   [/^svg$/, 'Inline SVG paths are not imported. Use a Lucide icon from find_icons: <svg data-icon="arrow-right">, or a create_icon layer.'],
   [/^(input|textarea|select|option)$/, 'Draw the field as a div with a border, padding and placeholder text.'],
-  [/^(table|thead|tbody|tfoot|tr|td|th|dl|dt|dd)$/, 'Use flex rows and columns of divs.'],
+  [/^(caption|colgroup|col|dl|dt|dd)$/, 'Use flex rows and columns of divs.'],
   [/^style$/, 'Stylesheets are not read. Put every style in the element\'s style attribute.'],
   [/^(picture|canvas)$/, 'Use <img src="sunset"> or an uploaded image hash from upload_image.'],
   [/^(pre|kbd|samp)$/, 'Use <code>, or a <span> or <p> with font-family "JetBrains Mono" or "Geist Mono".'],
@@ -344,7 +353,9 @@ function declarations(element: Element, warn: Warn) {
   const attrs = new Map(element.attrs.map(({ name, value }) => [name, value]))
   for (const key of attrs.keys()) {
     if (key === 'width' || key === 'height') style.set(key, attrs.get(key) ?? '')
-    else if (!['style', 'id', 'layer-name', 'data-name', 'data-layer-name', 'aria-label', 'alt', 'src', 'hidden'].includes(key) && !(key === 'href' && element.tagName === 'a')) {
+    else if (key === 'colspan' || key === 'rowspan') {
+      warn({ severity: 'dropped', attribute: key, message: `Ignored ${key}; every cell takes one column and one row.`, suggestion: 'Split the table, or lay out the spanning row as flex divs.' })
+    } else if (!['style', 'id', 'layer-name', 'data-name', 'data-layer-name', 'aria-label', 'alt', 'src', 'hidden'].includes(key) && !semantic.test(key)) {
       const attribute = key.slice(0, 40)
       warn(key === 'class'
         ? { severity: 'dropped', attribute, message: 'Ignored the class attribute; stylesheets and class names are not read.', suggestion: 'Put every style in the style attribute.' }
@@ -376,7 +387,9 @@ function declarations(element: Element, warn: Warn) {
   return { attrs, style, read }
 }
 
-type Context = { frame: Frame, font: Font, stretch: boolean }
+type Marker = 'none' | 'disc' | 'decimal'
+type Table = { frame: Frame, fixed: boolean, spacing: number, widths?: (number | undefined)[] }
+type Context = { frame: Frame, font: Font, stretch: boolean, flex: boolean, marker: Marker, table?: Table }
 type ReadStyle = ReturnType<typeof declarations>['read']
 
 function typography(tag: string, parent: Context | undefined, read: ReadStyle, warn: Warn) {
@@ -385,7 +398,8 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   }
   const heading = tag.startsWith('h') ? [32, 24, 20, 18, 16, 14][Number(tag.slice(1)) - 1] : undefined
   if (heading) font.fontSize = heading
-  if (heading || tag === 'strong' || tag === 'b') font.weight = 700
+  if (heading || tag === 'strong' || tag === 'b' || tag === 'th') font.weight = 700
+  if (tag === 'th') font.align = 'center'
   if (tag === 'small') font.fontSize = Math.max(1, font.fontSize * .8)
   if (tag === 'u') font.decoration = addLine(font.decoration, 'underline')
   if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
@@ -447,7 +461,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   const display = read('display', v => ['flex', 'inline-flex', 'block', 'inline', 'inline-block', 'none', '-webkit-box'].includes(v) ? v : undefined)
   const flex = display === 'flex' || display === 'inline-flex'
   frame.layout = read('flex-direction', v => v === 'column' || v === 'row' ? v : undefined) ??
-    (flex || inlineRow ? 'row' : 'column')
+    (flex || inlineRow || tag === 'tr' ? 'row' : 'column')
   frame.hidden = attrs.has('hidden') || display === 'none'
   frame.opacity = read('opacity', v => numeric(v, 0, 1)) ?? 1
   const effect = read('box-shadow', shadow)
@@ -466,13 +480,32 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     const key = value.replace(/^flex-/, '')
     if (key === 'start' || key === 'center' || key === 'end') return key
   }
-  const align = read('align-items', v => v === 'stretch' ? v : alignment(v))
+  const align = read('align-items', v => v === 'stretch' ? v : v === 'baseline' || v === 'first baseline' ? 'baseline' : alignment(v))
   const stretch = align === 'stretch' || (!align && (flex || !inlineRow) && tag !== 'button')
-  frame.align = align === 'stretch' ? 'start' : align ?? (tag === 'button' ? 'center' : 'start')
-  frame.justify = read('justify-content', v => v === 'space-between' ? v : alignment(v)) ?? (tag === 'button' ? 'center' : 'start')
+  frame.align = align === 'stretch' ? 'start' : align ?? (tag === 'button' ? 'center' : inlineRow && !flex ? 'baseline' : 'start')
+  const cell = tag === 'td' || tag === 'th'
+  const middle = (v: string) => v === 'top' || v === 'baseline' ? 'start' : v === 'middle' ? 'center' : v === 'bottom' ? 'end' : undefined
+  const vertical = cell ? read('vertical-align', middle) : undefined
+  const flow = inlineRow && !flex ? ({ left: 'start', center: 'center', right: 'end' } as const)[font.align] : undefined
+  frame.justify = read('justify-content', v => v === 'space-between' ? v : alignment(v)) ?? flow ?? (tag === 'button' || tag === 'input' || cell ? vertical ?? 'center' : 'start')
+  const listStyle = (v: string) => {
+    const tokens = v.split(/\s+/).filter(token => token !== 'outside' && token !== 'inside')
+    if (tokens.length === 1 && (tokens[0] === 'none' || tokens[0] === 'disc' || tokens[0] === 'decimal')) return tokens[0]
+  }
+  const marker = read('list-style', listStyle) ?? read('list-style-type', listStyle) ??
+    (tag === 'ul' ? 'disc' : tag === 'ol' ? 'decimal' : parent?.marker ?? 'disc')
+  let table = tag === 'table' ? undefined : parent?.table
+  if (tag === 'table') {
+    const collapse = read('border-collapse', v => v === 'collapse' || v === 'separate' ? v : undefined) === 'collapse'
+    const spacing = read('border-spacing', v => pixels(v)) ?? 2
+    const fixed = read('table-layout', v => v === 'fixed' || v === 'auto' ? v : undefined) === 'fixed'
+    table = { frame, fixed, spacing: collapse ? 0 : spacing }
+  }
+  if (table && ['table', 'thead', 'tbody', 'tfoot', 'tr'].includes(tag)) frame.gap = table.spacing
+  if (tag === 'table' && table?.spacing) frame.padding = typeof frame.padding === 'number' ? frame.padding + table.spacing : frame.padding
 
   frame.width = parent?.stretch && parent.frame.layout === 'column' && parent.frame.width !== 'fit' ? 'fill' : 'fit'
-  frame.height = parent?.stretch && parent.frame.layout === 'row' && parent.frame.height !== 'fit' ? 'fill' : 'fit'
+  frame.height = parent?.stretch && parent.frame.layout === 'row' ? 'fill' : 'fit'
   let image
   if (tag === 'img') {
     const src = attrs.get('src')
@@ -500,6 +533,12 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
       }
       return sizing
     })
+  }
+  if (cell && table && frame.width === 'fit') {
+    const index = (element.parentNode?.childNodes ?? []).filter(node => 'tagName' in node && (node.tagName === 'td' || node.tagName === 'th')).indexOf(element)
+    const width = table.widths?.[index]
+    if (width !== undefined) Object.assign(frame, { width: 'fixed', w: width })
+    else if (table.frame.width !== 'fit') frame.width = 'fill'
   }
   const grow = read('flex', v => /^1(?: 1 0(?:px|%)?)?$/.test(v) ? 1 : undefined) ?? read('flex-grow', v => numeric(v, 0, 1))
   if (grow && parent) frame[parent.frame.layout === 'row' ? 'width' : 'height'] = 'fill'
@@ -559,12 +598,13 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   read('overflow', v => v === 'hidden' ? v : undefined)
   read('margin', v => pixels(v) === 0 ? 0 : undefined)
   for (const [key, value] of style) {
+    if (/^margin-(?:top|right|bottom|left|block|inline)$/.test(key) && value.split(/\s+/).every(part => pixels(part) === 0)) continue
     const property = key.slice(0, 40)
     const quiet = harmless.has(key) || (key === 'position' && (value === 'relative' || value === 'static'))
     warn({ severity: quiet ? 'ignored' : 'dropped', property, value: value.slice(0, 80), message: `Ignored CSS property ${property}.`,
       suggestion: quiet ? 'It has no effect on the design. Remove it.' : hint(propertyHints, key, `Remove it. ${cssHelp}`) })
   }
-  return { frame, font, stretch, name, image, flex, display }
+  return { frame, font, stretch, name, image, flex, display, marker, table }
 }
 
 function runnable(element: Element): boolean {
@@ -573,6 +613,14 @@ function runnable(element: Element): boolean {
   const plain = !!frame.transparent && ![frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0)) && !frame.shadow &&
     frame.opacity === 1 && !frame.hidden && frame.width === 'fit' && frame.height === 'fit' && !flex && display !== 'block' && display !== 'inline-block'
   return plain && content(element.childNodes).every(child => typeof child === 'string' || runnable(child))
+}
+
+function oneLayerStyle(nodes: (Element | string)[], parent: Context, base = parent.font): boolean {
+  return nodes.every(node => {
+    if (typeof node === 'string') return true
+    const child = styles(node, parent, false, () => {})
+    return wholeLayer.every(([key]) => child.font[key] === base[key]) && oneLayerStyle(content(node.childNodes), child, base)
+  })
 }
 
 const wholeLayer: [keyof Font, string][] = [
@@ -628,6 +676,54 @@ function textLayer(value: string, parent: Context | undefined, warn: Warn) {
 
 const maxWarnings = 100
 
+function listItem(element: Element, { frame, font, marker }: Context, warn: Warn) {
+  const siblings = (element.parentNode?.childNodes ?? []).filter(node => 'tagName' in node && node.tagName === 'li')
+  const bullet = textLayer(marker === 'decimal' ? `${siblings.indexOf(element) + 1}.` : '\u2022', { frame, font, stretch: false, flex: false, marker }, warn)
+  bullet.name = 'Marker'
+  const [only] = frame.children
+  const body = frame.children.length === 1 && only ? only : { ...newFrame('Content'), layout: frame.layout, gap: frame.gap, align: frame.align,
+    justify: frame.justify, transparent: true, width: 'fit', height: 'fit', children: frame.children } satisfies Layer
+  if (frame.width !== 'fit') body.width = 'fill'
+  frame.children = [bullet, body]
+  Object.assign(frame, { layout: 'row', gap: Math.round(font.fontSize / 2), align: 'baseline' })
+}
+
+function tableRow(row: Frame, table: Table) {
+  table.widths ??= row.children.map(cell => cell.width === 'fixed' ? cell.w : undefined)
+}
+
+function formField(element: Element, parent: Context | undefined, warn: Warn) {
+  const tag = element.tagName
+  const attrs = new Map(element.attrs.map(({ name, value }) => [name, value]))
+  const type = tag === 'input' ? (attrs.get('type') ?? 'text').trim().toLowerCase() : 'textarea'
+  if (tag === 'input' && !textInputs.has(type)) {
+    warn({ severity: 'dropped', attribute: 'type', value: type.slice(0, 40), message: `Skipped <input type="${type.slice(0, 40)}">; only text-like inputs import.`,
+      suggestion: 'Draw the control as divs with a border and fill, or use an icon from create_icon.' })
+    return
+  }
+  const context = styles(element, parent, false, warn)
+  const { frame, font } = context
+  const typed = tag === 'textarea'
+    ? element.childNodes.map(node => 'value' in node ? node.value : '').join('').replace(/^\r?\n/, '')
+    : (attrs.get('value') ?? '')
+  const value = type === 'password' ? '\u2022'.repeat([...typed].length) : typed
+  const shown = value || attrs.get('placeholder')?.replace(/[\r\n]+/g, ' ') || ''
+  const line = font.fontSize * font.lineHeight
+  const sides = (value: number | { top: number, bottom: number }) => typeof value === 'number' ? value * 2 : value.top + value.bottom
+  const rows = numeric(attrs.get('rows')?.trim() ?? '2', 1, 100) ?? 2
+  if (frame.height === 'fit' && (tag === 'textarea' || !shown)) {
+    frame.height = 'fixed'
+    frame.h = Math.round((tag === 'textarea' ? rows : 1) * line + sides(frame.padding) + sides(frame.stroke))
+  }
+  if (!shown) return frame
+  const text = textLayer(shown, context, warn)
+  text.name = value ? 'Value' : 'Placeholder'
+  if (!value) text.color = placeholderColor
+  if (tag === 'input') text.maxLines = 1
+  frame.children = [text]
+  return frame
+}
+
 const vectorAttributes = new Set(['xmlns', 'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
   'aria-hidden', 'focusable', 'role', 'class', 'data-icon', 'data-lucide'])
 
@@ -673,9 +769,6 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
         const childSite: Site = { path: `${parentSite.path} > ${selector(node)}`, parent: parentSite }
         const warn = warner(childSite)
         const child = styles(node, parent, false, warn)
-        for (const [key, property] of wholeLayer) {
-          if (child.font[key] !== context.font[key]) warn({ severity: 'dropped', property, message: `${property} applies to the whole text layer; this range uses the paragraph's value.`, suggestion: 'Set it on the paragraph, or put the text in its own <p>.' })
-        }
         const link = node.tagName === 'a' ? safeHref(node.attrs.find(attr => attr.name === 'href')?.value, warn) : undefined
         walk(content(node.childNodes), child, childSite, link ?? href)
       }
@@ -713,6 +806,14 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       const site: Site = { path: parentSite ? `${parentSite.path} > ${selector(item)}` : selector(item), parent: parentSite }
       const warn = warner(site)
       const textTag = paragraphs.has(tag) || inline.has(tag)
+      if (fields.has(tag)) {
+        const field = formField(item, parent, warn)
+        if (field) {
+          site.layer = field
+          layers.push(field)
+        }
+        continue
+      }
       const vector = iconOf(item)
       if (vector) {
         if (!vector.name) {
@@ -743,7 +844,8 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       }
       const children = content(item.childNodes)
       const inlineRow = children.length > 1 && children.every(child => typeof child === 'string' || inline.has(child.tagName) || iconOf(child) !== undefined)
-      const rich = children.length > 1 && children.every(child => typeof child === 'string' || runnable(child))
+      const runs = children.length > 1 && children.every(child => typeof child === 'string' || runnable(child))
+      const rich = runs && oneLayerStyle(children, styles(item, parent, false, () => {}))
       const context = styles(item, parent, inlineRow && !rich, warn)
       const { frame, image, name, flex } = context
       const boxed = !frame.transparent || [frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0))
@@ -763,12 +865,18 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       } else if (image && !boxed) {
         layer = image
       } else if (textTag && !boxed && !flex && children.length === 1 && typeof first === 'string') {
-        layer = textLayer(first.replace(/^ +| +$/g, ''), context, warn)
+        let value = first
+        if (!inlineFlow || i === 0) value = value.replace(/^ +/, '')
+        if (!inlineFlow || i === items.length - 1) value = value.replace(/ +$/, '')
+        layer = textLayer(value, context, warn)
+        const strut = parent && !parent.flex && inline.has(tag) ? parent.font.fontSize * parent.font.lineHeight : 0
+        if (layer.fontSize * layer.lineHeight < strut) layer.lineHeight = Math.round(strut / layer.fontSize * 1000) / 1000
       } else if (rich && !flex && !image) {
         const text = richText(children, context, site)
         if (textTag && !boxed) layer = text
         else {
           frame.children = [text]
+          if (tag === 'li' && context.marker !== 'none') listItem(item, context, warn)
           site.layer = frame
           layers.push(frame)
           continue
@@ -780,6 +888,12 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
         } else {
           site.layer = frame
           frame.children = convert(children, context, inlineRow && !flex, site)
+          if (tag === 'li' && context.marker !== 'none') listItem(item, context, warn)
+          if (tag === 'tr' && context.table) tableRow(frame, context.table)
+          if (tag === 'table' && context.table && !context.table.fixed && context.table.widths?.includes(undefined)) {
+            warn({ severity: 'dropped', property: 'table-layout', value: 'auto', message: 'Columns without a width share the table width equally, as with table-layout:fixed; automatic column sizing is not supported.',
+              suggestion: 'Set table-layout:fixed, or give each cell in the first row a px width.' })
+          }
         }
         site.layer = frame
         layers.push(frame)
