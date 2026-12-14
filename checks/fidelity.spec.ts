@@ -86,7 +86,7 @@ async function changedPixels(fresh: Buffer, stored: Buffer) {
   }))
   expect(sizes[0]).toEqual(sizes[1])
   const [a, b] = await Promise.all([fresh, stored].map(input => sharp(input).flatten({ background: '#ffffff' })
-    .resize({ width: 240 }).blur(1).raw().toBuffer({ resolveWithObject: true })))
+    .resize({ width: Math.round(sizes[0]!.width! / 3) }).blur(1).raw().toBuffer({ resolveWithObject: true })))
   let changed = 0
   for (let i = 0; i < a!.data.length; i += a!.info.channels) {
     const delta = Math.max(...[0, 1, 2].map(c => Math.abs(a!.data[i + c]! - b!.data[i + c]!)))
