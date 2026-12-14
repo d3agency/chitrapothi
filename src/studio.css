@@ -236,3 +236,20 @@ body { margin: 0; }
   .studio aside, .studio-file strong { display: none; }
 }
 .studio .decoration button:disabled { opacity: .35; cursor: not-allowed; }
+.studio .font-picker { position: relative; }
+.studio .font-picker button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: #22222a; font-size: 13px; background: none; padding: 0; }
+.studio .font-picker button svg { width: 12px; height: 12px; }
+.studio .font-menu {
+  position: absolute; z-index: 20; top: 37px; left: 0; right: 0;
+  background: white; border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 10px 30px #1a1a2a26;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: 360px; overflow: hidden;
+}
+.studio .font-menu input { margin: 8px; padding: 7px 9px; border-radius: 7px; background: var(--soft); font-size: 12px; }
+.studio .font-menu input:focus { outline: 1.5px solid var(--blue); }
+.studio .font-menu [role="listbox"] { overflow-y: auto; padding: 0 6px 6px; }
+.studio .font-group { color: var(--muted); font-size: 11px; padding: 8px 6px 4px; }
+.studio .font-menu [role="option"] { padding: 6px; border-radius: 6px; font-size: 15px; cursor: pointer; white-space: nowrap; }
+.studio .font-menu [role="option"][data-current] { color: var(--blue); }
+.studio .font-menu [role="option"][aria-selected="true"] { background: var(--soft); }
+.studio .font-empty { color: var(--muted); padding: 10px 6px; font-size: 12px; }
+.studio .font-picker .choice:focus-within { box-shadow: inset 0 0 0 1.5px var(--blue); }
