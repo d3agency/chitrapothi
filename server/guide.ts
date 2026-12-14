@@ -67,6 +67,7 @@ export const fieldNotes: Record<FieldName, string> = {
   textTransform: 'Display case; stored text keeps its case.',
   maxLines: 'Clamp to this many lines with an ellipsis. Needs a fixed or fill width.',
   asset: 'sunset (built-in art) or a SHA-256 hash from upload_image or create_icon.',
+  objectPosition: 'What stays in view when cover crops, or where contain sits. Omit for center.',
   fit: 'cover crops to fill the box; contain shows the whole image.',
   icon: 'Lucide name from find_icons, such as ArrowRight. Size it with w and h.',
   strokeWidth: 'In the 24-unit icon box, so it scales with w and h; 1.5 to 2 for UI.',
@@ -104,7 +105,7 @@ function describeFields() {
   const kinds = Object.keys(schemas) as Kind[]
   const all = new Map(kinds.map(kind => [kind, properties(kind)]))
   const shared = (key: string, among: Kind[]) => among.every(kind => all.get(kind)?.some(field => field.key === key))
-  const groups: Record<string, Kind[]> = { all: kinds, frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
+  const groups: Record<string, Kind[]> = { all: kinds, surfaces: ['frame', 'rect', 'image'], frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
   const placed = new Set<string>()
   const fields: Record<string, Record<string, string>> = {}
   for (const [group, among] of Object.entries(groups)) {
@@ -112,7 +113,7 @@ function describeFields() {
     for (const field of all.get(among[0] ?? 'frame') ?? []) {
       if (among.every(kind => placed.has(`${kind}:${field.key}`)) || !shared(field.key, among)) continue
       for (const kind of among) placed.add(`${kind}:${field.key}`)
-      const values = among.map(kind => JSON.stringify(defaults[kind][field.key]))
+      const values = among.map(kind => JSON.stringify(defaults[kind][field.key])).filter(value => value !== undefined)
       const fallback = new Set(values).size === 1 && values[0] !== undefined ? `, default ${values[0]}` : ''
       entries[field.key] = `${field.type}${field.optional ? ', optional' : ''}${fallback}. ${fieldNotes[field.key]}`
     }
@@ -186,7 +187,7 @@ const html = {
   elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br', 'svg', 'input', 'textarea'] },
   attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, data-icon on svg (a find_icons name), href on a, placeholder, value.',
   richText: 'Inline tags in text become runs.',
-  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, position:absolute with top, right, bottom and left in px, overflow hidden or visible, flex-wrap, row-gap and column-gap, width and height in px, 100% or auto, min- and max-width and height in px, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap; list-style, table-layout, border-spacing, margin:0.',
+  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, position:absolute with top, right, bottom and left in px, overflow hidden or visible, flex-wrap, row-gap and column-gap, width and height in px, 100% or auto, min- and max-width and height in px, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit and object-position; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap; list-style, table-layout, border-spacing, margin:0.',
   notSupported: 'Dotted, double and multi-color borders, elliptical radius, non-zero margins, fixed and sticky positioning, grid, transforms, filters and CSS variables. Each warns with a suggestion.',
 }
 

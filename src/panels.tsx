@@ -5,7 +5,7 @@ import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
 import { retext } from './rich-text'
 import { bounds, free, origin, planeBox, size, type Axis, type Point } from './geometry'
-import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, shift, sidesOf, textTransforms, sideKeys, withAlpha, type Layer } from './model'
+import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, objectPositions, shift, sidesOf, textTransforms, sideKeys, withAlpha, type Layer, type ObjectPosition } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
@@ -308,6 +308,27 @@ function Color({ label, color, change }: { label: string; color: string; change:
         live.end()
       }} onKeyDown={keys(() => setAlphaDraft(undefined))}/>%
   </label>
+}
+
+function Edges({ layer, patch }: { layer: Extract<Layer, { kind: 'frame' | 'rect' | 'image' }>; patch: (changes: Partial<Layer>) => void }) {
+  return <>
+    <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['TL', 'TR', 'BR', 'BL']} names={['Radius top left', 'Radius top right', 'Radius bottom right', 'Radius bottom left']}
+      linked={[{ label: 'Radius', keys: cornerKeys }]} value={layer.radius ?? 0} onChange={radius => patch({ radius })}/>
+    <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
+      linked={[{ label: 'Stroke', keys: sideKeys }]} value={layer.stroke ?? 0} onChange={stroke => patch({ stroke })}/>
+    <Choice label="Border style" value={layer.borderStyle ?? 'solid'} options={[...borderStyles]}
+      onChange={style => patch({ borderStyle: style === 'solid' ? undefined : style })}/>
+    <Color label="Border" color={layer.border ?? '#c9cad3'} change={border => patch({ border })}/>
+  </>
+}
+
+function Focus({ value, onChange }: { value: ObjectPosition; onChange: (value: ObjectPosition) => void }) {
+  return <div className="focus" role="group" aria-label="Image position">
+    <span>Focus</span>
+    <div className="focus-grid">{objectPositions.map(spot =>
+      <button key={spot} title={spot.replace('-', ' ')} aria-label={`Image position ${spot.replace('-', ' ')}`} aria-pressed={spot === value}
+        onClick={() => onChange(spot)}/>)}</div>
+  </div>
 }
 
 function Split<K extends string>({ title, noun, keys, labels, names, linked, value, onChange }: {
@@ -704,6 +725,8 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           {layer.kind === 'image' && <section>
             <h3>Image</h3>
             <Choice label="Fit" value={layer.fit} options={['contain', 'cover']} onChange={fit => patch({ fit })}/>
+            <Focus value={layer.objectPosition ?? 'center'} onChange={objectPosition => patch({ objectPosition: objectPosition === 'center' ? undefined : objectPosition })}/>
+            <Edges layer={layer} patch={patch}/>
             <button className="replace" onClick={replaceImage}>Replace image</button>
           </section>}
           <section>
@@ -722,13 +745,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 <Color label="To" color={layer.gradient.to} change={to => layer.gradient && patch({ gradient: { ...layer.gradient, to } })}/>
                 <Value label="Angle" min={-360} max={360} value={layer.gradient.angle} onChange={angle => layer.gradient && patch({ gradient: { ...layer.gradient, angle } })}/>
               </> : !layer.transparent && <Color label="Fill" color={layer.fill} change={fill => patch({ fill })}/>}
-              <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['TL', 'TR', 'BR', 'BL']} names={['Radius top left', 'Radius top right', 'Radius bottom right', 'Radius bottom left']}
-                linked={[{ label: 'Radius', keys: cornerKeys }]} value={layer.radius} onChange={radius => patch({ radius })}/>
-              <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
-                linked={[{ label: 'Stroke', keys: sideKeys }]} value={layer.stroke} onChange={stroke => patch({ stroke })}/>
-              <Choice label="Border style" value={layer.borderStyle ?? 'solid'} options={[...borderStyles]}
-                onChange={style => patch({ borderStyle: style === 'solid' ? undefined : style })}/>
-              <Color label="Border" color={layer.border} change={border => patch({ border })}/>
+              <Edges layer={layer} patch={patch}/>
             </>}
             <button className="replace" onClick={() => patch({ shadow: layer.shadow ? undefined :
               { x: 0, y: 4, blur: 12, spread: 0, color: '#151528', opacity: .15 } })}>{layer.shadow ? 'Remove shadow' : 'Add shadow'}</button>

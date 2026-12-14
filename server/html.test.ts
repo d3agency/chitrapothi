@@ -49,7 +49,7 @@ test('a card imports as named, editable auto layout with styled children', () =>
   assert.partialDeepStrictEqual(button.children[0], { kind: 'text', text: 'Buy', color: '#ffffff' })
 })
 
-test('shadow, gradient, opacity and image clipping stay editable', () => {
+test('shadow, gradient, opacity and image radius stay editable', () => {
   const digest = 'ab'.repeat(32)
   const [box, cover] = editable(`
     <div style="background:linear-gradient(135deg,#fff 0%,#fa0 100%);opacity:.8;
@@ -62,11 +62,25 @@ test('shadow, gradient, opacity and image clipping stay editable', () => {
     gradient: { angle: 135, from: '#ffffff', to: '#ffaa00' },
     shadow: { x: 0, y: 6, blur: 18, spread: -2, color: '#18100c', opacity: .25 }, opacity: .8,
   })
-  const clip = box.children[0]
-  assert(clip?.kind === 'frame')
-  assert.partialDeepStrictEqual(clip, { name: 'Photo', radius: 48, w: 96, h: 96 })
-  assert.partialDeepStrictEqual(clip.children[0], { kind: 'image', asset: digest, width: 'fill', height: 'fill' })
+  assert.partialDeepStrictEqual(box.children[0], { kind: 'image', name: 'Photo', asset: digest, radius: 48, w: 96, h: 96 })
   assert.partialDeepStrictEqual(cover, { kind: 'image', asset: 'sunset', width: 'fill', h: 150, fit: 'contain' })
+})
+
+test('img border-radius, borders and object-position import onto the image, and a background or padding keeps a wrapper frame', () => {
+  const [round, framed, padded, ...spots] = editable(`
+    <img layer-name="Avatar" src="sunset" style="width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:top">
+    <img layer-name="Framed" src="sunset" style="width:120px;height:80px;border:2px dashed #e3e6ec;border-radius:8px 8px 0 0;object-position:right bottom">
+    <img layer-name="Padded" src="sunset" style="width:80px;height:80px;padding:4px;background:#fff;border-radius:12px">
+    <img src="sunset" style="width:40px;height:40px;object-position:0% 100%">
+    <img src="sunset" style="width:40px;height:40px;object-position:center">`)
+  assert.partialDeepStrictEqual(round, { kind: 'image', name: 'Avatar', radius: 24, objectPosition: 'top' })
+  assert.equal(round?.kind === 'image' && round.stroke, undefined)
+  assert.partialDeepStrictEqual(framed, { kind: 'image', stroke: 2, border: '#e3e6ec', borderStyle: 'dashed', radius: { tl: 8, tr: 8, br: 0, bl: 0 }, objectPosition: 'bottom-right' })
+  assert(padded?.kind === 'frame')
+  assert.partialDeepStrictEqual(padded, { name: 'Padded', radius: 12, padding: 4 })
+  assert.deepEqual(spots.map(layer => layer.kind === 'image' && layer.objectPosition), ['bottom-left', undefined])
+  const { warnings } = importHtml('<img src="sunset" style="width:40px;height:40px;object-position:10px 20px">')
+  assert.deepEqual(warnings.map(w => [w.property, w.value]), [['object-position', '10px 20px']])
 })
 
 test('alpha colors import as #rrggbbaa for fills, borders, text, decorations and gradient stops', () => {

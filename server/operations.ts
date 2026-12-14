@@ -97,7 +97,7 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
   'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis), ' +
   'runs (styled ranges [{text, weight?, italic?, color?, decoration?, font?, href?}] that join to the text; send runs without text to set both). ' +
-  'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
+  'Image: asset (sunset or uploaded hash), fit (cover/contain), objectPosition (center, top, bottom-right and the other 9-point positions; null clears), and radius, stroke, border and borderStyle as on frames (round avatar: radius half the size). ' +
   'Icon: icon (Lucide name from find_icons), color, strokeWidth (0.25-6, default 2 in a 24 unit box); size with w and h (default 24). ' +
   'Example: [{"kind":"frame","layout":"column","padding":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
 )
@@ -110,9 +110,10 @@ const props = z.strictObject({
   maxLines: text.shape.maxLines.nullable(), borderStyle: frame.shape.borderStyle.nullable(), runs: text.shape.runs.nullable(),
   minW: frame.shape.minW.nullable(), maxW: frame.shape.maxW.nullable(), minH: frame.shape.minH.nullable(), maxH: frame.shape.maxH.nullable(),
   rowGap: frame.shape.rowGap.nullable(),
+  objectPosition: image.shape.objectPosition.nullable(),
   position: frame.shape.position.nullable(), right: frame.shape.right.nullable(), bottom: frame.shape.bottom.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs, position, right, bottom, a min/max size, rowGap or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs, objectPosition, position, right, bottom, a min/max size, rowGap or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),

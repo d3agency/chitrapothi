@@ -10,6 +10,7 @@ import cover from './cover.svg?raw'
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
 export const AssetBase = createContext('/api/assets/')
 
+const imageBorder = '#c9cad3'
 const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
 const edges = (value: number | Sides) => typeof value === 'number' ? `${value}px` : `${value.top}px ${value.right}px ${value.bottom}px ${value.left}px`
 const rounding = (value: number | Corners) => typeof value === 'number' ? value : `${value.tl}px ${value.tr}px ${value.br}px ${value.bl}px`
@@ -48,7 +49,12 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     minWidth: layer.minW ?? 0, minHeight: layer.minH ?? 0, maxWidth: layer.maxW, maxHeight: layer.maxH,
     boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${withAlpha(shadow.color, shadow.opacity)}` : undefined,
   }
-  if (layer.kind === 'image') return { ...base, display: 'block', objectFit: layer.fit }
+  if (layer.kind === 'image') return {
+    ...base, display: 'block', objectFit: layer.fit, objectPosition: layer.objectPosition?.replace('-', ' '),
+    borderRadius: layer.radius && rounding(layer.radius),
+    ...layer.stroke && (typeof layer.stroke === 'number' ? { border: `${layer.stroke}px ${layer.borderStyle ?? 'solid'} ${layer.border ?? imageBorder}` }
+      : { borderWidth: edges(layer.stroke), borderStyle: layer.borderStyle ?? 'solid', borderColor: layer.border ?? imageBorder }),
+  }
   if (layer.kind === 'icon') return { ...base, display: 'block', color: layer.color }
   if (layer.kind === 'text') return {
     ...base, color: layer.color, fontFamily: fontStack(layer.font), fontSize: layer.fontSize,
