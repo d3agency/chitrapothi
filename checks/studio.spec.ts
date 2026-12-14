@@ -487,6 +487,88 @@ test('underline and strikethrough styles round-trip from the inspector to canvas
   await expect(price).toHaveCSS('text-decoration-color', 'rgb(255, 0, 0)')
 })
 
+test('italic, uppercase and a two-line clamp match on canvas, in PNG and in the ZIP', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  const title = plane.getByText('Studio Pro', { exact: true })
+  await title.click()
+  await page.getByLabel('Case', { exact: true }).selectOption('uppercase')
+  await expect(title).toHaveCSS('text-transform', 'uppercase')
+
+  const long = 'For creators and small teams who ship polished work every week, with room for reviews, handoff and the occasional rewrite.'
+  await plane.getByText('For creators and small teams.').click()
+  const content = page.getByLabel('Content', { exact: true })
+  await content.fill(long)
+  await content.press('Tab')
+  const subtitle = plane.getByText(long)
+  const italic = page.getByTitle('Italic', { exact: true })
+  await italic.click()
+  await expect(subtitle).toHaveCSS('font-style', 'italic')
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
+    face.family.replace(/"/g, '') === 'Inter' && face.style === 'italic' && face.status === 'loaded'))).toBe(true)
+  await page.getByLabel('Font', { exact: true }).selectOption('Manrope')
+  await expect(subtitle).toHaveCSS('font-style', 'normal')
+  await expect(page.getByTitle('Manrope has no italic', { exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByLabel('Font', { exact: true }).selectOption('Inter')
+  await expect(subtitle).toHaveCSS('font-style', 'italic')
+
+  const line = await subtitle.evaluate(node => parseFloat(getComputedStyle(node).lineHeight))
+  expect((await rect(subtitle)).height).toBeGreaterThan(line * 2.5)
+  await setNumber(page, 'Max lines', 2)
+  await expect(subtitle).toHaveCSS('-webkit-line-clamp', '2')
+  expect((await rect(subtitle)).height).toBeCloseTo(line * 2, 0)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const card = await rect(page.locator('.plane > div'))
+  const onCanvas = await Promise.all([title, subtitle].map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - card.x), y: Math.round(box.y - card.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  await page.locator('.tree').getByText('Pricing card').click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'card.png' : 'card.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  const faces = new TextDecoder().decode(zip['fonts/fonts.css']).match(/font-family: "Inter"; font-style: \w+/g)
+  expect(faces?.sort()).toEqual(['font-family: "Inter"; font-style: italic', 'font-family: "Inter"; font-style: normal'])
+  for (const [name, content] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, content)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  const root = await rect(exported)
+  const offTitle = offline.getByText('Studio Pro', { exact: true })
+  const offSubtitle = offline.getByText(long)
+  await expect(offTitle).toHaveCSS('text-transform', 'uppercase')
+  await expect(offSubtitle).toHaveCSS('font-style', 'italic')
+  await expect(offSubtitle).toHaveCSS('-webkit-line-clamp', '2')
+  const offCanvas = await Promise.all([offTitle, offSubtitle].map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - root.x), y: Math.round(box.y - root.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  expect(offCanvas).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('inspector fields preview while typing and scrubbing, and undo as one step', async ({ studio: page }) => {
   await open(page, true)
   const card = page.locator('.plane > div')
