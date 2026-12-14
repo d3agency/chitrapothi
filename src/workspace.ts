@@ -1,6 +1,9 @@
-import { parseDesign, sampleDesign, type Design } from './model'
+import { parseDesign, type Design } from './model'
+import { artboards, exampleDocument, examples, type Example } from './examples'
 import './workspace.css'
 import { agentDialog, consentScreen } from './connections'
+
+const previews: Record<string, string> = import.meta.glob('../examples/*.png', { eager: true, query: '?url', import: 'default' })
 
 type Bridge = {
   selection: () => string[]
@@ -92,7 +95,6 @@ const paths = {
   copy: 'M8 8h13v13H8zM4 16H3V3h13v1',
   trash: 'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7',
   restore: 'M4 4v6h6m-6 0a8.5 8.5 0 1 1 .8 7',
-  arrow: 'M4 12h16m-6-6 6 6-6 6',
   check: 'm4 12 5 5L20 6',
   connect: 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3',
 }
@@ -242,22 +244,29 @@ function library(files: FileInfo[], reload: () => void) {
     input.select()
   }
 
-  function starter(sample: boolean) {
-    const title = sample ? 'Pricing card' : 'Blank file'
-    const node = button('', () => named('New file', 'Create', sample ? title : 'Untitled', async name => {
-      const document: Design = sample ? sampleDesign() : { version: 1, layers: [] }
+  function starter(example?: Example) {
+    const title = example?.name ?? 'Blank file'
+    const node = button('', () => named('New file', 'Create', example ? title : 'Untitled', async name => {
+      const document: Design = example ? exampleDocument(example.id) : { version: 1, layers: [] }
       const file = fileInfo(await request('files', 'POST', { name, document }))
       if (view.isConnected) location.hash = `file/${file.id}`
     }), 'ws-starter')
-    const art = el('span', sample ? 'ws-sample' : 'ws-blank')
+    const art = el('span', example ? 'ws-art' : 'ws-art ws-blank')
     art.setAttribute('aria-hidden', 'true')
-    art.append(el('span'))
-    const label = el('span', '', title)
-    label.append(el('small', '', sample ? 'Open a sample design' : 'Start from scratch'))
-    node.append(art, label, icon('arrow'))
+    const preview = example && previews[`../examples/${example.id}.png`]
+    if (preview) {
+      const image = el('img')
+      image.src = preview
+      image.alt = ''
+      art.append(image)
+    } else art.append(el('span'))
+    const label = el('span', 'ws-label', title)
+    label.append(el('small', '', example ? artboards(example).map(({ w, h }) => `${w} × ${h}`).join(', ') : 'Start from scratch'))
+    if (example) node.title = example.description
+    node.append(art, label)
     return node
   }
-  starters.append(starter(false), starter(true))
+  starters.append(starter(), ...examples.map(starter))
   const timer = window.setInterval(async () => {
     if (!view.isConnected) { clearInterval(timer); return }
     if (document.hidden || document.querySelector('dialog[open]')) return
