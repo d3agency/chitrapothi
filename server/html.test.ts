@@ -435,7 +435,7 @@ test('characters outside the bundled Latin subset warn with the font and the cha
 test('the production fixtures import with zero warnings', () => {
   const dir = resolve(import.meta.dirname, 'fixtures/html')
   const files = readdirSync(dir).filter(name => name.endsWith('.html'))
-  assert.equal(files.length, 10)
+  assert.equal(files.length, 13)
   for (const file of files) assert.deepEqual(importHtml(readFileSync(resolve(dir, file), 'utf8')).warnings, [], file)
 })
 

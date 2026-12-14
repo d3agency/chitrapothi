@@ -545,7 +545,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   if (tag === 'table' && table?.spacing) frame.padding = typeof frame.padding === 'number' ? frame.padding + table.spacing : frame.padding
 
   frame.width = parent?.stretch && parent.frame.layout === 'column' && parent.frame.width !== 'fit' ? 'fill' : 'fit'
-  frame.height = parent?.stretch && parent.frame.layout === 'row' ? 'fill' : 'fit'
+  frame.height = parent?.stretch && parent.frame.layout === 'row' && !parent.frame.wrap ? 'fill' : 'fit'
   let image
   if (tag === 'img') {
     const src = attrs.get('src')
@@ -727,7 +727,7 @@ function textLayer(value: string, parent: Context | undefined, warn: Warn) {
   const missing = uncoveredCharacters(layer.font, value)
   if (missing.length) warn({ severity: 'dropped', value: missing.join(''), suggestion: missingGlyphs,
     message: `${layer.font} does not bundle ${describeCharacters(missing)}, so each machine draws them with its own fallback font.` })
-  if (parent?.stretch && parent.frame.layout === 'column' && parent.frame.width !== 'fit') layer.width = 'fill'
+  if (parent?.stretch && parent.frame.layout === 'column' && (parent.frame.width !== 'fit' || layer.align !== 'left')) layer.width = 'fill'
   return layer
 }
 
