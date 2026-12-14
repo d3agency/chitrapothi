@@ -23,7 +23,8 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   const base: CSSProperties = {
     boxSizing: 'border-box', position: relative ? 'relative' : 'absolute',
     left: relative ? undefined : layer.x, top: relative ? undefined : layer.y,
-    width, height, opacity: layer.opacity, flex: grow ? '1 1 0px' : '0 0 auto', minWidth: 0, minHeight: 0,
+    width, height, opacity: layer.opacity, flex: grow ? '1 1 0px' : '0 0 auto',
+    minWidth: layer.minW ?? 0, minHeight: layer.minH ?? 0, maxWidth: layer.maxW, maxHeight: layer.maxH,
     boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${withAlpha(shadow.color, shadow.opacity)}` : undefined,
   }
   if (layer.kind === 'image') return { ...base, display: 'block', objectFit: layer.fit }
@@ -36,8 +37,8 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     textDecorationThickness: px(layer.decorationThickness),
     fontStyle: layer.italic && fontInfo(layer.font).italic ? 'italic' : undefined, textTransform: layer.textTransform,
     ...layer.maxLines && { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: layer.maxLines, overflow: 'hidden' },
-    whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: '1lh',
-    maxWidth: flexParent && layer.width === 'fit' ? '100%' : undefined,
+    whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: layer.minH ? `max(1lh, ${layer.minH}px)` : '1lh',
+    maxWidth: flexParent && layer.width === 'fit' ? layer.maxW ? `min(${layer.maxW}px, 100%)` : '100%' : layer.maxW,
   }
   const surface: CSSProperties = {
     ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: rounding(layer.radius), overflow: 'hidden',
@@ -46,8 +47,10 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
       : { borderWidth: edges(layer.stroke), borderStyle: layer.borderStyle ?? 'solid', borderColor: layer.border },
   }
   if (layer.kind === 'rect' || layer.layout === 'free') return surface
+  const wraps = layer.layout === 'row' && layer.wrap
   return {
-    ...surface, display: 'flex', flexDirection: layer.layout, gap: layer.gap,
+    ...surface, display: 'flex', flexDirection: layer.layout, flexWrap: wraps ? 'wrap' : undefined,
+    gap: wraps && layer.rowGap !== undefined ? `${layer.rowGap}px ${layer.gap}px` : layer.gap,
     alignItems: layer.align, justifyContent: layer.justify, padding: edges(layer.padding),
   }
 }

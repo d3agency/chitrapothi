@@ -22,6 +22,7 @@ export type Corners = z.infer<typeof corners>
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
+  minW: size.optional(), maxW: size.optional(), minH: size.optional(), maxH: size.optional(),
   opacity: z.number().min(0).max(1),
   shadow: z.object({ x: number, y: number, blur: spacing, spread: number, color, opacity: z.number().min(0).max(1) }).optional(),
 })
@@ -35,6 +36,7 @@ const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
   align: z.enum(['start', 'center', 'end']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
+  wrap: z.boolean().optional(), rowGap: spacing.optional(),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
 const text = box.extend({

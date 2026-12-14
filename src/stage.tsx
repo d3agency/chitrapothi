@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
+import { bounds, free, limit, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
 import { newFrame, newIcon, newRect, newText } from './model'
 import { Session } from './session'
 import { LayerView } from './layers'
@@ -203,7 +203,8 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
           if (wide) h = w / ratio
           else w = h * ratio
         }
-        const to = { x: 0, y: 0, w: size(w), h: size(h) }
+        const only = items.length === 1 ? primary.layer : undefined
+        const to = { x: 0, y: 0, w: size(only ? limit(only, 'w', w) : w), h: size(only ? limit(only, 'h', h) : h) }
         to.x = from.x + (handle.includes('w') ? from.w - to.w : 0)
         to.y = from.y + (handle.includes('n') ? from.h - to.h : 0)
         session.change(entries => {

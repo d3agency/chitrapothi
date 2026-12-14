@@ -165,6 +165,31 @@ test('border-radius imports one to four values, 50% and per-corner longhands', (
   assert.equal(importHtml('<div style="border-radius:8px / 4px">A</div>').warnings[0]?.property, 'border-radius')
 })
 
+test('min and max sizes, flex-wrap and two-value gaps import onto frames, text and images', () => {
+  const { layers, warnings } = importHtml(`
+    <div layer-name="Tags" style="display:flex;flex-wrap:wrap;gap:8px 12px;max-width:320px">
+      <p style="min-width:40px;max-width:120px">Design</p>
+      <img src="sunset" style="width:100%;min-height:48px;max-height:none">
+    </div>
+    <div layer-name="Grid" style="display:flex;flex-wrap:wrap;row-gap:4px;column-gap:4px"><span>A</span></div>
+    <div layer-name="Stack" style="display:flex;flex-direction:column;flex-wrap:wrap;gap:6px 10px;min-height:200px"><span>A</span></div>
+    <div layer-name="Bad" style="display:flex;flex-wrap:wrap-reverse;max-width:50%;min-height:auto"><span>A</span></div>`)
+  const pick = (layer: Layer | undefined) => layer && Object.fromEntries(Object.entries(layer)
+    .filter(([key]) => ['name', 'kind', 'gap', 'wrap', 'rowGap', 'minW', 'maxW', 'minH', 'maxH'].includes(key)))
+  const [tags, grid, stack, bad] = layers
+  assert(tags?.kind === 'frame')
+  assert.deepEqual([tags, ...tags.children, grid, stack, bad].map(pick), [
+    { kind: 'frame', name: 'Tags', gap: 12, wrap: true, rowGap: 8, maxW: 320 },
+    { kind: 'text', name: 'Design', minW: 40, maxW: 120 },
+    { kind: 'image', name: 'Image', minH: 48 },
+    { kind: 'frame', name: 'Grid', gap: 4, wrap: true },
+    { kind: 'frame', name: 'Stack', gap: 6, minH: 200 },
+    { kind: 'frame', name: 'Bad', gap: 0 },
+  ])
+  assert.deepEqual(warnings.map(w => [w.property, w.value]), [['flex-wrap', 'wrap'], ['flex-wrap', 'wrap-reverse'], ['max-width', '50%']])
+  assert.deepEqual(parseDesign({ version: formatVersion, layers }).layers, layers)
+})
+
 test('Lucide svg, data-icon and data-lucide import as icon layers with color, size and stroke width', () => {
   const [button, bell, edit, link] = editable(`
     <button layer-name="Next" style="display:flex;gap:8px;align-items:center;color:#2f5bea"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Next</button>
@@ -318,7 +343,7 @@ test('line clamps and one-line ellipsis import as maxLines on that element only'
 
 test('every warning names its element, what was dropped or ignored, a suggestion and the layer it landed on', () => {
   const { layers, warnings } = importHtml(`
-    <section layer-name="Pricing" class="card" data-x="1" style="display:flex;flex-direction:column;max-width:600px;cursor:pointer;padding:1px 2px 3px 4px 5px">
+    <section layer-name="Pricing" class="card" data-x="1" style="display:flex;flex-direction:column;max-width:50%;cursor:pointer;padding:1px 2px 3px 4px 5px">
       <div style="margin:8px;font-family:Georgia">A</div>
       <div><em style="font-family:Manrope">B</em></div>
       <svg></svg>
@@ -334,8 +359,8 @@ test('every warning names its element, what was dropped or ignored, a suggestion
   assert.deepEqual(warnings.map(pick), [
     { severity: 'dropped', element: root, attribute: 'class', layerId: card.id },
     { severity: 'ignored', element: root, attribute: 'data-x', layerId: card.id },
+    { severity: 'dropped', element: root, property: 'max-width', value: '50%', layerId: card.id },
     { severity: 'dropped', element: root, property: 'padding', value: '1px 2px 3px 4px 5px', layerId: card.id },
-    { severity: 'dropped', element: root, property: 'max-width', value: '600px', layerId: card.id },
     { severity: 'ignored', element: root, property: 'cursor', value: 'pointer', layerId: card.id },
     { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'font-family', value: 'georgia', layerId: first.id },
     { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'margin', value: '8px', layerId: first.id },
@@ -347,7 +372,7 @@ test('every warning names its element, what was dropped or ignored, a suggestion
   for (const warning of warnings) {
     assert(warning.message && warning.suggestion, JSON.stringify(warning))
   }
-  assert.match(warnings[3]?.suggestion ?? '', /width:100%/)
+  assert.match(warnings[2]?.suggestion ?? '', /Percentages other than 100%/)
   assert.match(warnings[8]?.suggestion ?? '', /create_icon/)
 })
 
