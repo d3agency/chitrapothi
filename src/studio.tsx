@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Maximize, Minus, MousePointer2, Play, Plug, Plus, Redo2, Square, Type, Undo2, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Link2, Maximize, Minus, MousePointer2, Play, Plug, Plus, Redo2, Square, Type, Undo2, X } from 'lucide-react'
 import { Stage, type Tool } from './stage'
 import { Tree, Inspector } from './panels'
 import { LayerView } from './layers'
@@ -7,10 +7,12 @@ import { Session } from './session'
 import { textShortcut } from './text-shortcuts'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { bounds, free, measured, origin, pixels, planeBox, type Camera, type Point } from './geometry'
+import { free, measured, origin, pixels, type Point } from './geometry'
+import { useCamera } from './camera'
+import { shareDialog } from './share'
 import { copyMarkup } from './markup'
 import { layerName, newImage, type Layer } from './model'
-import type { EditorOptions } from './workspace'
+import { request, type EditorOptions } from './workspace'
 import './studio.css'
 
 const tools: { id: Tool; key: string; name: string; icon: typeof Frame }[] = [
@@ -37,7 +39,7 @@ export function Studio(options: EditorOptions) {
   const replacing = useRef<string | undefined>(undefined)
   const [tool, setTool] = useState<Tool>('select')
   const [space, setSpace] = useState(false)
-  const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 })
+  const { camera, setCamera, zoomAt, fit: fitTo } = useCamera(plane)
   const [preview, setPreview] = useState<Layer>()
   const [menu, setMenu] = useState<false | 'header' | Point>(false)
   const [transparent, setTransparent] = useState(false)
@@ -58,15 +60,8 @@ export function Studio(options: EditorOptions) {
   const exportRoot = useRef<HTMLDivElement>(null)
 
   function fit(onlySelection = false) {
-    const el = plane.current
-    const area = el?.parentElement
-    if (!el || !area) return
     const ids = onlySelection ? session.current.selection : session.current.document.layers.map(item => item.id)
-    const boxes = ids.flatMap(id => planeBox(id, el, zoom) ?? [])
-    const { x, y, w, h } = boxes.length ? bounds(boxes) : { x: 0, y: 0, w: 0, h: 0 }
-    const next = Math.max(.05, Math.min(onlySelection ? 2 : 1, (area.clientWidth - 100) / Math.max(w, 1), (area.clientHeight - 154) / Math.max(h, 1)))
-    setCamera({ zoom: next, x: Math.round((area.clientWidth - w * next) / 2 - x * next),
-      y: Math.round((area.clientHeight - h * next) / 2 - y * next - 14) })
+    fitTo(ids, onlySelection ? 2 : 1)
   }
 
   useLayoutEffect(() => { fit() }, [])
@@ -89,14 +84,6 @@ export function Studio(options: EditorOptions) {
     const timer = setTimeout(() => setMessage(''), 4500)
     return () => clearTimeout(timer)
   }, [message])
-
-  function zoomAt(requested: number, pos?: Point) {
-    const area = plane.current?.parentElement
-    if (!area) return
-    const next = Math.min(8, Math.max(.05, requested))
-    const { x, y } = pos ?? { x: area.clientWidth / 2, y: area.clientHeight / 2 }
-    setCamera({ zoom: next, x: x - (x - camera.x) * next / zoom, y: y - (y - camera.y) * next / zoom })
-  }
 
   useEffect(() => {
     function keys(event: KeyboardEvent) {
@@ -273,6 +260,7 @@ export function Studio(options: EditorOptions) {
       </div>
       <div className="end">
         <button title="MCP connections" onClick={options.agents}><Plug/>MCP</button>
+        <button title="Share with a client" onClick={() => shareDialog(request, options.fileId, name)}><Link2/>Share</button>
         <button title="Undo" disabled={!session.past.length} onClick={() => session.undo()}><Undo2/></button>
         <button title="Redo" disabled={!session.future.length} onClick={() => session.undo(true)}><Redo2/></button>
         <button title="Preview" disabled={!frame} onClick={() => setPreview(output(frame))}><Play/></button>

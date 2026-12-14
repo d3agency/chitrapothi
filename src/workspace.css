@@ -204,6 +204,15 @@
 .ws-connection { margin-top: 14px; }
 .ws-connection small { display: block; color: #656675; margin-top: 2px; }
 .ws-mcp .ws-connection button { color: #aa3828; }
+.ws-share { width: min(520px, calc(100% - 32px)); }
+.ws-share-create { display: flex; gap: 8px; }
+.ws-share-create input { flex: 1; min-width: 0; }
+.ws-share-link + .ws-share-link { border-top: 1px solid #f0f0f3; }
+.ws-share-link { padding-bottom: 12px; }
+.ws-share .ws-command { margin: 8px 0; }
+.ws-share .ws-command code { font-size: 12px; }
+.ws-check { display: flex; align-items: center; gap: 7px; color: #4c4d57; }
+.ws-check input { margin: 0; width: auto; height: auto; box-shadow: none; }
 
 .ws-page main {
   width: min(860px, calc(100% - 48px));

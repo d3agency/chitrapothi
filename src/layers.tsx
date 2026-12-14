@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import type { Frame, Layer } from './model'
 import cover from './cover.svg?raw'
 
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
+export const AssetBase = createContext('/api/assets/')
 
 const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
 
@@ -57,6 +58,7 @@ type Props = {
 
 export function LayerView({ layer, parent, root = false, editing, finish }: Props) {
   const el = useRef<HTMLDivElement>(null)
+  const assets = useContext(AssetBase)
   const edit = editing === layer.id
   useLayoutEffect(() => {
     if (edit && el.current) {
@@ -67,7 +69,7 @@ export function LayerView({ layer, parent, root = false, editing, finish }: Prop
   if (layer.hidden) return null
   const css = style(layer, parent, root)
   if (layer.kind === 'image') {
-    const src = layer.asset === 'sunset' ? artwork : `/api/assets/${layer.asset}`
+    const src = layer.asset === 'sunset' ? artwork : assets + layer.asset
     return <img data-id={layer.id} style={css} draggable={false} src={src} alt=""/>
   }
   if (layer.kind === 'text') {

@@ -22,6 +22,7 @@ type Bridge = {
 }
 
 export type EditorOptions = {
+  fileId: string
   name: string
   document: Design
   readOnly: boolean
@@ -434,7 +435,7 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
     const canvas = el('div', 'ws-editor')
     root.replaceChildren(canvas)
     cleanup = editor(canvas, {
-      name: file.name, document: latest.document, readOnly: !writable, status, upload,
+      fileId: file.id, name: file.name, document: latest.document, readOnly: !writable, status, upload,
       attach(value) { bridge = value; void syncEditor() },
       agents: () => agentDialog(request),
       back: () => { location.hash = '' },
