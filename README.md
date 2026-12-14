@@ -55,13 +55,15 @@ The server has 24 tools:
 
 `check_design` renders the artboard and reports text that overflows or is cut off, children clipped by their frame, fixed heights shorter than their content, zero-size and hidden layers, text below WCAG AA contrast (4.5:1, or 3:1 for large text), overlapping siblings in free layout, fractional pixels, and default names such as Frame or div. Each finding names the layer and rule and suggests a `batch_edit` operation. Agents should run it on each artboard before reporting done.
 
+`write_html` and `create_file` report every part of the HTML they could not import, up to 100 warnings. Each warning gives the element as a CSS selector path (for example `section[layer-name="Plan"] > div:nth-of-type(2)`), the attribute or CSS property and its value, and a severity: `dropped` means the look changed, and `ignored` means it did not. It also says what to use instead and gives the `layerId` of the layer the element became, or of its nearest imported ancestor, so `batch_edit` can fix it.
+
 A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.
 
 ## Tests
 
 `npm test` builds the app and runs three suites:
 
-- `server/*.test.ts` runs 39 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, and `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample.
+- `server/*.test.ts` runs 41 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, and `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample.
 - `checks/studio.spec.ts` runs 13 Chrome tests against a temporary server: drawing and undo, creating a file from an example, text reflow and zoom, a second tab and failed saves, duplicate and trash with images, flex layout, PNG and offline ZIP export, exporting a single nested layer, bundled fonts offline, exporting several layers or all artboards, underline and strikethrough styles, inspector live preview, and auto layout drag. `checks/connector.spec.ts` runs 2 tests. The first connects through OAuth, builds and revises layers in an open file, then covers undo, export, and disconnecting. The second covers OAuth discovery, read-only access, token refresh, invalid codes, and untrusted origins.
 - `tests/layout.spec.ts` runs 6 Chrome tests against the step 1 layout experiment in `lab/`.
 

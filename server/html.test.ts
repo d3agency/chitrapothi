@@ -85,7 +85,7 @@ test('unsupported markup and style values are reported and cannot leak into laye
   assert.equal(layers.length, 1)
   assert.partialDeepStrictEqual(layers[0], { text: 'Visible', fontSize: 16, color: '#202025' })
   for (const key of ['style', 'custom-element', 'class', 'position', 'color', 'font-size']) {
-    assert(warnings.some(value => value.includes(key)), key)
+    assert(warnings.some(({ attribute, property, message }) => [attribute, property, message].join(' ').includes(key)), key)
   }
   assert.deepEqual(parseDesign({ version: 1, layers }).layers, layers)
 })
@@ -114,14 +114,14 @@ test('font-family picks the first bundled family and maps system stacks with a w
     const { layers, warnings } = importHtml(`<p style="font-family:${stack}">Aa</p>`)
     const [layer] = layers
     assert(layer?.kind === 'text')
-    return [layer.font, warnings]
+    return [layer.font, warnings.map(warning => warning.message)]
   }
   assert.deepEqual(pick(`-apple-system, 'Source Serif 4', serif`), ['Source Serif 4', []])
   assert.deepEqual(pick("'plus jakarta sans'"), ['Plus Jakarta Sans', []])
   assert.deepEqual(pick('system-ui, sans-serif'), ['Inter', ['Font system-ui is not bundled; using Inter.']])
   assert.deepEqual(pick('Georgia, serif'), ['Source Serif 4', ['Font georgia is not bundled; using Source Serif 4.']])
   assert.deepEqual(pick('ui-monospace, Menlo, monospace'), ['JetBrains Mono', ['Font ui-monospace is not bundled; using JetBrains Mono.']])
-  assert.deepEqual(pick('Comic Sans MS'), ['Inter', ['Unsupported font-family value.']])
+  assert.deepEqual(pick('Comic Sans MS'), ['Inter', ['Unsupported font-family value; used the default.']])
 })
 
 test('text-decoration shorthand and longhands import every decoration field', () => {
@@ -156,6 +156,48 @@ test('nested u and s combine, and unsupported decoration values warn', () => {
   for (const style of ['text-decoration:overline', 'text-decoration:underline blink', 'text-decoration-style:groovy',
     'text-decoration-color:var(--x)', 'text-decoration-thickness:500px', 'text-underline-offset:1em']) {
     const { warnings } = importHtml(`<p style="${style}">A</p>`)
-    assert(warnings.some(warning => warning.includes(style.split(':')[0]!)), style)
+    assert(warnings.some(warning => warning.property === style.split(':')[0]), style)
   }
+})
+
+test('every warning names its element, what was dropped or ignored, a suggestion and the layer it landed on', () => {
+  const { layers, warnings } = importHtml(`
+    <section layer-name="Pricing" class="card" data-x="1" style="display:flex;flex-direction:column;max-width:600px;cursor:pointer;padding:1px 2px 3px">
+      <div style="margin:8px;font-family:Georgia">A</div>
+      <div><em>B</em></div>
+      <svg></svg>
+      <p style="color:var(--ink);bad">Price</p>
+    </section>`)
+  const [card] = layers
+  assert(card?.kind === 'frame')
+  const [first, second, price] = card.children
+  assert(first?.kind === 'frame' && second?.kind === 'frame' && price?.kind === 'text')
+  const root = 'section[layer-name="Pricing"]'
+  const pick = ({ severity, element, attribute, property, value, layerId }: typeof warnings[number]) =>
+    ({ severity, element, ...(attribute && { attribute }), ...(property && { property }), ...(value && { value }), layerId })
+  assert.deepEqual(warnings.map(pick), [
+    { severity: 'dropped', element: root, attribute: 'class', layerId: card.id },
+    { severity: 'ignored', element: root, attribute: 'data-x', layerId: card.id },
+    { severity: 'dropped', element: root, property: 'padding', value: '1px 2px 3px', layerId: card.id },
+    { severity: 'dropped', element: root, property: 'max-width', value: '600px', layerId: card.id },
+    { severity: 'ignored', element: root, property: 'cursor', value: 'pointer', layerId: card.id },
+    { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'font-family', value: 'georgia', layerId: first.id },
+    { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'margin', value: '8px', layerId: first.id },
+    { severity: 'dropped', element: `${root} > div:nth-of-type(2) > em`, layerId: second.children[0]?.id },
+    { severity: 'dropped', element: `${root} > svg`, layerId: card.id },
+    { severity: 'dropped', element: `${root} > p`, value: 'bad', layerId: price.id },
+    { severity: 'dropped', element: `${root} > p`, property: 'color', value: 'var(--ink)', layerId: price.id },
+  ])
+  for (const warning of warnings) {
+    assert(warning.message && warning.suggestion, JSON.stringify(warning))
+  }
+  assert.match(warnings[3]?.suggestion ?? '', /width:100%/)
+  assert.match(warnings[8]?.suggestion ?? '', /create_icon/)
+})
+
+test('warnings are capped at 100 with a count of the rest', () => {
+  const { warnings } = importHtml('<div class="x">a</div>'.repeat(150))
+  assert.equal(warnings.length, 101)
+  assert.equal(warnings[99]?.element, 'div:nth-of-type(100)')
+  assert.equal(warnings[100]?.message, '50 more warnings were omitted.')
 })

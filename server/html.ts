@@ -1,12 +1,24 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
-import { findFont, type FontFamily } from '../src/fonts.ts'
+import { findFont, fontLibrary, type FontFamily } from '../src/fonts.ts'
 import { decorationStyles, maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
 type Node = DefaultTreeAdapterTypes.ChildNode
 type Decoration = Pick<ReturnType<typeof newText>, 'decoration' | 'decorationStyle' | 'decorationColor' | 'decorationThickness' | 'underlineOffset'>
 type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing'>
-type Warn = (message: string) => void
+export type ImportWarning = {
+  severity: 'dropped' | 'ignored'
+  element: string
+  attribute?: string
+  property?: string
+  value?: string
+  message: string
+  suggestion: string
+  layerId?: string
+}
+type Note = Omit<ImportWarning, 'element' | 'layerId'>
+type Warn = (note: Note) => void
+type Site = { path: string; parent?: Site; layer?: Layer }
 
 const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
 const inline = new Set('span strong b a small label u s del em i'.split(' '))
@@ -17,6 +29,88 @@ const colors = new Map(Object.entries({
   gray: '#808080', grey: '#808080', yellow: '#ffff00', orange: '#ffa500', purple: '#800080',
   pink: '#ffc0cb', navy: '#000080', teal: '#008080', silver: '#c0c0c0', maroon: '#800000',
 }))
+
+const families = fontLibrary.map(font => font.family).join(', ')
+const cssHelp = 'See get_design_guide for the supported CSS.'
+const harmless = new Set(['cursor', 'transition', 'animation', 'outline', 'user-select', 'pointer-events', 'list-style',
+  'list-style-type', 'text-rendering', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'will-change', 'content',
+  'appearance', '-webkit-appearance', 'box-sizing', 'flex-shrink', 'flex-basis', 'vertical-align', 'resize'])
+const propertyHints: [RegExp, string][] = [
+  [/^(min|max)-(width|height)$/, 'Min and max sizes are not supported. Use width:100% (fill) inside a fixed-width parent, or a fixed px size.'],
+  [/^margin/, 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.'],
+  [/^(top|left|right|bottom|inset)$/, 'Offsets are not supported in HTML import. Lay out with flex, or place the layer in a free-layout frame with batch_edit x and y.'],
+  [/^position$/, 'Positioning is not supported in HTML import. Lay out with flex, or use a free-layout frame with batch_edit x and y.'],
+  [/^z-index$/, 'Paint order follows layer order. Reorder with a batch_edit move.'],
+  [/^flex-wrap$/, 'Wrapping rows are not supported. Split the items into several rows.'],
+  [/^(row-gap|column-gap)$/, 'Use gap with one px value.'],
+  [/^(grid|grid-.*|place-.*|align-self|align-content|justify-self|justify-items|order)$/, 'Use nested flex rows and columns with align-items and justify-content.'],
+  [/^padding-(top|right|bottom|left)$/, 'Per-side padding is not supported. Use padding with one or two values, or padding-block and padding-inline.'],
+  [/^border-(top|right|bottom|left)/, 'Per-side borders are not supported. Use a full border, or an <hr> or 1px-high div as a divider.'],
+  [/^border-.*radius$/, 'Per-corner radius is not supported. Use border-radius with one value.'],
+  [/^font-style$/, 'Italic is not supported. Remove it, or show emphasis with weight or color.'],
+  [/^(text-transform|font-variant.*)$/, 'Type the text in the case you want.'],
+  [/^(white-space|text-overflow|overflow-wrap|word-break|word-wrap|hyphens|-webkit-line-clamp|line-clamp)$/, 'Text always wraps to its width. Set a fixed width on the text or its parent, or shorten the text.'],
+  [/^overflow(-x|-y)?$/, 'Frames always clip their children. Remove the property.'],
+  [/^(transform|rotate|scale|translate|transform-origin)$/, 'Transforms are not supported. Lay out with flex, or use x and y in a free-layout frame.'],
+  [/^(filter|backdrop-filter|mix-blend-mode)$/, 'Filters and blend modes are not supported. Use a solid fill, gradient, shadow or opacity.'],
+  [/^(aspect-ratio|object-position)$/, 'Set width and height in px and use object-fit cover or contain.'],
+  [/^font$/, 'Use font-family, font-size, font-weight and line-height longhands.'],
+  [/^(text-shadow|text-indent|word-spacing|text-align-last)$/, 'Not supported for text. Remove it.'],
+]
+const valueHints: Record<string, string> = {
+  display: 'Use display:flex (with flex-direction) or block. Grid, table and inline-grid are not supported; nest flex rows and columns.',
+  'flex-direction': 'Use row or column. Reverse directions are not supported; reorder the elements.',
+  'align-items': 'Use start, center, end or stretch.',
+  'justify-content': 'Use start, center, end or space-between.',
+  flex: 'Use flex:1 to fill the remaining space, or omit it to fit the content.',
+  'flex-grow': 'Use flex-grow 0 or 1.',
+  width: 'Use px (1 to 16000), 100% to fill the parent, or auto/fit-content to fit the content.',
+  height: 'Use px (1 to 16000), 100% to fill the parent, or auto/fit-content to fit the content.',
+  'font-size': 'Use px between 1 and 1000.',
+  'font-weight': 'Use 100 to 900, normal or bold, within the font\'s weight range.',
+  'font-family': `Use a bundled family: ${families}.`,
+  'line-height': 'Use a unitless multiplier (0.5 to 5), px or %.',
+  'letter-spacing': 'Use px between -100 and 100, or normal.',
+  color: 'Use an opaque #rrggbb, #rgb, rgb() or a basic color name. Alpha and CSS variables are not supported; use layer opacity.',
+  'text-align': 'Use left, center or right.',
+  gap: 'Use one px value between 0 and 2000.',
+  padding: 'Use one or two px values (vertical horizontal). Per-side padding is not supported.',
+  'padding-block': 'Use one px value.',
+  'padding-inline': 'Use one px value.',
+  opacity: 'Use a number from 0 to 1.',
+  'box-shadow': 'Use one outer shadow: x y blur spread color, in px. Inset and multiple shadows are not supported.',
+  background: 'Use an opaque color or linear-gradient(angle, color, color) with two stops.',
+  'background-color': 'Use an opaque color. Alpha is not supported; use layer opacity.',
+  'background-image': 'Use linear-gradient(angle, color, color) with two stops. Images must be <img> elements.',
+  border: 'Use border:<px> solid <color>. Dashed and dotted borders are not supported.',
+  'border-width': 'Use one px value.',
+  'border-color': 'Use an opaque color.',
+  'border-style': 'Only solid borders are supported.',
+  'border-radius': 'Use one px value or 50%.',
+  'box-sizing': 'Layers are always border-box. Remove it.',
+  overflow: 'Frames always clip their children. Remove it.',
+  margin: 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.',
+  'object-fit': 'Use cover or contain.',
+  'text-decoration': 'Use underline and/or line-through, with an optional solid, double, dotted, dashed or wavy style, color and px thickness.',
+  'text-decoration-line': 'Use none, underline or line-through.',
+  'text-decoration-style': 'Use solid, double, dotted, dashed or wavy.',
+  'text-decoration-color': 'Use an opaque color or currentColor.',
+  'text-decoration-thickness': 'Use px between 0.5 and 100, or auto.',
+  'text-underline-offset': 'Use px between -100 and 100, or auto.',
+}
+const elementHints: [RegExp, string][] = [
+  [/^svg$/, 'Use find_icons and create_icon, then <img src="<hash>">.'],
+  [/^(input|textarea|select|option)$/, 'Draw the field as a div with a border, padding and placeholder text.'],
+  [/^(table|thead|tbody|tfoot|tr|td|th|dl|dt|dd)$/, 'Use flex rows and columns of divs.'],
+  [/^style$/, 'Stylesheets are not read. Put every style in the element\'s style attribute.'],
+  [/^(picture|canvas)$/, 'Use <img src="sunset"> or an uploaded image hash from upload_image.'],
+  [/^(code|pre|kbd|samp)$/, 'Use a <span> or <p> with font-family "JetBrains Mono" or "Geist Mono".'],
+  [/^(blockquote|q|cite|mark|sup|sub|abbr|time)$/, 'Use <p> or <span> with inline styles.'],
+]
+
+function hint(hints: [RegExp, string][], key: string, fallback: string) {
+  return hints.find(([pattern]) => pattern.test(key))?.[1] ?? fallback
+}
 
 const sans = 'Inter', serif = 'Source Serif 4', mono = 'JetBrains Mono'
 const substitutes = new Map<string, FontFamily>([
@@ -33,7 +127,7 @@ function fontFamily(value: string, warn: Warn) {
   if (bundled) return bundled
   const name = names.find(name => substitutes.has(name))
   const substitute = name === undefined ? undefined : substitutes.get(name)
-  if (substitute) warn(`Font ${name} is not bundled; using ${substitute}.`)
+  if (substitute) warn({ severity: 'dropped', property: 'font-family', value, message: `Font ${name} is not bundled; using ${substitute}.`, suggestion: `Use a bundled family: ${families}.` })
   return substitute
 }
 
@@ -171,7 +265,10 @@ function declarations(element: Element, warn: Warn) {
   for (const key of attrs.keys()) {
     if (key === 'width' || key === 'height') style.set(key, attrs.get(key) ?? '')
     else if (!['style', 'id', 'layer-name', 'data-name', 'data-layer-name', 'aria-label', 'alt', 'src', 'hidden'].includes(key)) {
-      warn(`Ignored attribute: ${key.slice(0, 40)}`)
+      const attribute = key.slice(0, 40)
+      warn(key === 'class'
+        ? { severity: 'dropped', attribute, message: 'Ignored the class attribute; stylesheets and class names are not read.', suggestion: 'Put every style in the style attribute.' }
+        : { severity: 'ignored', attribute, message: `Ignored attribute ${attribute}.`, suggestion: 'Remove it. Only style, layer-name, id, aria-label, alt, src, width, height and hidden are read.' })
     }
   }
   const css = attrs.get('style') ?? ''
@@ -180,7 +277,7 @@ function declarations(element: Element, warn: Warn) {
     if (!entry.trim()) continue
     const colon = entry.indexOf(':')
     if (colon <= 0) {
-      warn('Ignored malformed inline style.')
+      warn({ severity: 'dropped', value: entry.trim().slice(0, 80), message: 'Ignored a malformed inline style declaration.', suggestion: 'Write declarations as property:value, separated by semicolons.' })
       continue
     }
     const key = entry.slice(0, colon).trim().toLowerCase()
@@ -191,7 +288,9 @@ function declarations(element: Element, warn: Warn) {
     if (value === undefined) return
     style.delete(key)
     const result = parse(value)
-    if (result === undefined) warn(`Unsupported ${key} value.`)
+    if (result === undefined) {
+      warn({ severity: 'dropped', property: key, value: value.slice(0, 80), message: `Unsupported ${key} value; used the default.`, suggestion: valueHints[key] ?? cssHelp })
+    }
     return result
   }
   return { attrs, style, read }
@@ -210,7 +309,9 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (tag === 'small') font.fontSize = Math.max(1, font.fontSize * .8)
   if (tag === 'u') font.decoration = addLine(font.decoration, 'underline')
   if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
-  if (tag === 'em' || tag === 'i') warn('Italic text is not supported.')
+  if (tag === 'em' || tag === 'i') {
+    warn({ severity: 'dropped', message: `Italic text is not supported; <${tag}> imported upright.`, suggestion: 'Show emphasis with weight or color, or use a <span>.' })
+  }
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
   font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 100, 900)) ?? font.weight
@@ -341,7 +442,12 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   read('box-sizing', v => v === 'border-box' ? v : undefined)
   read('overflow', v => v === 'hidden' ? v : undefined)
   read('margin', v => pixels(v) === 0 ? 0 : undefined)
-  for (const key of style.keys()) warn(`Ignored CSS property: ${key.slice(0, 40)}`)
+  for (const [key, value] of style) {
+    const property = key.slice(0, 40)
+    const quiet = harmless.has(key) || (key === 'font-style' && value === 'normal') || (key === 'position' && (value === 'relative' || value === 'static'))
+    warn({ severity: quiet ? 'ignored' : 'dropped', property, value: value.slice(0, 80), message: `Ignored CSS property ${property}.`,
+      suggestion: quiet ? 'It has no effect on the design. Remove it.' : hint(propertyHints, key, `Remove it. ${cssHelp}`) })
+  }
   return { frame, font, stretch, name, image, flex }
 }
 
@@ -371,12 +477,27 @@ function textLayer(value: string, parent?: Context) {
   return layer
 }
 
-export function importHtml(html: string): { layers: Layer[], warnings: string[] } {
-  const warnings = new Set<string>()
-  const warn = (message: string) => {
-    if (warnings.size < 32) warnings.add(message)
+const maxWarnings = 100
+
+function selector(element: Element) {
+  const tag = element.tagName.slice(0, 40)
+  const attrs = new Map(element.attrs.map(({ name, value }) => [name, value.trim()]))
+  const named = ['layer-name', 'data-layer-name', 'data-name', 'aria-label', 'id', 'alt'].find(key => attrs.get(key))
+  const label = named && JSON.stringify(attrs.get(named)?.slice(0, 40))
+  const siblings = (element.parentNode?.childNodes ?? []).filter(node => 'tagName' in node && node.tagName === element.tagName)
+  const nth = !named && siblings.length > 1 ? `:nth-of-type(${siblings.indexOf(element) + 1})` : ''
+  return `${tag}${named ? `[${named}=${label}]` : ''}${nth}`
+}
+
+export function importHtml(html: string): { layers: Layer[], warnings: ImportWarning[] } {
+  const notes: { site: Site, note: Note }[] = []
+  let omitted = 0
+  const warner = (site: Site): Warn => note => {
+    if (notes.some(item => item.site === site && JSON.stringify(item.note) === JSON.stringify(note))) return
+    if (notes.length < maxWarnings) notes.push({ site, note })
+    else omitted++
   }
-  function convert(items: (Element | string)[], parent?: Context, inlineFlow = false): Layer[] {
+  function convert(items: (Element | string)[], parent?: Context, inlineFlow = false, parentSite?: Site): Layer[] {
     const layers: Layer[] = []
     for (const [i, item] of items.entries()) {
       if (typeof item === 'string') {
@@ -387,9 +508,12 @@ export function importHtml(html: string): { layers: Layer[], warnings: string[] 
         continue
       }
       const tag = item.tagName
+      const site: Site = { path: parentSite ? `${parentSite.path} > ${selector(item)}` : selector(item), parent: parentSite }
+      const warn = warner(site)
       const textTag = paragraphs.has(tag) || inline.has(tag)
       if (!textTag && !containers.has(tag) && tag !== 'img' && tag !== 'hr') {
-        warn(`Skipped unsupported element: <${tag.slice(0, 40)}>`)
+        warn({ severity: 'dropped', message: `Skipped unsupported element <${tag.slice(0, 40)}> and its content.`,
+          suggestion: hint(elementHints, tag, 'Use div, section, p, span, h1-h6, button, img or hr with inline styles.') })
         continue
       }
       const children = content(item.childNodes)
@@ -419,8 +543,10 @@ export function importHtml(html: string): { layers: Layer[], warnings: string[] 
           image.width = image.height = 'fill'
           frame.children = [image]
         } else {
-          frame.children = convert(children, context, inlineRow && !flex)
+          site.layer = frame
+          frame.children = convert(children, context, inlineRow && !flex, site)
         }
+        site.layer = frame
         layers.push(frame)
         continue
       }
@@ -432,11 +558,15 @@ export function importHtml(html: string): { layers: Layer[], warnings: string[] 
       layer.hidden = frame.hidden
       layer.opacity = frame.opacity
       if (frame.shadow) layer.shadow = frame.shadow
+      site.layer = layer
       layers.push(layer)
     }
     return layers
   }
   const layers = convert(content(fragment(html)))
   if (!layers.length) throw new Error('HTML contains no supported content.')
-  return { layers, warnings: [...warnings] }
+  const owner = (site?: Site): Layer | undefined => site && (site.layer ?? owner(site.parent))
+  const warnings = notes.map(({ site, note }): ImportWarning => ({ ...note, element: site.path, layerId: owner(site)?.id }))
+  if (omitted) warnings.push({ severity: 'ignored', element: 'fragment', message: `${omitted} more warnings were omitted.`, suggestion: 'Fix the warnings above and import again to see the rest.' })
+  return { layers, warnings }
 }

@@ -191,7 +191,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     review: 'Before reporting done, call check_design on each artboard you changed. Apply the suggested fix operations with batch_edit or make a better edit, then check again until passed is true.',
     quality: 'Production quality, the bar the bundled examples meet: spacing from the 4/8 scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128); at most 2 font families and one type scale of up to 7 sizes, body 14 to 16 px in apps; one neutral ramp plus one brand color; text contrast at least 4.5:1 (3:1 at 24 px and up); real, specific copy and consistent data, never placeholders; every layer named for its role, never Frame or Text; row and column frames with fill and fit everywhere except decorative art; text height fit; artboards 1440, 1280 or 390 wide.',
     export: 'export_layer exports any layer, not only artboards: pass up to 10 nodeIds and format zip (offline bundle), png (scale 1 or 2, transparent outside the layer) or html. Nested layers export alone at their rendered size, so fit and fill resolve to pixels. Files are named after each layer, for example Button.zip or Button@2x.png.',
-    limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design. HTML accepts a static inline CSS subset and reports translation warnings.',
+    limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design. HTML accepts a static inline CSS subset. Warnings list severity (dropped changed the look, ignored did not), element (a CSS selector path), attribute or property, value, message, suggestion and layerId; fix dropped ones first.',
   }))
 
   server.registerTool('list_files', {
@@ -364,7 +364,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   }, ({ fileId, revision, operations }) => result(apply(fileId, revision, operations)))
 
   server.registerTool('write_html', {
-    description: 'Convert inline HTML and CSS into native editable layers. Append to root or a frame, insert at an index, or replace a layer. Review warnings and verify with get_screenshot.',
+    description: 'Convert inline HTML and CSS into native editable layers. Append to root or a frame, insert at an index, or replace a layer. Each warning names the element, the property and value, whether the look changed (dropped) or not (ignored), a suggestion, and the layerId it landed on for a batch_edit fix. Verify with get_screenshot and check_design.',
     inputSchema: { ...edit, html, parentId: nodeId.optional(), replaceId: nodeId.optional(), index: z.int().nonnegative().optional() },
     annotations: write,
   }, ({ fileId, revision, html, parentId, replaceId, index }) => {
@@ -377,7 +377,11 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
       parent?.kind === 'frame' && parent.layout !== 'free', replace?.layer)
     const layers = compact(parsed.layers)
     const response = apply(fileId, revision, [replaceId ? { op: 'replace', id: replaceId, layers } : { op: 'insert', parentId, index, layers }])
-    return result({ ...response, warnings: parsed.warnings })
+    const order = [...indexDesign({ version: 1, layers: parsed.layers }).keys()]
+    const warnings = parsed.warnings.map(warning => ({
+      ...warning, layerId: warning.layerId && response.created[order.indexOf(warning.layerId)]?.id,
+    }))
+    return result({ ...response, warnings })
   })
 
   async function storeImage(mime: string, bytes: Buffer) {
