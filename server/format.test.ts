@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { formatVersion, indexDesign, migrate, migrations, NewerFormatError, parseDesign, previewDesign, type Migration } from '../src/model.ts'
+import { formatVersion, indexDesign, migrate, migrations, NewerFormatError, newFrame, parseDesign, previewDesign, type Layer, type Migration } from '../src/model.ts'
 
 const fixtureDir = new URL('./fixtures/format-v1/', import.meta.url)
 const fixtures = readdirSync(fixtureDir).filter(name => name.endsWith('.json'))
@@ -58,6 +58,28 @@ test('a newer file previews with the fields this build knows, and fails when its
   const newer = { ...current, version: formatVersion + 1, layers: current.layers.map(layer => ({ ...layer, future: true })) }
   assert.deepEqual(previewDesign(newer), current)
   assert.throws(() => previewDesign({ version: formatVersion + 1, layers: [{ kind: 'future' }] }))
+})
+
+test('format 2 replaces padX and padY with padding, a number when both match and per side otherwise', () => {
+  type Stored = { kind: string; name: string; padX?: number; padY?: number; children?: Stored[] }
+  for (const { name, json } of fixtures) {
+    freeze(json)
+    const stored = new Map<string, Stored>()
+    const walk = (layers: Stored[]) => { for (const layer of layers) { stored.set(layer.name, layer); walk(layer.children ?? []) } }
+    walk((json as { layers: Stored[] }).layers)
+    const migrated = migrations[0]!(json as Record<string, unknown>) as { layers: Layer[] }
+    const frames = [...indexDesign(migrated).values()].map(entry => entry.layer).filter(layer => layer.kind === 'frame')
+    assert(frames.length > 0, name)
+    for (const frame of frames) {
+      assert(!('padX' in frame) && !('padY' in frame), `${name}: ${frame.name}`)
+      const { padX, padY } = stored.get(frame.name) ?? assert.fail(`${name}: ${frame.name} missing`)
+      assert.deepEqual(frame.padding, padX === padY ? padX : { top: padY, right: padX, bottom: padY, left: padX }, `${name}: ${frame.name}`)
+    }
+    const kinds = (layers: { kind: string; children?: unknown[] }[]): string[] => layers.flatMap(layer => [layer.kind, ...kinds((layer.children ?? []) as never)])
+    assert.deepEqual(kinds(migrated.layers), kinds((json as { layers: Stored[] }).layers), name)
+  }
+  const mixed = parseDesign({ version: 1, layers: [{ ...newFrame('Row'), padding: undefined, padX: 24, padY: 8 }] }).layers[0]
+  assert.deepEqual(mixed?.kind === 'frame' && mixed.padding, { top: 8, right: 24, bottom: 8, left: 24 })
 })
 
 test('v1 fixtures from the examples and from MCP parse at the current format without changing them', () => {
