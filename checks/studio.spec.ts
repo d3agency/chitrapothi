@@ -10,7 +10,7 @@ import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
 import { artboards, assetIds, exampleDocument, examples } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
-import { formatVersion, newFrame, newText } from '../src/model'
+import { formatVersion, newFrame, newRect, newText, type Layer } from '../src/model'
 
 const test = base.extend<{ studio: Page }>({
   studio: async ({ page }, use) => {
@@ -994,6 +994,124 @@ test('a max-width paragraph and a wrapping chip row match on canvas, in the ZIP 
   await expect(offline.getByText('A', { exact: true }).locator('../..')).toHaveCSS('flex-wrap', 'wrap')
   expect(await lines(offline)).toHaveLength(2)
   expect(await local([offText, ...labels(offline)], await rect(exported))).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
+test('an absolute badge keeps its corner as the row reflows, drags without reordering, and a frame with clip off shows a shadow, matching the ZIP and PNG', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const avatar = (letter: string) => ({ ...newFrame(`Avatar ${letter}`), layout: 'column' as const, w: 40, h: 40, radius: 20, fill: '#dfe7fd',
+    align: 'center' as const, justify: 'center' as const, clip: false, children: [{ ...newText(letter, 14), name: `Initial ${letter}` }] as Layer[] })
+  const badge = { ...newRect(), name: 'Badge', position: 'absolute' as const, right: -4, y: -4, w: 24, h: 24, radius: 12, fill: '#e5484d', stroke: 2, border: '#ffffff' }
+  const [a, b, c] = ['A', 'B', 'C'].map(avatar)
+  b!.children.push(badge)
+  const avatars = { ...newFrame('Avatars'), layout: 'row' as const, width: 'fit' as const, height: 'fit' as const, gap: 12, transparent: true, children: [a!, b!, c!] }
+  const card = { ...newRect(), name: 'Card', width: 'fill' as const, h: 60, fill: '#ffffff', shadow: { x: 0, y: 16, blur: 12, spread: 0, color: '#000000', opacity: .5 } }
+  const panel = { ...newFrame('Panel'), layout: 'column' as const, w: 200, h: 60, fill: '#f4f5f7', children: [card] }
+  const sheet = { ...newFrame('Page'), layout: 'column' as const, w: 480, height: 'fit' as const, padding: 32, gap: 32, fill: '#ffffff', children: [avatars, panel] }
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Badges', document }) })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator(':scope > div')).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const tree = page.locator('.tree')
+  const node = (root: Page | Locator, layer: { id: string }) => root.locator(`[data-id="${layer.id}"]`)
+  const corner = async () => {
+    const [own, host] = await Promise.all([rect(node(plane, badge)), rect(node(plane, b!))])
+    return { right: Math.round(host.x + host.width - own.x - own.width), top: Math.round(own.y - host.y) }
+  }
+  expect(await corner()).toEqual({ right: -4, top: -4 })
+
+  const before = await rect(node(plane, b!))
+  await tree.getByText('Avatars', { exact: true }).click()
+  await setNumber(page, 'Gap', 24)
+  await expect.poll(async () => Math.round((await rect(node(plane, b!))).x - before.x)).toBe(12)
+  expect(await corner()).toEqual({ right: -4, top: -4 })
+  await tree.getByText('Avatar B', { exact: true }).click()
+  await setNumber(page, 'W', 64)
+  await expect.poll(async () => Math.round((await rect(node(plane, b!))).width)).toBe(64)
+  expect(await corner()).toEqual({ right: -4, top: -4 })
+
+  await tree.getByText('Badge', { exact: true }).click()
+  await expect(page.getByLabel('Position', { exact: true })).toHaveValue('absolute')
+  await expect(page.getByLabel('Pin X', { exact: true })).toHaveValue('right')
+  await expect(page.getByRole('spinbutton', { name: 'Right', exact: true })).toHaveValue('-4')
+  const start = await rect(node(plane, badge))
+  await page.keyboard.down('Alt')
+  await drag(page, start.x + 12, start.y + 12, -20, 10)
+  await page.keyboard.up('Alt')
+  await expect(page.getByRole('spinbutton', { name: 'Right', exact: true })).toHaveValue('16')
+  await expect(page.getByRole('spinbutton', { name: 'Y', exact: true })).toHaveValue('6')
+  expect(await corner()).toEqual({ right: 16, top: 6 })
+  expect(await node(plane, b!).locator(':scope > [data-id]').evaluateAll(items => items.map(item => item.getAttribute('data-id'))))
+    .toEqual([b!.children[0]!.id, badge.id])
+  await page.getByLabel('Pin X', { exact: true }).selectOption('left')
+  await expect(page.getByRole('spinbutton', { name: 'X', exact: true })).toHaveValue('24')
+  expect(await corner()).toEqual({ right: 16, top: 6 })
+
+  await tree.getByText('Initial A', { exact: true }).click()
+  const whole = async (item: Locator) => Object.values(await rect(item)).map(Math.round)
+  const flowing = await whole(node(plane, a!.children[0]!))
+  await page.getByLabel('Position', { exact: true }).selectOption('absolute')
+  await expect(page.getByRole('spinbutton', { name: 'X', exact: true })).toBeVisible()
+  expect(await whole(node(plane, a!.children[0]!))).toEqual(flowing)
+  await page.getByLabel('Position', { exact: true }).selectOption('flow')
+  await expect(page.getByRole('spinbutton', { name: 'X', exact: true })).toHaveCount(0)
+
+  const shade = async (target: Page) => {
+    const box = await rect(target === page ? node(plane, panel) : node(target, panel))
+    const shot = await target.screenshot({ clip: { x: box.x + 40, y: box.y + box.height + 2, width: box.width - 80, height: 12 } })
+    const { channels } = await sharp(shot).stats()
+    return Math.round(channels[0]!.mean)
+  }
+  expect(await shade(page)).toBe(255)
+  await tree.getByText('Panel', { exact: true }).click()
+  await expect(page.getByLabel('Overflow', { exact: true })).toHaveValue('clip')
+  await page.getByLabel('Overflow', { exact: true }).selectOption('visible')
+  await expect(node(plane, panel)).toHaveCSS('overflow', 'visible')
+  expect(await shade(page)).toBeLessThan(230)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const frame = await rect(plane.locator(':scope > div'))
+  const local = async (items: Locator[], at: { x: number; y: number }) => Promise.all(items.map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - at.x), y: Math.round(box.y - at.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  const targets = (root: Page | Locator) => [badge, a!, b!, c!, card].map(layer => node(root, layer))
+  const onCanvas = await local(targets(plane), frame)
+  await tree.getByText('Page', { exact: true }).click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Page', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'page.png' : 'page.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  expect(await local(targets(offline), await rect(exported))).toEqual(onCanvas)
+  expect(await shade(offline)).toBeLessThan(230)
   const reference = await exported.screenshot()
   const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
     sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))

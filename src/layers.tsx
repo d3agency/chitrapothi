@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import { iconComponent } from './icons'
-import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
+import { inFlow, withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
 import { look, replace, runsOf, setRuns, type Run, type RunStyle, type Text } from './rich-text'
 import { getRange, paintRuns, readRuns, setRange } from './text-editor'
 import { markRange, textShortcut } from './text-shortcuts'
@@ -31,7 +31,7 @@ export function runStyle(layer: Text, run: RunStyle): CSSProperties {
 }
 
 function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSProperties {
-  const flexParent = parent && parent.layout !== 'free'
+  const flexParent = !root && parent !== undefined && inFlow(layer, parent)
   const relative = root || flexParent
   const autoWidth = layer.kind === 'text' || (layer.kind === 'frame' && layer.layout !== 'free')
   const width = layer.width === 'fit' && autoWidth ? 'max-content' :
@@ -42,7 +42,8 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   const shadow = layer.shadow
   const base: CSSProperties = {
     boxSizing: 'border-box', position: relative ? 'relative' : 'absolute',
-    left: relative ? undefined : layer.x, top: relative ? undefined : layer.y,
+    left: relative || layer.right !== undefined ? undefined : layer.x, right: relative ? undefined : layer.right,
+    top: relative || layer.bottom !== undefined ? undefined : layer.y, bottom: relative ? undefined : layer.bottom,
     width, height, opacity: layer.opacity, flex: grow ? '1 1 0px' : '0 0 auto',
     minWidth: layer.minW ?? 0, minHeight: layer.minH ?? 0, maxWidth: layer.maxW, maxHeight: layer.maxH,
     boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${withAlpha(shadow.color, shadow.opacity)}` : undefined,
@@ -59,7 +60,7 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     maxWidth: flexParent && layer.width === 'fit' ? layer.maxW ? `min(${layer.maxW}px, 100%)` : '100%' : layer.maxW,
   }
   const surface: CSSProperties = {
-    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: rounding(layer.radius), overflow: 'hidden',
+    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: rounding(layer.radius), overflow: layer.kind === 'frame' && layer.clip === false ? 'visible' : 'hidden',
     backgroundImage: layer.gradient ? `linear-gradient(${layer.gradient.angle}deg, ${layer.gradient.from}, ${layer.gradient.to})` : undefined,
     ...typeof layer.stroke === 'number' ? { border: `${layer.stroke}px ${layer.borderStyle ?? 'solid'} ${layer.border}` }
       : { borderWidth: edges(layer.stroke), borderStyle: layer.borderStyle ?? 'solid', borderColor: layer.border },

@@ -25,6 +25,7 @@ const box = z.object({
   minW: size.optional(), maxW: size.optional(), minH: size.optional(), maxH: size.optional(),
   opacity: z.number().min(0).max(1),
   shadow: z.object({ x: number, y: number, blur: spacing, spread: number, color, opacity: z.number().min(0).max(1) }).optional(),
+  position: z.enum(['flow', 'absolute']).optional(), right: number.optional(), bottom: number.optional(),
 })
 const surface = box.extend({
   fill: color, border: color, stroke: z.union([spacing, sides]), radius: z.union([spacing, corners]),
@@ -36,6 +37,7 @@ const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
   align: z.enum(['start', 'center', 'end', 'baseline']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
+  clip: z.boolean().optional(),
   wrap: z.boolean().optional(), rowGap: spacing.optional(),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
@@ -226,6 +228,17 @@ export function indexDesign(design: Pick<Design, 'layers'>) {
   return result
 }
 
+export function inFlow(layer: Layer, parent: Frame | undefined) {
+  return !!parent && parent.layout !== 'free' && layer.position !== 'absolute'
+}
+
+export function shift(layer: Layer, dx: number, dy: number) {
+  if (layer.right === undefined) layer.x += dx
+  else layer.right -= dx
+  if (layer.bottom === undefined) layer.y += dy
+  else layer.bottom -= dy
+}
+
 export function reuse(next: Design, previous: Design): Design {
   const layers = reuseLayers(next.layers, previous.layers)
   return layers === previous.layers ? previous : { ...next, layers }
@@ -255,8 +268,7 @@ function reuseLayer(next: Layer, previous: Layer): Layer {
 export function duplicate(source: Layer) {
   const copy = structuredClone(source)
   for (const { layer } of indexDesign({ layers: [copy] }).values()) layer.id = crypto.randomUUID()
-  copy.x += 24
-  copy.y += 24
+  shift(copy, 24, 24)
   copy.name = `${source.name.slice(0, 145)} copy`
   return copy
 }
