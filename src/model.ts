@@ -15,15 +15,19 @@ export const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize'] a
 export const borderStyles = ['solid', 'dashed'] as const
 export const sideKeys = ['top', 'right', 'bottom', 'left'] as const
 export const cornerKeys = ['tl', 'tr', 'br', 'bl'] as const
+export const objectPositions = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'] as const
 const sides = z.object({ top: spacing, right: spacing, bottom: spacing, left: spacing })
 const corners = z.object({ tl: spacing, tr: spacing, br: spacing, bl: spacing })
 export type Sides = z.infer<typeof sides>
+export type ObjectPosition = typeof objectPositions[number]
 export type Corners = z.infer<typeof corners>
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
+  minW: size.optional(), maxW: size.optional(), minH: size.optional(), maxH: size.optional(),
   opacity: z.number().min(0).max(1),
   shadow: z.object({ x: number, y: number, blur: spacing, spread: number, color, opacity: z.number().min(0).max(1) }).optional(),
+  position: z.enum(['flow', 'absolute']).optional(), right: number.optional(), bottom: number.optional(),
 })
 const surface = box.extend({
   fill: color, border: color, stroke: z.union([spacing, sides]), radius: z.union([spacing, corners]),
@@ -35,6 +39,8 @@ const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
   align: z.enum(['start', 'center', 'end', 'baseline']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
+  clip: z.boolean().optional(),
+  wrap: z.boolean().optional(), rowGap: spacing.optional(),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
 const weight = z.number().min(100).max(1000)
@@ -56,7 +62,9 @@ const text = box.extend({
 })
 const image = box.extend({
   kind: z.literal('image'), asset: z.union([z.literal('sunset'), z.string().regex(/^[0-9a-f]{64}$/)]),
-  fit: z.enum(['cover', 'contain']),
+  fit: z.enum(['cover', 'contain']), objectPosition: z.enum(objectPositions).optional(),
+  radius: z.union([spacing, corners]).optional(), stroke: z.union([spacing, sides]).optional(),
+  border: color.optional(), borderStyle: z.enum(borderStyles).optional(),
 })
 
 const icon = box.extend({
@@ -224,6 +232,17 @@ export function indexDesign(design: Pick<Design, 'layers'>) {
   return result
 }
 
+export function inFlow(layer: Layer, parent: Frame | undefined) {
+  return !!parent && parent.layout !== 'free' && layer.position !== 'absolute'
+}
+
+export function shift(layer: Layer, dx: number, dy: number) {
+  if (layer.right === undefined) layer.x += dx
+  else layer.right -= dx
+  if (layer.bottom === undefined) layer.y += dy
+  else layer.bottom -= dy
+}
+
 function copyLayer(layer: Layer): Layer {
   if (layer.kind !== 'frame') return structuredClone(layer)
   const { children, ...fields } = layer
@@ -300,8 +319,7 @@ function reuseLayer(next: Layer, previous: Layer, known?: Map<string, Entry>): L
 export function duplicate(source: Layer) {
   const copy = structuredClone(source)
   for (const { layer } of indexDesign({ layers: [copy] }).values()) layer.id = crypto.randomUUID()
-  copy.x += 24
-  copy.y += 24
+  shift(copy, 24, 24)
   copy.name = `${source.name.slice(0, 145)} copy`
   return copy
 }

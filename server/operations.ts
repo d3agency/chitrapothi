@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { fitWeight } from '../src/fonts.ts'
 import { iconName } from '../src/icons.ts'
 import {
-  duplicate, frame, icon, image, indexDesign, maxDepth, newFrame, newIcon, newImage, newRect, newText,
+  inFlow, duplicate, frame, icon, image, indexDesign, maxDepth, newFrame, newIcon, newImage, newRect, newText,
   parseDesign, rect, text, type Design, type Entry, type Layer,
 } from '../src/model.ts'
 import { retext, setRuns, type Run, type Text } from '../src/rich-text.ts'
@@ -89,14 +89,15 @@ export function buildLayers(input: unknown, warnings: OperationWarning[] = []): 
 
 const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Each layer requires kind: frame, rect, text, image or icon. IDs are generated. Other fields are optional, as in update.props. ' +
-  'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
+  'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), minW, maxW, minH, maxH (px limits; null clears), opacity (0–1), shadow. ' +
+  'Children of row/column frames: position (flow/absolute); absolute ones use x, y from the parent\'s padding box. Absolute and free-layout children: right, bottom (px, replace x or y; null clears). ' +
   'Frames and rects: fill, border, stroke (px, or {top,right,bottom,left}), borderStyle (solid/dashed), radius (px, or {tl,tr,br,bl}), transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
-  'Frames: layout (free/row/column), gap, padding (px, or {top,right,bottom,left}), align (start/center/end/baseline), justify, children (same layer array). ' +
+  'Frames: layout (free/row/column), clip (default true; false shows overflow such as shadows and badges), gap, wrap (rows only: children flow onto new lines), rowGap (space between wrapped lines; default gap), padding (px, or {top,right,bottom,left}), align (start/center/end/baseline), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
   'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis), ' +
   'runs (styled ranges [{text, weight?, italic?, color?, decoration?, font?, href?}] that join to the text; send runs without text to set both). ' +
-  'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
+  'Image: asset (sunset or uploaded hash), fit (cover/contain), objectPosition (center, top, bottom-right and the other 9-point positions; null clears), and radius, stroke, border and borderStyle as on frames (round avatar: radius half the size). ' +
   'Icon: icon (Lucide name from find_icons), color, strokeWidth (0.25-6, default 2 in a 24 unit box); size with w and h (default 24). ' +
   'Example: [{"kind":"frame","layout":"column","padding":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
 )
@@ -107,8 +108,12 @@ const props = z.strictObject({
   decorationStyle: text.shape.decorationStyle.nullable(), decorationColor: text.shape.decorationColor.nullable(),
   decorationThickness: text.shape.decorationThickness.nullable(), underlineOffset: text.shape.underlineOffset.nullable(),
   maxLines: text.shape.maxLines.nullable(), borderStyle: frame.shape.borderStyle.nullable(), runs: text.shape.runs.nullable(),
+  minW: frame.shape.minW.nullable(), maxW: frame.shape.maxW.nullable(), minH: frame.shape.minH.nullable(), maxH: frame.shape.maxH.nullable(),
+  rowGap: frame.shape.rowGap.nullable(),
+  objectPosition: image.shape.objectPosition.nullable(),
+  position: frame.shape.position.nullable(), right: frame.shape.right.nullable(), bottom: frame.shape.bottom.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs, objectPosition, position, right, bottom, a min/max size, rowGap or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),
@@ -136,12 +141,15 @@ type Operation = z.infer<typeof operationsSchema>[number]
 
 function arrange(op: Extract<Operation, { op: 'align' | 'distribute' }>, entries: Entry[]) {
   const parent = entries[0]?.parent
-  if (entries.some(e => e.parent !== parent) || (parent && parent.layout !== 'free')) {
-    throw new Error('Select siblings in a free layout')
+  if (entries.some(e => e.parent !== parent || inFlow(e.layer, parent))) {
+    throw new Error('Select siblings in a free layout, or absolute children of one frame')
   }
   const axis = op.op === 'distribute' ? op.axis : ['left', 'center', 'right'].includes(op.align) ? 'x' : 'y'
   const size = axis === 'x' ? 'w' : 'h'
   const layers = entries.map(entry => entry.layer)
+  if (layers.some(layer => layer[axis === 'x' ? 'right' : 'bottom'] !== undefined)) {
+    throw new Error(`Clear ${axis === 'x' ? 'right' : 'bottom'} (set it to null) before aligning along ${axis}`)
+  }
   if (layers.some(layer => layer[axis === 'x' ? 'width' : 'height'] !== 'fixed')) {
     throw new Error('Use fixed sizes along the chosen axis')
   }

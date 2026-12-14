@@ -15,6 +15,7 @@ import { z } from 'zod'
 import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
+import { recipes } from '../server/guide'
 import { assetIds, examples } from '../src/examples'
 import { formatVersion, indexDesign, newFrame, parseDesign } from '../src/model'
 
@@ -237,7 +238,7 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
   }
 })
 
-test('agents list every example, create a file from each one with its images, and copy a section into another file', async ({ page }) => {
+test('agents list every example and recipe, create a file from each example with its images, and copy a section into another file', async ({ page }) => {
   test.setTimeout(40_000)
   await using home = await mkdtempDisposable(join(tmpdir(), 'chitra-examples-'))
   const server = createApp({ dataDir: home.path, distDir: resolve('dist') })
@@ -255,6 +256,10 @@ test('agents list every example, create a file from each one with its images, an
     expect(listed.map(({ id, name, artboards }) => ({ id, name, artboards: artboards.map(({ name, w, h }) => ({ name, w, h })) })))
       .toEqual(examples.map(({ id, name, document }) => ({ id, name, artboards: document.layers.map(({ name, w, h }) => ({ name, w, h })) })))
     const images = async () => z.object({ images: z.array(z.object({ id: z.string() })) }).parse(await read(client, 'list_images')).images.map(image => image.id)
+    const guide = z.object({ recipes: z.array(z.strictObject({ name: z.string(), use: z.string() })) }).parse(await read(client, 'get_design_guide'))
+    expect(guide.recipes.map(recipe => recipe.name)).toEqual(recipes.map(recipe => recipe.name))
+    for (const { name } of guide.recipes) expect(await read(client, 'get_recipe', { name })).toEqual(recipes.find(recipe => recipe.name === name))
+    expect((await call(client, 'get_recipe', { name: 'Hero' })).isError).toBe(true)
 
     for (const example of examples) {
       const file = z.object({ fileId: id, layers: item.array(), warnings: z.array(z.unknown()) })

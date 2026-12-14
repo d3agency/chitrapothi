@@ -1,4 +1,4 @@
-import { sidesOf, type Layer, type Frame, type Entry } from './model'
+import { inFlow, sidesOf, type Layer, type Frame, type Entry } from './model'
 
 export type Point = { x: number; y: number }
 export type Box = Point & { w: number; h: number }
@@ -66,11 +66,16 @@ export function origin(parent: Frame | undefined, plane: HTMLElement, zoom: numb
 }
 
 export function free(entry: Entry) {
-  return !entry.parent || entry.parent.layout === 'free'
+  return !inFlow(entry.layer, entry.parent)
 }
 
 export function size(value: number) {
   return Math.max(1, Math.min(16000, Math.round(value)))
+}
+
+export function limit(layer: Layer, axis: 'w' | 'h', value: number) {
+  const [min, max] = axis === 'w' ? [layer.minW, layer.maxW] : [layer.minH, layer.maxH]
+  return Math.max(min ?? 0, Math.min(max ?? Infinity, value))
 }
 
 export function resize(layer: Layer, initial: Box, from: Box, to: Box, canMove: boolean) {
@@ -78,14 +83,18 @@ export function resize(layer: Layer, initial: Box, from: Box, to: Box, canMove: 
   const sy = from.h ? to.h / from.h : 1
   if (sx !== 1) {
     layer.width = 'fixed'
-    layer.w = size(initial.w * sx)
+    layer.w = size(limit(layer, 'w', initial.w * sx))
   }
   if (sy !== 1) {
     layer.height = 'fixed'
-    layer.h = size(initial.h * sy)
+    layer.h = size(limit(layer, 'h', initial.h * sy))
   }
   if (canMove) {
-    layer.x += Math.round(to.x - from.x + (initial.x - from.x) * (sx - 1))
-    layer.y += Math.round(to.y - from.y + (initial.y - from.y) * (sy - 1))
+    const dx = Math.round(to.x - from.x + (initial.x - from.x) * (sx - 1))
+    const dy = Math.round(to.y - from.y + (initial.y - from.y) * (sy - 1))
+    if (layer.right === undefined) layer.x += dx
+    else layer.right -= dx + (sx !== 1 ? Math.round(layer.w - initial.w) : 0)
+    if (layer.bottom === undefined) layer.y += dy
+    else layer.bottom -= dy + (sy !== 1 ? Math.round(layer.h - initial.h) : 0)
   }
 }

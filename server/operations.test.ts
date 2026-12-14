@@ -243,6 +243,62 @@ test('italic, textTransform and maxLines build, update and clear', () => {
   }
 })
 
+test('min and max sizes, wrap and rowGap build, update and clear with null', () => {
+  const [row] = buildLayers([{ kind: 'frame', layout: 'row', wrap: true, gap: 8, rowGap: 12, maxW: 320, children: [{ kind: 'text', text: 'Tag', minW: 40, maxW: 120 }] }])
+  assert(row?.kind === 'frame')
+  assert.partialDeepStrictEqual(row, { wrap: true, gap: 8, rowGap: 12, maxW: 320 })
+  assert.partialDeepStrictEqual(row.children[0], { minW: 40, maxW: 120 })
+  const document: Design = { version: formatVersion, layers: [row] }
+  const [updated] = edit(document, [{ op: 'update', id: row.id, props: { wrap: false, rowGap: null, maxW: null, minH: 48 } }]).document.layers
+  assert(updated?.kind === 'frame')
+  assert.partialDeepStrictEqual(updated, { wrap: false, minH: 48 })
+  assert.equal(updated.rowGap, undefined)
+  assert.equal(updated.maxW, undefined)
+  for (const props of [{ minW: 0 }, { maxH: 16001 }, { rowGap: -1 }, { wrap: 'yes' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: row.id, props }]))
+  }
+})
+
+test('position, right, bottom and clip build, update and clear with null, and anchored layers refuse align', () => {
+  const [row] = buildLayers([{ kind: 'frame', layout: 'row', clip: false, children: [
+    { kind: 'rect', name: 'Badge', position: 'absolute', right: -4, y: -4, w: 12, h: 12 },
+    { kind: 'rect', name: 'Dot', position: 'absolute', x: 4, y: 4, w: 8, h: 8 },
+  ] }])
+  assert(row?.kind === 'frame')
+  const [badge, dot] = row.children
+  assert(badge && dot)
+  assert.partialDeepStrictEqual(row, { clip: false })
+  assert.partialDeepStrictEqual(badge, { position: 'absolute', right: -4, y: -4 })
+  const document: Design = { version: formatVersion, layers: [row] }
+  assert.throws(() => edit(document, [{ op: 'align', ids: [badge.id, dot.id], align: 'left' }]), /Clear right/)
+  const [updated] = edit(document, [
+    { op: 'update', id: row.id, props: { clip: true } },
+    { op: 'update', id: badge.id, props: { position: null, right: null, bottom: 8 } },
+  ]).document.layers
+  assert(updated?.kind === 'frame')
+  assert.equal(updated.clip, true)
+  assert.equal(updated.children[0]?.position, undefined)
+  assert.equal(updated.children[0]?.right, undefined)
+  assert.equal(updated.children[0]?.bottom, 8)
+  for (const props of [{ position: 'fixed' }, { right: 2000000 }, { clip: 'no' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: badge.id, props }]))
+  }
+})
+
+test('image radius, borders and objectPosition build, update and clear', () => {
+  const [photo] = buildLayers([{ kind: 'image', asset: 'sunset', w: 48, h: 48, radius: 24, stroke: 2, border: '#ffffff', objectPosition: 'top' }])
+  assert(photo?.kind === 'image')
+  assert.partialDeepStrictEqual(photo, { radius: 24, stroke: 2, border: '#ffffff', objectPosition: 'top' })
+  const document: Design = { version: formatVersion, layers: [photo] }
+  const [updated] = edit(document, [{ op: 'update', id: photo.id, props: { radius: { tl: 8, tr: 8, br: 0, bl: 0 }, borderStyle: 'dashed', objectPosition: null } }]).document.layers
+  assert(updated?.kind === 'image')
+  assert.partialDeepStrictEqual(updated, { radius: { tl: 8, tr: 8, br: 0, bl: 0 }, borderStyle: 'dashed' })
+  assert.equal(updated.objectPosition, undefined)
+  for (const props of [{ objectPosition: 'middle' }, { radius: -1 }, { border: 'red' }, { stroke: { top: 1 } }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: photo.id, props }]))
+  }
+})
+
 test('weights clamp to the font range on insert, update and font changes, with warnings', () => {
   const warnings: OperationWarning[] = []
   const [layer] = buildLayers([{ kind: 'text', text: 'Serif', font: 'Lora', weight: 900 }], warnings)

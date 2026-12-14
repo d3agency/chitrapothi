@@ -4,8 +4,8 @@ import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFa
 import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
 import { retext } from './rich-text'
-import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
-import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, textTransforms, sideKeys, withAlpha, type Layer } from './model'
+import { bounds, free, origin, planeBox, size, type Axis, type Point } from './geometry'
+import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, objectPositions, shift, sidesOf, textTransforms, sideKeys, withAlpha, type Layer, type ObjectPosition } from './model'
 import type { Session, Snapshot } from './session'
 
 type InspectorProps = {
@@ -318,6 +318,27 @@ function Color({ label, color, change }: { label: string; color: string; change:
   </label>
 }
 
+function Edges({ layer, patch }: { layer: Extract<Layer, { kind: 'frame' | 'rect' | 'image' }>; patch: (changes: Partial<Layer>) => void }) {
+  return <>
+    <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['TL', 'TR', 'BR', 'BL']} names={['Radius top left', 'Radius top right', 'Radius bottom right', 'Radius bottom left']}
+      linked={[{ label: 'Radius', keys: cornerKeys }]} value={layer.radius ?? 0} onChange={radius => patch({ radius })}/>
+    <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
+      linked={[{ label: 'Stroke', keys: sideKeys }]} value={layer.stroke ?? 0} onChange={stroke => patch({ stroke })}/>
+    <Choice label="Border style" value={layer.borderStyle ?? 'solid'} options={[...borderStyles]}
+      onChange={style => patch({ borderStyle: style === 'solid' ? undefined : style })}/>
+    <Color label="Border" color={layer.border ?? '#c9cad3'} change={border => patch({ border })}/>
+  </>
+}
+
+function Focus({ value, onChange }: { value: ObjectPosition; onChange: (value: ObjectPosition) => void }) {
+  return <div className="focus" role="group" aria-label="Image position">
+    <span>Focus</span>
+    <div className="focus-grid">{objectPositions.map(spot =>
+      <button key={spot} title={spot.replace('-', ' ')} aria-label={`Image position ${spot.replace('-', ' ')}`} aria-pressed={spot === value}
+        onClick={() => onChange(spot)}/>)}</div>
+  </div>
+}
+
 function Split<K extends string>({ title, noun, keys, labels, names, linked, value, onChange }: {
   title: string; noun: string; keys: readonly K[]; labels: readonly string[]; names: readonly string[]
   linked: { label: string; keys: readonly K[] }[]
@@ -522,6 +543,43 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
   const patch = (changes: Partial<Layer>) => session.modify(item => {
     if (item.kind === layer.kind || !rest.length) Object.assign(item, changes)
   }, pending.current)
+  function position(mode: 'flow' | 'absolute') {
+    const root = plane.current
+    const scale = zoom()
+    const own = root && planeBox(layer.id, root, scale)
+    const at = root && origin(entry?.parent, root, scale)
+    session.modify(item => {
+      delete item.right
+      delete item.bottom
+      if (mode === 'flow') return void delete item.position
+      item.position = 'absolute'
+      if (!own || !at) return
+      item.x = Math.round(own.x - at.x)
+      item.y = Math.round(own.y - at.y)
+      if (item.width === 'fill') { item.width = 'fixed'; item.w = size(own.w) }
+      if (item.height === 'fill') { item.height = 'fixed'; item.h = size(own.h) }
+    })
+  }
+  function pin(axis: Axis, end: boolean) {
+    const root = plane.current
+    const parent = entry?.parent
+    const scale = zoom()
+    const own = root && planeBox(layer.id, root, scale)
+    const box = root && parent && planeBox(parent.id, root, scale)
+    if (!own || !box || !parent) return
+    const stroke = sidesOf(parent.stroke)
+    session.modify(item => {
+      if (axis === 'x') {
+        item.x = Math.round(own.x - box.x - stroke.left)
+        if (end) item.right = Math.round(box.x + box.w - stroke.right - own.x - own.w)
+        else delete item.right
+      } else {
+        item.y = Math.round(own.y - box.y - stroke.top)
+        if (end) item.bottom = Math.round(box.y + box.h - stroke.bottom - own.y - own.h)
+        else delete item.bottom
+      }
+    })
+  }
   function align(axis: Axis, fraction: number) {
     const root = plane.current
     if (!root) return
@@ -531,7 +589,8 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
     const dim = axis === 'x' ? 'w' : 'h'
     session.modify(item => {
       const rect = planeBox(item.id, root, scale)
-      if (rect) item[axis] += Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction)
+      const by = rect ? Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction) : 0
+      shift(item, axis === 'x' ? by : 0, axis === 'y' ? by : 0)
     })
   }
   const canFit = layer.kind === 'text' || layer.kind === 'frame' && layer.layout !== 'free'
@@ -563,9 +622,19 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
         <>
           <section>
             <h3>Geometry</h3>
+            {entry.parent && entry.parent.layout !== 'free' &&
+              <Choice label="Position" value={layer.position ?? 'flow'} options={['flow', 'absolute']} onChange={position}/>}
             {free(entry) && <div className="pair">
-              <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
-              <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+              {layer.right === undefined
+                ? <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
+                : <Value label="Right" min={-1000000} max={1000000} value={layer.right} onChange={right => patch({ right })}/>}
+              {layer.bottom === undefined
+                ? <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+                : <Value label="Bottom" min={-1000000} max={1000000} value={layer.bottom} onChange={bottom => patch({ bottom })}/>}
+            </div>}
+            {free(entry) && entry.parent && <div className="pair">
+              <Choice label="Pin X" value={layer.right === undefined ? 'left' : 'right'} options={['left', 'right']} onChange={edge => pin('x', edge === 'right')}/>
+              <Choice label="Pin Y" value={layer.bottom === undefined ? 'top' : 'bottom'} options={['top', 'bottom']} onChange={edge => pin('y', edge === 'bottom')}/>
             </div>}
             <div className="pair">
               <Value label="W" min={1} value={layer.width === 'fixed' ? layer.w : measured?.w ?? layer.w} onChange={w => patch({ w, width: 'fixed' })}/>
@@ -575,6 +644,14 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
               <Choice label="Width" value={layer.width} options={modes} onChange={width => patch({ width, w: measured?.w || layer.w })}/>
               <Choice label="Height" value={layer.height} options={modes} onChange={height => patch({ height, h: measured?.h || layer.h })}/>
             </div>}
+            <div className="pair">
+              <Value label="Min W" min={1} value={layer.minW} auto={{ from: 1, label: 'None', clear: () => patch({ minW: undefined }) }} onChange={minW => patch({ minW })}/>
+              <Value label="Max W" min={1} value={layer.maxW} auto={{ from: Math.round(measured?.w ?? layer.w), label: 'None', clear: () => patch({ maxW: undefined }) }} onChange={maxW => patch({ maxW })}/>
+            </div>
+            <div className="pair">
+              <Value label="Min H" min={1} value={layer.minH} auto={{ from: 1, label: 'None', clear: () => patch({ minH: undefined }) }} onChange={minH => patch({ minH })}/>
+              <Value label="Max H" min={1} value={layer.maxH} auto={{ from: Math.round(measured?.h ?? layer.h), label: 'None', clear: () => patch({ maxH: undefined }) }} onChange={maxH => patch({ maxH })}/>
+            </div>
           </section>
           {layer.kind === 'frame' && <section>
             <h3>Auto layout</h3>
@@ -610,6 +687,10 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
                 value={layer.padding} onChange={padding => patch({ padding })}/>
               <Choice label="Justify" value={layer.justify} options={['start', 'center', 'end', 'space-between']} onChange={justify => patch({ justify })}/>
+              {layer.layout === 'row' && <div className="pair">
+                <Choice label="Wrap" value={layer.wrap ? 'wrap' : 'none'} options={['none', 'wrap']} onChange={wrap => patch({ wrap: wrap === 'wrap' || undefined })}/>
+                {layer.wrap && <Value label="Row gap" max={2000} value={layer.rowGap} auto={{ from: layer.gap, label: 'Gap', clear: () => patch({ rowGap: undefined }) }} onChange={rowGap => patch({ rowGap })}/>}
+              </div>}
             </>}
           </section>}
           {layer.kind === 'text' && <section>
@@ -656,11 +737,15 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
           {layer.kind === 'image' && <section>
             <h3>Image</h3>
             <Choice label="Fit" value={layer.fit} options={['contain', 'cover']} onChange={fit => patch({ fit })}/>
+            <Focus value={layer.objectPosition ?? 'center'} onChange={objectPosition => patch({ objectPosition: objectPosition === 'center' ? undefined : objectPosition })}/>
+            <Edges layer={layer} patch={patch}/>
             <button className="replace" onClick={replaceImage}>Replace image</button>
           </section>}
           <section>
             <h3>Appearance</h3>
             <Value label="Opacity %" value={layer.opacity * 100} max={100} onChange={n => patch({ opacity: n / 100 })}/>
+            {layer.kind === 'frame' && <Choice label="Overflow" value={layer.clip === false ? 'visible' : 'clip'} options={['clip', 'visible']}
+              onChange={overflow => patch({ clip: overflow === 'visible' ? false : undefined })}/>}
             {(layer.kind === 'frame' || layer.kind === 'rect') && <>
               <Choice label="Background" value={layer.gradient ? 'gradient' : layer.transparent ? 'none' : 'solid'}
                 options={['solid', 'gradient', 'none']} onChange={mode => patch({
@@ -672,13 +757,7 @@ export const Inspector = memo(function Inspector({ session, current, plane, zoom
                 <Color label="To" color={layer.gradient.to} change={to => layer.gradient && patch({ gradient: { ...layer.gradient, to } })}/>
                 <Value label="Angle" min={-360} max={360} value={layer.gradient.angle} onChange={angle => layer.gradient && patch({ gradient: { ...layer.gradient, angle } })}/>
               </> : !layer.transparent && <Color label="Fill" color={layer.fill} change={fill => patch({ fill })}/>}
-              <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['TL', 'TR', 'BR', 'BL']} names={['Radius top left', 'Radius top right', 'Radius bottom right', 'Radius bottom left']}
-                linked={[{ label: 'Radius', keys: cornerKeys }]} value={layer.radius} onChange={radius => patch({ radius })}/>
-              <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
-                linked={[{ label: 'Stroke', keys: sideKeys }]} value={layer.stroke} onChange={stroke => patch({ stroke })}/>
-              <Choice label="Border style" value={layer.borderStyle ?? 'solid'} options={[...borderStyles]}
-                onChange={style => patch({ borderStyle: style === 'solid' ? undefined : style })}/>
-              <Color label="Border" color={layer.border} change={border => patch({ border })}/>
+              <Edges layer={layer} patch={patch}/>
             </>}
             <button className="replace" onClick={() => patch({ shadow: layer.shadow ? undefined :
               { x: 0, y: 4, blur: 12, spread: 0, color: '#151528', opacity: .15 } })}>{layer.shadow ? 'Remove shadow' : 'Add shadow'}</button>

@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
 import { iconComponent } from './icons'
-import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
+import { inFlow, withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
 import { look, replace, runsOf, setRuns, type Run, type RunStyle, type Text } from './rich-text'
 import { getRange, paintRuns, readRuns, setRange } from './text-editor'
 import { markRange, textShortcut } from './text-shortcuts'
@@ -10,6 +10,7 @@ import cover from './cover.svg?raw'
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
 export const AssetBase = createContext('/api/assets/')
 
+const imageBorder = '#c9cad3'
 const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
 const edges = (value: number | Sides) => typeof value === 'number' ? `${value}px` : `${value.top}px ${value.right}px ${value.bottom}px ${value.left}px`
 const rounding = (value: number | Corners) => typeof value === 'number' ? value : `${value.tl}px ${value.tr}px ${value.br}px ${value.bl}px`
@@ -31,7 +32,7 @@ export function runStyle(layer: Text, run: RunStyle): CSSProperties {
 }
 
 function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSProperties {
-  const flexParent = parent && parent.layout !== 'free'
+  const flexParent = !root && parent !== undefined && inFlow(layer, parent)
   const relative = root || flexParent
   const autoWidth = layer.kind === 'text' || (layer.kind === 'frame' && layer.layout !== 'free')
   const width = layer.width === 'fit' && autoWidth ? 'max-content' :
@@ -42,11 +43,18 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   const shadow = layer.shadow
   const base: CSSProperties = {
     boxSizing: 'border-box', position: relative ? 'relative' : 'absolute',
-    left: relative ? undefined : layer.x, top: relative ? undefined : layer.y,
-    width, height, opacity: layer.opacity, flex: grow ? '1 1 0px' : '0 0 auto', minWidth: 0, minHeight: 0,
+    left: relative || layer.right !== undefined ? undefined : layer.x, right: relative ? undefined : layer.right,
+    top: relative || layer.bottom !== undefined ? undefined : layer.y, bottom: relative ? undefined : layer.bottom,
+    width, height, opacity: layer.opacity, flex: grow ? '1 1 0px' : '0 0 auto',
+    minWidth: layer.minW ?? 0, minHeight: layer.minH ?? 0, maxWidth: layer.maxW, maxHeight: layer.maxH,
     boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${withAlpha(shadow.color, shadow.opacity)}` : undefined,
   }
-  if (layer.kind === 'image') return { ...base, display: 'block', objectFit: layer.fit }
+  if (layer.kind === 'image') return {
+    ...base, display: 'block', objectFit: layer.fit, objectPosition: layer.objectPosition?.replace('-', ' '),
+    borderRadius: layer.radius && rounding(layer.radius),
+    ...layer.stroke && (typeof layer.stroke === 'number' ? { border: `${layer.stroke}px ${layer.borderStyle ?? 'solid'} ${layer.border ?? imageBorder}` }
+      : { borderWidth: edges(layer.stroke), borderStyle: layer.borderStyle ?? 'solid', borderColor: layer.border ?? imageBorder }),
+  }
   if (layer.kind === 'icon') return { ...base, display: 'block', color: layer.color }
   if (layer.kind === 'text') return {
     ...base, color: layer.color, fontFamily: fontStack(layer.font), fontSize: layer.fontSize,
@@ -54,18 +62,20 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     letterSpacing: layer.letterSpacing, ...!layer.runs && decoration(layer, layer.decoration),
     fontStyle: layer.italic && fontInfo(layer.font).italic ? 'italic' : undefined, textTransform: layer.textTransform,
     ...layer.maxLines && { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: layer.maxLines, overflow: 'hidden' },
-    whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: '1lh',
-    maxWidth: flexParent && layer.width === 'fit' ? '100%' : undefined,
+    whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: layer.minH ? `max(1lh, ${layer.minH}px)` : '1lh',
+    maxWidth: flexParent && layer.width === 'fit' ? layer.maxW ? `min(${layer.maxW}px, 100%)` : '100%' : layer.maxW,
   }
   const surface: CSSProperties = {
-    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: rounding(layer.radius), overflow: 'hidden',
+    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: rounding(layer.radius), overflow: layer.kind === 'frame' && layer.clip === false ? 'visible' : 'hidden',
     backgroundImage: layer.gradient ? `linear-gradient(${layer.gradient.angle}deg, ${layer.gradient.from}, ${layer.gradient.to})` : undefined,
     ...typeof layer.stroke === 'number' ? { border: `${layer.stroke}px ${layer.borderStyle ?? 'solid'} ${layer.border}` }
       : { borderWidth: edges(layer.stroke), borderStyle: layer.borderStyle ?? 'solid', borderColor: layer.border },
   }
   if (layer.kind === 'rect' || layer.layout === 'free') return surface
+  const wraps = layer.layout === 'row' && layer.wrap
   return {
-    ...surface, display: 'flex', flexDirection: layer.layout, gap: layer.gap,
+    ...surface, display: 'flex', flexDirection: layer.layout, flexWrap: wraps ? 'wrap' : undefined,
+    gap: wraps && layer.rowGap !== undefined ? `${layer.rowGap}px ${layer.gap}px` : layer.gap,
     alignItems: layer.align, justifyContent: layer.justify, padding: edges(layer.padding),
   }
 }
