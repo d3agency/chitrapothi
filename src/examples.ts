@@ -1,3 +1,4 @@
+import analyticsDashboard from '../examples/analytics-dashboard.json' with { type: 'json' }
 import authScreens from '../examples/auth-screens.json' with { type: 'json' }
 import designSystem from '../examples/design-system.json' with { type: 'json' }
 import mobileApp from '../examples/mobile-app.json' with { type: 'json' }
@@ -37,6 +38,11 @@ export const examples: readonly Example[] = [
     id: 'settings-page', name: 'Settings page',
     description: 'A profile settings page for a team docs app, with section nav, a profile form, notification toggles, a billing card and a danger zone.',
     document: parseDesign(settingsPage),
+  },
+  {
+    id: 'analytics-dashboard', name: 'Analytics dashboard',
+    description: 'A subscription analytics dashboard at 1440 and 1280, with sidebar nav, KPI cards with trends, a monthly revenue bar chart, an empty goals panel and a recent payments table.',
+    document: parseDesign(analyticsDashboard),
   },
 ]
 
