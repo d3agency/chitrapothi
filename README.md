@@ -22,7 +22,7 @@ To work on the client with hot reload, run `npm start` in one terminal and `npm 
 - **Canvas.** Draw frames (`F`), rectangles (`R`), and text (`T`). Select (`V`), pan with Space or `H`, and zoom with Ctrl or Cmd and the scroll wheel. `Shift+1` fits everything and `Shift+2` fits the selection.
 - **Layers.** Select nested layers on the canvas or in the tree, and Shift-click siblings. Move, resize, nudge, duplicate (`Cmd+D`), delete, align, and snap to sibling edges. Rename, hide, lock, reorder, and drag layers into or out of frames.
 - **Layout.** A frame is free, row, or column. Set gap, padding, alignment, and justification. Each child is fixed, fits its content, or fills the space. Edits to text reflow the layout.
-- **Styles.** Set fill, border, radius, and opacity. Text uses Inter or Lora with one style per layer. Upload a PNG, JPEG, or WebP image and set it to cover or contain.
+- **Styles.** Set fill, border, radius, and opacity. Text uses one style per layer and one of 13 bundled fonts: Inter, Geist, DM Sans, Manrope, Plus Jakarta Sans, IBM Plex Sans, Space Grotesk, Lora, Source Serif 4, Fraunces, Playfair Display, Geist Mono and JetBrains Mono. Fonts work offline. Upload a PNG, JPEG, or WebP image and set it to cover or contain.
 - **History and saving.** Undo and redo cover each completed action, including a whole drag. The file saves automatically. The header shows **Saved**, **Saving…**, or **Save failed** with **Retry** and **Save as copy**.
 - **One writer per file.** A second tab opens the file read-only. The server rejects stale saves.
 - **Export.** Export the selected layer of any kind (a whole frame, or one button, card, text or image inside it) as PNG at 1x or 2x, or as a ZIP with `index.html`, fonts and their licenses, and images. The header button names what it exports, and right-clicking a layer on the canvas or in the layer list opens the same menu. Fit and fill sizes export at their rendered size. A PNG has no parent background, and the menu can also drop a frame's own fill for a transparent PNG. The ZIP opens without a network connection.
@@ -45,12 +45,12 @@ After you sign in, Chitrapothi names the app and asks for **View and edit design
 
 The server uses OAuth 2.1 with dynamic client registration, S256 PKCE, and resource-bound tokens. Access tokens last one hour. Refresh tokens rotate on each use and expire after 30 days without use. The database stores only SHA-256 digests of codes, tokens, and client secrets. Backups drop all connections, so connect again after a restore.
 
-The server has 22 tools:
+The server has 23 tools:
 
 | Group | Tools |
 | --- | --- |
 | Read | `get_design_guide`, `list_files`, `get_selection`, `get_tree`, `find_layers`, `get_node`, `list_versions`, `list_images`, `find_icons` |
-| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds), `get_html`, `export_frame` (offline ZIP) |
+| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds), `get_html`, `export_layer` (one or more layers of any kind as offline ZIP, PNG at 1x or 2x, or HTML, named after each layer), `export_frame` (deprecated alias of `export_layer` for one ZIP; removed in the next release) |
 | Edit | `create_file`, `manage_file` (rename, duplicate, trash, restore), `create_artboard`, `write_html` (HTML and inline CSS to layers), `batch_edit` (insert, update, move, delete, align, and distribute in one undoable step), `create_icon` (Lucide), `upload_image`, `restore_revision`, `set_selection` |
 
 A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.
@@ -82,4 +82,4 @@ Chitrapothi is source-available under the [PolyForm Noncommercial License 1.0.0]
 
 For a commercial license, email [contact@d3tech.agency](mailto:contact@d3tech.agency).
 
-Fonts and icons in exports keep their own licenses: Inter and Lora under the SIL Open Font License, and Lucide under the ISC License. Exported ZIP files include those license files.
+Fonts and icons in exports keep their own licenses: every bundled font under the SIL Open Font License, and Lucide under the ISC License. Exported ZIP files include the fonts the frame uses and their license files.

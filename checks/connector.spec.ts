@@ -104,7 +104,7 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     client = connected.client
     await page.goto(url)
     const { tools } = await client.listTools()
-    expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['get_selection', 'write_html', 'batch_edit', 'get_screenshot', 'restore_revision']))
+    expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['get_selection', 'write_html', 'batch_edit', 'get_screenshot', 'export_layer', 'restore_revision']))
     const found = z.string().array().parse(await read(client, 'find_icons', { query: 'house' }))
     expect(found).toContain('House')
     const icon = z.array(z.object({ asset: z.string().length(64) })).parse(await read(client, 'create_icon', {
@@ -147,7 +147,10 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     expect(revision.parse(restored).revision).toBe(4)
     await expect(canvas.getByText('Monthly overview')).toBeVisible()
     const result = await read(client, 'write_html', { fileId, revision: 4, parentId: nodeId, html: '<button style="background:#628af0;padding:12px;color:#fff;border-radius:10px">Open report</button>' })
-    expect(revision.parse(result).revision).toBe(5)
+    const written = z.object({ revision: z.number(), created: item.array() }).parse(result)
+    expect(written.revision).toBe(5)
+    const button = written.created[0]
+    if (!button) throw new Error('Missing button')
     await expect(canvas.getByText('Open report')).toBeVisible()
     await read(client, 'set_selection', { fileId, ids: [nodeId] })
     await expect(page.locator('.chosen .layer-name')).toHaveText('Report')
@@ -162,10 +165,33 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
       expect((await png.metadata()).width).toBe(640 * scale)
       if (scale === 2) await png.toFile(info.outputPath('agent-output.png'))
     }
-    const zip = (await call(client, 'export_frame', { fileId, nodeId })).content[1]
-    if (zip?.type !== 'resource' || !('blob' in zip.resource)) throw new Error('Missing ZIP')
-    const files = unzipSync(Buffer.from(zip.resource.blob, 'base64'))
-    expect(new TextDecoder().decode(files['index.html'])).toContain('Monthly overview')
+    const exported = z.object({ exports: z.object({ nodeId: id, name: z.string(), file: z.string() }).array() })
+    const bundle = await call(client, 'export_layer', { fileId, nodeIds: [button.id, nodeId] })
+    const summary = exported.parse(JSON.parse(bundle.content[0]?.type === 'text' ? bundle.content[0].text : '{}'))
+    expect(summary.exports.map(e => e.file)).toEqual([`${button.name}.zip`, 'Report.zip'])
+    const pages = bundle.content.slice(1).map(zip => {
+      if (zip.type !== 'resource' || !('blob' in zip.resource)) throw new Error('Missing ZIP')
+      return new TextDecoder().decode(unzipSync(Buffer.from(zip.resource.blob, 'base64'))['index.html'])
+    })
+    expect(bundle.content[1]?.type === 'resource' && bundle.content[1].resource.uri).toMatch(new RegExp(`/layers/${button.id}/`))
+    expect(pages[0]).toContain('Open report')
+    expect(pages[0]).toContain(`<title>${button.name}</title>`)
+    expect(pages[0]).not.toContain('Monthly overview')
+    expect(pages[1]).toContain('Monthly overview')
+    const buttonBounds = (await call(client, 'inspect_layout', { fileId, nodeId: button.id })).content[1]
+    const buttonWidth = z.object({ bounds: z.record(z.string(), z.object({ w: z.number() })) })
+      .parse(JSON.parse(buttonBounds?.type === 'text' ? buttonBounds.text : '{}')).bounds[button.id]?.w ?? 0
+    const png = await call(client, 'export_layer', { fileId, nodeIds: [button.id], format: 'png', scale: 2 })
+    expect(exported.parse(JSON.parse(png.content[0]?.type === 'text' ? png.content[0].text : '{}')).exports[0]?.file).toBe(`${button.name}@2x.png`)
+    if (png.content[1]?.type !== 'image') throw new Error('Missing button PNG')
+    const buttonPng = sharp(Buffer.from(png.content[1].data, 'base64'))
+    expect((await buttonPng.metadata()).width).toBe(Math.ceil(buttonWidth - .01) * 2)
+    const corner = await buttonPng.ensureAlpha().raw().toBuffer()
+    expect(corner[3]).toBe(0)
+    const html = (await call(client, 'export_layer', { fileId, nodeIds: [button.id], format: 'html' })).content[1]
+    expect(html?.type === 'resource' && 'text' in html.resource && html.resource.text).toContain('Open report')
+    const legacy = (await call(client, 'export_frame', { fileId, nodeId })).content[1]
+    expect(legacy?.type === 'resource' && legacy.resource.uri).toMatch(/\/Report\.zip$/)
     const bounds = (await call(client, 'inspect_layout', { fileId, nodeId })).content[1]
     expect(bounds?.type === 'text' && bounds.text).toContain('"w":640')
     await page.getByTitle('MCP connections').click()

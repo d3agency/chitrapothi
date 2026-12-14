@@ -89,7 +89,7 @@ Build each example through the MCP connector against a local server (`npm start`
 1. Create the file with `create_file` and `html`, then refine with `write_html` and `batch_edit`.
 2. Review every artboard with `get_screenshot`, and use `inspect_layout` to find overflow and fractional bounds.
 3. Rebuild any section whose final import reports warnings until it reports none.
-4. Confirm the export with `export_frame`.
+4. Confirm the export with `export_layer`.
 5. Save the document as `examples/<id>.json`, add its assets and preview, and add it to the registry.
 6. Record every workaround as a comment on the example's ticket and on CPT-51.
 
