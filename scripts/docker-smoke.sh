@@ -17,7 +17,7 @@ session=$(get "$site/api/session")
 [ "$session" = '{"configured":false,"authenticated":false}' ] || fail "/api/session returned $session."
 
 preview=$(compose exec -T app sh -c 'cd dist/assets && ls pricing-card-*.png')
-compose exec -T app grep -q "$preview" dist/assets/index-*.js || fail "the gallery bundle does not reference $preview."
+compose exec -T app sh -c "grep -lq '$preview' dist/assets/*.js" || fail "the gallery bundle does not reference $preview."
 type=$(get -o /dev/null -w '%{content_type}' "$site/assets/$preview")
 [ "$type" = image/png ] || fail "/assets/$preview is served as $type, not image/png."
 [ "$(get "$site/assets/$preview" | head -c 4 | od -An -c | tr -d ' ')" = '211PNG' ] || fail "/assets/$preview is not a PNG."
