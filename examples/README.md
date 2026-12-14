@@ -98,7 +98,6 @@ Build each example through the MCP connector against a local server (`npm start`
 
 - [ ] The document passes `parseDesign`, and the final `write_html` calls reported zero warnings.
 - [ ] It meets every rule on this page.
-- [ ] PNG and ZIP exports match the canvas.
-- [ ] The preview is regenerated from the current document.
+- [ ] PNG and ZIP exports match the canvas, and the preview is regenerated from the current document. `server/examples.test.ts` and `checks/examples.spec.ts` check both, and run in `npm test`.
 - [ ] The registry lists it with its artboard sizes.
 - [ ] Every workaround is recorded on CPT-51.
