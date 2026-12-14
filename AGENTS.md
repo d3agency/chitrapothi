@@ -8,7 +8,7 @@ Work for this repo is tracked in Spool team **Chitrapothi (CPT)**. Before starti
 
 ## Adding a style field
 
-A layer style field touches six places. Change all of them in one PR: src/model.ts, src/layers.tsx, src/panels.tsx, server/html.ts (+ server/html.test.ts), server/operations.ts and the get_design_guide text in server/mcp.ts, and checks/studio.spec.ts.
+A layer style field touches six places. Change all of them in one PR: src/model.ts, src/layers.tsx, src/panels.tsx, server/html.ts (+ server/html.test.ts), server/operations.ts and its field note in server/guide.ts (the typecheck fails without one; get_design_guide generates the type and default from the model), and checks/studio.spec.ts.
 
 ## Merging and machines (standing rules from Dhruv, 14 Dec 2026)
 
