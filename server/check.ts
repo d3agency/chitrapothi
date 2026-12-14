@@ -67,7 +67,7 @@ function suggestedName(layer: Layer, parent: Frame | undefined) {
   if (layer.kind === 'text') return layer.text.trim().slice(0, 60) || undefined
   if (layer.kind === 'rect' && (layer.h <= 2 || layer.w <= 2)) return 'Divider'
   const label = layer.kind === 'frame' ? firstText(layer)?.slice(0, 40) : undefined
-  const noun = layer.kind === 'frame' ? 'group' : layer.kind === 'rect' ? 'background' : 'image'
+  const noun = layer.kind === 'frame' ? 'group' : layer.kind === 'rect' ? 'background' : layer.kind
   if (label) return `${label} ${noun}`
   return parent && !isDefaultName(parent.name) ? `${parent.name.slice(0, 100)} ${noun}` : undefined
 }
@@ -173,7 +173,7 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
           backgrounds = undefined
           continue
         }
-        if (under.kind === 'text' || under.transparent) continue
+        if (under.kind === 'text' || under.kind === 'icon' || under.transparent) continue
         const colors = under.gradient ? [under.gradient.from, under.gradient.to] : [under.fill]
         if (!backgrounds && colors.some(fill => colorAlpha(fill) * opacity < 1)) continue
         backgrounds = (backgrounds ?? [[255, 255, 255]]).flatMap(color => colors.map(fill => mix(color, rgb(fill), colorAlpha(fill) * opacity))).slice(0, 16)

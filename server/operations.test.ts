@@ -257,3 +257,17 @@ test('weights clamp to the font range on insert, update and font changes, with w
   assert.deepEqual(fine.warnings, [])
   assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props: { weight: 1001 } }]))
 })
+
+test('icon layers build with defaults, accept kebab-case and alias names, and reject unknown icons', () => {
+  const [icon, alias] = buildLayers([{ kind: 'icon', icon: 'arrow-right', color: '#2f5bea80', w: 20, h: 20 }, { kind: 'icon', icon: 'edit' }])
+  assert.partialDeepStrictEqual(icon, { kind: 'icon', name: 'Icon', icon: 'ArrowRight', color: '#2f5bea80', strokeWidth: 2, w: 20, h: 20, width: 'fixed' })
+  assert.partialDeepStrictEqual(alias, { icon: 'SquarePen', color: '#202025', w: 24, h: 24 })
+  assert(icon?.kind === 'icon')
+  const document: Design = { version: formatVersion, layers: [icon] }
+  const [updated] = edit(document, [{ op: 'update', id: icon.id, props: { icon: 'Bell', strokeWidth: 1.5, color: '#e5484d' } }]).document.layers
+  assert.partialDeepStrictEqual(updated, { icon: 'Bell', strokeWidth: 1.5, color: '#e5484d' })
+  assert.throws(() => buildLayers([{ kind: 'icon', icon: 'NoSuchIcon' }]), /Unknown icon NoSuchIcon/)
+  for (const props of [{ icon: 'nope' }, { strokeWidth: 9 }, { fill: '#ffffff' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: icon.id, props }]))
+  }
+})

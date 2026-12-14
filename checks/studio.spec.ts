@@ -881,6 +881,89 @@ test('per-side padding, per-corner radius and per-side borders edit linked or sp
   await offline.close()
 })
 
+async function fringe(input: string | Buffer) {
+  const { data, info } = await sharp(input).flatten({ background: '#ffffff' }).raw().toBuffer({ resolveWithObject: true })
+  let ink = 0, solid = 0
+  for (let i = 0; i < data.length; i += info.channels) {
+    const cover = (255 - data[i + 1]!) / (255 - 72)
+    if (cover > .05) ink++
+    if (cover > .95) solid++
+  }
+  return { ink, ratio: (ink - solid) / ink }
+}
+
+test('an icon layer recolors and restrokes from the inspector, stays vector at 400% and in 2x PNG, and exports as inline SVG', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const card = await rect(page.locator('.plane > div'))
+  await page.getByRole('button', { name: 'Icon', exact: true }).click()
+  await page.mouse.click(card.x + card.width + 80, card.y + 40)
+  await page.getByLabel('Search icons', { exact: true }).fill('bell')
+  await page.getByRole('option', { name: 'Bell', exact: true }).click()
+  const icon = page.locator('.plane [data-icon="Bell"]')
+  await expect(icon.locator('svg')).toHaveCount(1)
+  await setNumber(page, 'W', 96)
+  await setNumber(page, 'H', 96)
+  const color = page.locator('label.color', { hasText: 'Color' }).locator('input.hex')
+  await color.fill('#e5484d')
+  await color.press('Enter')
+  await setNumber(page, 'Stroke width', 1.5)
+  await expect(icon.locator('svg')).toHaveAttribute('stroke', '#e5484d')
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '1.5')
+  await page.keyboard.press('Meta+z')
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '2')
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '1.5')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  await page.keyboard.press('Escape')
+  const actual = await fringe(await icon.screenshot())
+  const center = await rect(icon)
+  await page.mouse.move(center.x + center.width / 2, center.y + center.height / 2)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -180 * Math.log(4))
+  await page.keyboard.up('Control')
+  await expect(page.getByTitle('Actual size', { exact: true })).toHaveText('400%')
+  expect((await rect(icon)).width).toBeCloseTo(384, 0)
+  const zoomed = await fringe(await icon.screenshot())
+  expect(zoomed.ink).toBeGreaterThan(actual.ink * 12)
+  expect(zoomed.ratio).toBeLessThan(actual.ratio * .5)
+  await page.getByTitle('Actual size', { exact: true }).click()
+
+  await page.locator('.tree').getByText('Icon', { exact: true }).click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'PNG 2×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Icon', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'HTML + CSS' ? 'icon.zip' : label === 'PNG 1×' ? 'icon.png' : 'icon@2x.png')
+    await (await download).saveAs(saved[label])
+  }
+  const [one, two] = await Promise.all([saved['PNG 1×']!, saved['PNG 2×']!].map(async path => ({ meta: await sharp(path).metadata(), ...await fringe(path) })))
+  expect([one!.meta.width, two!.meta.width]).toEqual([96, 192])
+  expect(two!.ink).toBeGreaterThan(one!.ink * 3)
+  expect(two!.ratio).toBeLessThan(one!.ratio * .75)
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  const html = new TextDecoder().decode(zip['index.html'])
+  expect(html).toMatch(/<svg[^>]*stroke="#e5484d"[^>]*>/)
+  expect(html).toContain('stroke-width="1.5"')
+  expect(Object.keys(zip)).toContain('images/Lucide-LICENSE.txt')
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  const exported = await rect(offline.locator('body > div svg'))
+  expect([Math.round(exported.width), Math.round(exported.height)]).toEqual([96, 96])
+  const shot = await fringe(await offline.locator('body > div').screenshot())
+  expect(Math.abs(shot.ink - one!.ink)).toBeLessThan(one!.ink * .05)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('the weight range and presets follow the font, and a font switch clamps in one undo step', async ({ studio: page }) => {
   await open(page, true)
   const price = page.locator('.plane').getByText('$24')
