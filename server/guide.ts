@@ -183,7 +183,7 @@ export function designGuide(instructions: string, editable: boolean) {
     fields: describeFields(),
     fonts: fontLibrary.map(({ family, category, weights, italic }) => ({ family, category, weights: `${weights[0]}-${weights[1]}`, italic })),
     authoring: 'Pass layers without IDs; fields you omit take the defaults above. Coordinates are local to the parent. Update with batch_edit update props (only fields of that kind); set shadow or gradient to null to clear.',
-    examples: examples.map(({ id, name, description }) => ({ id, name, description })),
+    examples: examples.map(({ id }) => id),
     html, recipes,
     export: 'export_layer exports any layer: up to 10 nodeIds as zip (offline bundle), png (scale 1 or 2) or html, named after each layer.',
     limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design, 100 import warnings per call.',
