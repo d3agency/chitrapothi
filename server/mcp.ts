@@ -9,7 +9,7 @@ import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { exampleDocument } from '../src/examples.ts'
-import { fileBase, indexDesign, layerName, uniqueNames, newFrame, parseDesign, type Design, type Entry, type Layer } from '../src/model.ts'
+import { fileBase, formatVersion, indexDesign, layerName, uniqueNames, newFrame, parseDesign, type Design, type Entry, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { checkLayers, type Measured } from './check.ts'
 import { encodeDesign, type fileApi } from './files.ts'
@@ -210,7 +210,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     const tree = indexDesign(document)
     const branch = nodeId && tree.get(nodeId)
     if (nodeId && !branch) throw new Error('Unknown node ID.')
-    const entries = branch ? indexDesign({ version: 1, layers: [branch.layer] }) : tree
+    const entries = branch ? indexDesign({ layers: [branch.layer] }) : tree
     const items = [...entries.values()].filter(e => depth === undefined || e.depth <= depth)
     const layers = items.slice(offset, offset + limit).map(({ layer, depth }) => ({
       ...(detail === 'full' ? layer : summary(layer)), depth,
@@ -313,7 +313,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     if ([html, layers, sample || undefined].filter(v => v !== undefined).length > 1) throw new Error('Choose one of html, layers or sample.')
     const parsed = html ? htmlLayers(html) : undefined
     const built: OperationWarning[] = []
-    const document: Design = sample ? exampleDocument('pricing-card') : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? [], built) }
+    const document: Design = sample ? exampleDocument('pricing-card') : { version: formatVersion, layers: parsed?.layers ?? buildLayers(layers ?? [], built) }
     const warnings = parsed?.warnings ?? built
     const file = files.write('POST', '/api/files', '', { name, document })
     if (!('id' in file)) throw new Error('Could not create file.')
@@ -363,7 +363,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
       parent?.kind === 'frame' && parent.layout !== 'free', replace?.layer)
     const layers = compact(parsed.layers)
     const response = apply(fileId, revision, [replaceId ? { op: 'replace', id: replaceId, layers } : { op: 'insert', parentId, index, layers }])
-    const order = [...indexDesign({ version: 1, layers: parsed.layers }).keys()]
+    const order = [...indexDesign({ layers: parsed.layers }).keys()]
     const warnings = parsed.warnings.map(warning => ({
       ...warning, layerId: warning.layerId && response.created[order.indexOf(warning.layerId)]?.id,
     }))

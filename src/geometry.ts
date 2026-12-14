@@ -1,4 +1,4 @@
-import type { Layer, Frame, Entry } from './model'
+import { sidesOf, type Layer, type Frame, type Entry } from './model'
 
 export type Point = { x: number; y: number }
 export type Box = Point & { w: number; h: number }
@@ -60,7 +60,9 @@ export function planeBox(id: string, plane: HTMLElement, zoom: number): Box | un
 
 export function origin(parent: Frame | undefined, plane: HTMLElement, zoom: number) {
   const at = parent && planeBox(parent.id, plane, zoom)
-  return at && parent ? { x: at.x + parent.stroke, y: at.y + parent.stroke } : { x: 0, y: 0 }
+  if (!at || !parent) return { x: 0, y: 0 }
+  const stroke = sidesOf(parent.stroke)
+  return { x: at.x + stroke.left, y: at.y + stroke.top }
 }
 
 export function free(entry: Entry) {

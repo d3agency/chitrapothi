@@ -68,13 +68,13 @@ export function buildLayers(input: unknown, warnings: OperationWarning[] = []): 
 const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Each layer requires kind: frame, rect, text or image. IDs are generated. Other fields are optional, as in update.props. ' +
   'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
-  'Frames and rects: fill, border, stroke, radius, transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
-  'Frames: layout (free/row/column), gap, padX, padY, align (start/center/end), justify, children (same layer array). ' +
+  'Frames and rects: fill, border, stroke (px, or {top,right,bottom,left}), borderStyle (solid/dashed), radius (px, or {tl,tr,br,bl}), transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
+  'Frames: layout (free/row/column), gap, padding (px, or {top,right,bottom,left}), align (start/center/end), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
   'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis). ' +
   'Image: asset (sunset or uploaded hash), fit (cover/contain). ' +
-  'Example: [{"kind":"frame","layout":"column","padX":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
+  'Example: [{"kind":"frame","layout":"column","padding":24,"children":[{"kind":"text","text":"Title","weight":700}]}]',
 )
 const props = z.strictObject({
   ...fields.frame.shape, ...fields.rect.shape, ...fields.text.shape, ...fields.image.shape,
@@ -82,9 +82,9 @@ const props = z.strictObject({
   shadow: shadow.nullable(), gradient: gradient.nullable(),
   decorationStyle: text.shape.decorationStyle.nullable(), decorationColor: text.shape.decorationColor.nullable(),
   decorationThickness: text.shape.decorationThickness.nullable(), underlineOffset: text.shape.underlineOffset.nullable(),
-  maxLines: text.shape.maxLines.nullable(),
+  maxLines: text.shape.maxLines.nullable(), borderStyle: frame.shape.borderStyle.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow, gradient, maxLines or a decoration style field to null to clear it. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle or a decoration style field to null to clear it. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),
@@ -153,7 +153,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
       return entry
     }
     function place(layers: Layer[], parentId?: string, index?: number) {
-      const subtree = indexDesign({ version: 1, layers })
+      const subtree = indexDesign({ layers })
       let siblings = document.layers
       if (parentId && parentId !== 'root') {
         if (subtree.has(parentId)) throw new Error('Cannot move a layer into itself or a descendant')
@@ -200,7 +200,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
       const index = siblings.indexOf(layer)
       if (op.op === 'delete' || op.op === 'replace') {
         siblings.splice(index, 1)
-        for (const id of indexDesign({ version: 1, layers: [layer] }).keys()) changed.add(id)
+        for (const id of indexDesign({ layers: [layer] }).keys()) changed.add(id)
         if (parent) changed.add(parent.id)
         if (op.op === 'replace') place(buildLayers(op.layers, warnings), parent?.id, index)
         continue

@@ -10,7 +10,7 @@ import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
 import { assetIds, exampleDocument } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
-import { newFrame, newText } from '../src/model'
+import { formatVersion, newFrame, newText } from '../src/model'
 
 const test = base.extend<{ studio: Page }>({
   studio: async ({ page }, use) => {
@@ -400,7 +400,7 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
     const url = request.url()
     if (!url.startsWith(origin + '/') && !/^(data|blob):/.test(url)) remote.push(url)
   })
-  const sheet = { ...newFrame('Type sheet'), layout: 'column' as const, w: 640, h: 640, padX: 24, padY: 24, gap: 8 }
+  const sheet = { ...newFrame('Type sheet'), layout: 'column' as const, w: 640, h: 640, padding: 24, gap: 8 }
   sheet.children = fontFamilies.map(font => ({ ...newText(`${font} quick brown fox 0123`, 26), name: font, font }))
   const id = await page.evaluate(async document => {
     const response = await fetch('/api/files', {
@@ -408,7 +408,7 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
       body: JSON.stringify({ name: 'Type sheet', document }),
     })
     return (await response.json()).id
-  }, { version: 1, layers: [sheet] })
+  }, { version: formatVersion, layers: [sheet] })
   await page.goto(`${origin}/#file/${id}`)
   const frame = page.locator('.plane > div')
   await expect(frame).toBeVisible()

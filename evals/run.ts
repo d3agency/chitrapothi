@@ -9,6 +9,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { createApp } from '../server/app.ts'
+import { formatVersion } from '../src/model.ts'
 import { prompt, tasks, type Task } from './tasks.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -175,7 +176,7 @@ async function inspect(url: string, token: string, dir: string) {
         artboards.push({ file: file.name, id: board.id, name: board.name, findings: review.findings, screenshot })
       }
     }
-    writeFileSync(join(dir, 'design.json'), JSON.stringify({ version: 1, layers }, null, 2))
+    writeFileSync(join(dir, 'design.json'), JSON.stringify({ version: formatVersion, layers }, null, 2))
     return { files: files.length, artboards }
   } finally {
     await client.close()

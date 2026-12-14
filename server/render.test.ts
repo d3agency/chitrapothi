@@ -7,7 +7,7 @@ import { renderFrame } from './render.ts'
 
 test('PNG renders antialias text in grayscale, without LCD colour fringes', async () => {
   const [layer] = buildLayers([{
-    kind: 'frame', name: 'Note', w: 480, h: 120, fill: '#ffffff', layout: 'column', padX: 16, padY: 16,
+    kind: 'frame', name: 'Note', w: 480, h: 120, fill: '#ffffff', layout: 'column', padding: 16,
     children: [{ kind: 'text', name: 'Body', text: 'Grey body text at 15 px shows colour fringes if subpixel antialiasing is on.', fontSize: 15, color: '#202025', width: 'fill' }],
   }])
   assert(layer)
