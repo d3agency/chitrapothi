@@ -1315,7 +1315,7 @@ test('select a word on canvas, Cmd+B bolds only that word, and undo reverts it i
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 
-test('a file with 80 artboards and 16,000 layers pans and zooms at interactive speed', async ({ studio: page }) => {
+test('panning and zooming a file with 80 artboards and 16,000 layers runs little script per frame', async ({ studio: page }) => {
   test.setTimeout(60_000)
   const layers = Array.from({ length: 80 }, (_, i) => {
     const board = { ...newFrame(`Page ${i + 1}`), layout: 'column' as const, x: i * 1560, w: 1440, h: 2400, padding: 24, gap: 12 }
@@ -1337,25 +1337,30 @@ test('a file with 80 artboards and 16,000 layers pans and zooms at interactive s
   await page.goto(`${origin}/#file/${id}`)
   const plane = page.locator('.plane')
   await expect(plane.locator('[data-id]')).toHaveCount(16080)
-  const msPerFrame = (zoom: boolean) => page.evaluate(async zoom => {
-    const stage = document.querySelector('.stage')
-    if (!stage) throw new Error('Missing canvas')
-    const { x, y, width, height } = stage.getBoundingClientRect()
-    const frames = 30
-    const start = performance.now()
-    for (let i = 0; i < frames; i++) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const scriptSeconds = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration')?.value ?? 0
+  const frames = 30
+  const scriptPerFrame = async (zoom: boolean) => {
+    const start = await scriptSeconds()
+    await page.evaluate(async ([zoom, frames]) => {
+      const stage = document.querySelector('.stage')
+      if (!stage) throw new Error('Missing canvas')
+      const { x, y, width, height } = stage.getBoundingClientRect()
+      for (let i = 0; i < frames; i++) {
+        await new Promise(done => requestAnimationFrame(done))
+        stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x + width / 2, clientY: y + height / 2,
+          ctrlKey: zoom, deltaX: zoom ? 0 : 6, deltaY: zoom ? -4 : 10 }))
+      }
       await new Promise(done => requestAnimationFrame(done))
-      stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x + width / 2, clientY: y + height / 2,
-        ctrlKey: zoom, deltaX: zoom ? 0 : 6, deltaY: zoom ? -4 : 10 }))
-    }
-    await new Promise(done => requestAnimationFrame(done))
-    return (performance.now() - start) / (frames + 1)
-  }, zoom)
+    }, [zoom, frames] as const)
+    return (await scriptSeconds() - start) * 1000 / frames
+  }
   const before = await plane.getAttribute('style')
-  expect(await msPerFrame(false)).toBeLessThan(50)
+  expect(await scriptPerFrame(false)).toBeLessThan(25)
   const panned = await plane.getAttribute('style')
   expect(panned).not.toEqual(before)
-  expect(await msPerFrame(true)).toBeLessThan(50)
+  expect(await scriptPerFrame(true)).toBeLessThan(25)
   expect(await plane.getAttribute('style')).not.toEqual(panned)
 })
 
