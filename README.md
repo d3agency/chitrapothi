@@ -103,7 +103,7 @@ To recount, run `node --test server/*.test.ts`, `npx playwright test -c studio.c
 
 On 14 December 2026, all 103 tests passed on macOS 26.6.2 (Apple M5, Chrome 159.0.8154.58).
 
-The tests use desktop Chrome. To run them, and the server's screenshots, with another Chrome or Chromium binary, set `CHROME_PATH` to its executable. GitHub Actions runs `npm test` on every push and pull request with Playwright's Chromium, and uploads `test-results/` with traces when a test fails.
+The tests use desktop Chrome. To run them, and the server's screenshots, with another Chrome or Chromium binary, set `CHROME_PATH` to its executable. GitHub Actions runs `npm test` on every push and pull request with Playwright's Chromium, and uploads `test-results/` with traces when a test fails. A second job builds the Docker image and runs `scripts/docker-smoke.sh` against it. [DEPLOY.md](DEPLOY.md) explains that check.
 
 ## Contribute
 

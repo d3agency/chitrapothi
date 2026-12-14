@@ -43,14 +43,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Build the image
-        run: docker build -t chitrapothi:ci .
-      - name: Start the image and check it serves
-        run: |
-          docker run -d --name app -p 127.0.0.1:3000:3000 -e DOCKER_LOOPBACK=1 chitrapothi:ci
-          for i in $(seq 30); do curl -fsS http://127.0.0.1:3000/api/session && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3000/api/session | grep -q '"configured":false'
-          docker exec app test -f examples/pricing-card.json
-      - name: Show the container log
-        if: failure()
-        run: docker logs app || true
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: chitrapothi-smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke-test the container
+        run: SKIP_BUILD=1 scripts/docker-smoke.sh
