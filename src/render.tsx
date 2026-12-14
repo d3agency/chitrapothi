@@ -3,11 +3,12 @@ import { createRoot } from 'react-dom/client'
 import cover from './cover.svg?no-inline'
 import { exportFrame } from './export'
 import { installFonts, loadFaces } from './font-files'
+import { pixels } from './geometry'
 import { LayerView } from './layers'
 import type { Layer } from './model'
 import './studio.css'
 
-async function renderLayer(layer: Layer, nodeId?: string) {
+async function renderLayer(layer: Layer, nodeId?: string, name = layer.name) {
   const mount = document.getElementById('frame')
   if (!mount) throw new Error('Missing render target.')
   const root = createRoot(mount)
@@ -27,7 +28,7 @@ async function renderLayer(layer: Layer, nodeId?: string) {
     mount.replaceChildren(frame)
   }
   return {
-    size: { width: frame.offsetWidth, height: frame.offsetHeight },
+    size: { width: pixels(frame.getBoundingClientRect().width), height: pixels(frame.getBoundingClientRect().height) },
     inspect() {
       const bounds = Object.fromEntries(Array.from(mount.querySelectorAll('[data-id]'), node => {
         const { x, y, width, height } = node.getBoundingClientRect()
@@ -41,7 +42,7 @@ async function renderLayer(layer: Layer, nodeId?: string) {
       }
       return frame.outerHTML
     },
-    zip: () => exportFrame(frame, layer.name, 'zip'),
+    zip: () => exportFrame(frame, name, 'zip'),
   }
 }
 

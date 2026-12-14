@@ -192,7 +192,7 @@ export function Studio(options: EditorOptions) {
         throw new Error('Sign in again to export this file.')
       }
       const { exportFrame } = await import('./export')
-      await exportFrame(node, layerName(target).slice(0, 100), format, { transparent: transparent && target.kind === 'frame' })
+      await exportFrame(node, layerName(target), format, { transparent: transparent && target.kind === 'frame' })
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Export failed.')
     } finally {
