@@ -51,7 +51,7 @@ export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mi
     await using browser = await chromium.launch({
       executablePath: chrome, timeout: 10_000, chromiumSandbox: process.platform === 'darwin',
       env: { HOME: home.path, TMPDIR: home.path, PATH: '/usr/bin:/bin' },
-      args: ['--host-resolver-rules=MAP * ~NOTFOUND'],
+      args: ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-lcd-text'],
     })
     using deadline = setTimeout(() => browser.close({ reason: 'Render timed out.' }), 10_000 + 5_000 * targets.length)
     const context = await browser.newContext({
