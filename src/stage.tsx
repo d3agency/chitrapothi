@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
 import { newFrame, newIcon, newRect, newText } from './model'
 import { Session } from './session'
-import { LayerView } from './layers'
+import { LayerView, type Content } from './layers'
 import { moveSelection, noHint, type Hint, type Pointer } from './move'
 
 export type Tool = 'select' | 'frame' | 'rect' | 'text' | 'icon' | 'pan'
@@ -232,11 +232,14 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     action?.end(cancel)
   }
 
-  function finish(text: string) {
+  function finish({ text, runs }: Content) {
     const active = editing ? session.entries.get(editing)?.layer : undefined
-    if (editing && active?.kind === 'text' && text !== active.text) session.change(entries => {
+    if (editing && active?.kind === 'text' && (text !== active.text || JSON.stringify(runs) !== JSON.stringify(active.runs))) session.change(entries => {
       const layer = entries.get(editing)?.layer
-      if (layer?.kind === 'text') layer.text = text
+      if (layer?.kind !== 'text') return
+      layer.text = text
+      if (runs) layer.runs = runs
+      else delete layer.runs
     })
     setEditing(undefined)
   }
@@ -266,7 +269,7 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     onDoubleClick={e => {
       const target = document.elementFromPoint(e.clientX, e.clientY)
       if (!(target instanceof HTMLElement) || !session.editable || tool !== 'select') return
-      const id = target.dataset.id
+      const id = target.closest<HTMLElement>('[data-id]')?.dataset.id
       const layer = id && session.entries.get(id)?.layer
       if (layer && layer.kind === 'text') setEditing(layer.id)
       if (layer && layer.kind === 'frame') session.select(layer.children.find(child => !child.hidden)?.id ?? layer.id)

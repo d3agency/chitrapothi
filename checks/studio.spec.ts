@@ -1291,3 +1291,123 @@ test('dragging an auto layout child follows the pointer and can leave its frame'
   expect(await rect(price)).toEqual(start)
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
+
+test('rich text runs wrap identically on canvas, in the offline ZIP and in the PNG', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const sheet = { ...newFrame('Rich text'), layout: 'column' as const, w: 360, h: 320, padding: 24, gap: 16 }
+  const { layers, warnings } = importHtml('<p style="width:300px">By continuing you agree to our <u>Terms of Service</u> and <a href="https://example.com/privacy" style="color:#1f4fd1">Privacy Policy</a>, which explain how we use data.</p>' +
+    '<p style="width:300px;font-size:18px">Set in <span style="font-family:Lora;font-style:italic">Lora italic</span> with <strong>bold</strong>, <s>struck</s> and <code>mono code</code> runs that wrap.</p>')
+  expect(warnings).toEqual([])
+  sheet.children = layers
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Rich text', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const frame = page.locator('.plane > div')
+  await expect(frame).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const lines = (root: Element) => Array.from(root.querySelectorAll('span, a'), span => {
+    const origin = root.getBoundingClientRect()
+    return { text: span.textContent, rects: Array.from(span.getClientRects(), r => [r.x - origin.x, r.y - origin.y, r.width].map(Math.round)) }
+  })
+  const onCanvas = await frame.evaluate(lines)
+  expect(onCanvas.find(run => run.text === 'Terms of Service')?.rects.length).toBeGreaterThan(0)
+  expect(new Set(onCanvas.flatMap(run => run.rects.map(rect => rect[1]))).size).toBeGreaterThan(4)
+  await expect(page.locator('.plane').getByText('Terms of Service')).toHaveCSS('text-decoration-line', 'underline')
+  await expect(page.locator('.plane').getByText('Privacy Policy')).toHaveCSS('color', 'rgb(31, 79, 209)')
+
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Rich text', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    const file = await download
+    saved[label] = info.outputPath(file.suggestedFilename())
+    await file.saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  const css = new TextDecoder().decode(zip['fonts/fonts.css'])
+  expect(css).toMatch(/font-family: "Lora"; font-style: italic/)
+  expect(css).toMatch(/font-family: "JetBrains Mono"; font-style: normal/)
+  expect(new TextDecoder().decode(zip['index.html'])).toContain('<a href="https://example.com/privacy"')
+  for (const [name, content] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, content)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  expect(await exported.evaluate(lines)).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, zipShot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect(png!.info.width).toBe(zipShot!.info.width)
+  expect(png!.info.height).toBe(zipShot!.info.height)
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - zipShot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
+test('select a word on canvas, Cmd+B bolds only that word, and undo reverts it in one step', async ({ studio: page }) => {
+  await open(page, true)
+  const plane = page.locator('.plane')
+  const feature = plane.getByText('Priority support')
+  await feature.dblclick()
+  const editor = plane.locator('[contenteditable]')
+  await expect(editor).toBeFocused()
+  const select = (from: number, to: number) => editor.evaluate((node, [from, to]) => {
+    const text = node.firstChild!
+    const range = document.createRange()
+    range.setStart(text, from!)
+    range.setEnd(text, to!)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+  }, [from, to])
+  await select(0, 8)
+  await page.keyboard.press('Meta+B')
+  await expect(editor).toBeFocused()
+  await expect(editor.locator('span').first()).toHaveText('Priority')
+  await expect(editor.locator('span').first()).toHaveCSS('font-weight', '700')
+  await expect(editor.locator('span').nth(1)).toHaveCSS('font-weight', '400')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.insertText('!')
+  await page.keyboard.press('Meta+z')
+  await expect(editor).toHaveText('Priority support, replies within 4 hours')
+  await page.keyboard.press('Meta+z')
+  await expect(editor.locator('span')).toHaveCount(0)
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(editor.locator('span').first()).toHaveCSS('font-weight', '700')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  const bold = plane.locator('span', { hasText: /^Priority$/ })
+  await expect(bold).toHaveCSS('font-weight', '700')
+  await expect(plane.getByText('Priority support')).toBeVisible()
+  await expect(page.getByLabel('Content', { exact: true })).toHaveValue('Priority support, replies within 4 hours')
+  await page.keyboard.press('Meta+z')
+  await expect(bold).toHaveCount(0)
+  await expect(plane.getByText('Priority support')).toHaveCSS('font-weight', '400')
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(bold).toHaveCSS('font-weight', '700')
+
+  await plane.getByText('Priority support').dblclick()
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('all day')
+  await page.keyboard.press('Meta+Enter')
+  await expect(page.getByLabel('Content', { exact: true })).toHaveValue('Priority support, replies within 4 hours\nall day')
+  await expect(bold).toHaveCSS('font-weight', '700')
+  await page.getByLabel('Content', { exact: true }).fill('Priority help, replies within 4 hours\nall day')
+  await expect(bold).toHaveCSS('font-weight', '700')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})

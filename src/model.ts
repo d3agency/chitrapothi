@@ -39,9 +39,16 @@ const frame = surface.extend({
   clip: z.boolean().optional(),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
+const weight = z.number().min(100).max(1000)
+export const runKeys = ['weight', 'italic', 'color', 'decoration', 'font', 'href'] as const
+const run = z.object({
+  text: z.string().min(1).max(50000), weight: weight.optional(), italic: z.boolean().optional(), color: color.optional(),
+  decoration: z.enum(decorationLines).optional(), font: z.enum(fontFamilies).optional(),
+  href: z.string().max(2000).regex(/^(?:https?:\/\/[^\s]+|mailto:[^\s]+)$/i).optional(),
+})
 const text = box.extend({
-  kind: z.literal('text'), text: z.string().max(50000),
-  font: z.enum(fontFamilies), weight: z.number().min(100).max(1000),
+  kind: z.literal('text'), text: z.string().max(50000), runs: z.array(run).min(1).max(5000).optional(),
+  font: z.enum(fontFamilies), weight,
   fontSize: z.number().min(1).max(1000), lineHeight: z.number().min(.5).max(5),
   color, align: z.enum(['left', 'center', 'right']),
   letterSpacing: number.optional(), decoration: z.enum(decorationLines).optional(),
@@ -94,10 +101,13 @@ function paddingToSides(layer: Stored): Stored {
   return { ...rest, padding: padX === padY ? padX : { top: padY, right: padX, bottom: padY, left: padX }, children }
 }
 
+const richText: Migration = design => design
+
 export const migrations: readonly Migration[] = [
   design => ({ ...design, layers: Array.isArray(design.layers) ? design.layers.map(layer => paddingToSides(layer as Stored)) : design.layers }),
+  richText,
 ]
-export const formatVersion = 2
+export const formatVersion = 3
 
 export class NewerFormatError extends Error {
   readonly version: number
@@ -138,6 +148,9 @@ export function parseDesign(input: unknown): Design {
     for (const layer of layers) {
       if (ids.has(layer.id)) throw new Error('Duplicate layer')
       ids.add(layer.id)
+      if (layer.kind === 'text' && layer.runs && layer.runs.map(run => run.text).join('') !== layer.text) {
+        throw new Error('Text runs must join to the layer text')
+      }
       if (layer.kind === 'frame') check(layer.children, depth + 1)
     }
   }

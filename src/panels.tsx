@@ -3,6 +3,7 @@ import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEn
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
+import { retext } from './rich-text'
 import { bounds, free, origin, planeBox, size, type Axis, type Point } from './geometry'
 import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, shift, sidesOf, textTransforms, sideKeys, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
@@ -586,7 +587,11 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           {layer.kind === 'text' && <section>
             <h3>Typography</h3>
             <textarea aria-label="Content" rows={3} maxLength={50000} value={layer.text}
-              onChange={e => { live.begin(); patch({ text: e.target.value }) }}
+              onChange={e => {
+                live.begin()
+                const text = e.target.value
+                session.modify(item => { if (item.kind === 'text') retext(item, text) }, pending.current)
+              }}
               onBlur={() => live.end()}
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
