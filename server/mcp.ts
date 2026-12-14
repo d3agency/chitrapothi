@@ -9,7 +9,7 @@ import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { assetIds, exampleDocument, examples } from '../src/examples.ts'
-import { fileBase, indexDesign, layerName, uniqueNames, newFrame, parseDesign, type Design, type Entry, type Layer } from '../src/model.ts'
+import { fileBase, formatVersion, indexDesign, layerName, uniqueNames, newFrame, parseDesign, type Design, type Entry, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { checkLayers, type Measured } from './check.ts'
 import { exampleAsset } from './examples.ts'
@@ -212,7 +212,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     const tree = indexDesign(document)
     const branch = nodeId && tree.get(nodeId)
     if (nodeId && !branch) throw new Error('Unknown node ID.')
-    const entries = branch ? indexDesign({ version: 1, layers: [branch.layer] }) : tree
+    const entries = branch ? indexDesign({ layers: [branch.layer] }) : tree
     const items = [...entries.values()].filter(e => depth === undefined || e.depth <= depth)
     const layers = items.slice(offset, offset + limit).map(({ layer, depth }) => ({
       ...(detail === 'full' ? layer : summary(layer)), depth,
@@ -326,7 +326,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     if ([html, layers, example].filter(v => v !== undefined).length > 1) throw new Error('Choose one of html, layers or example.')
     const parsed = html ? htmlLayers(html) : undefined
     const built: OperationWarning[] = []
-    const document: Design = example ? exampleDocument(example) : { version: 1, layers: parsed?.layers ?? buildLayers(layers ?? [], built) }
+    const document: Design = example ? exampleDocument(example) : { version: formatVersion, layers: parsed?.layers ?? buildLayers(layers ?? [], built) }
     if (example) await storeExampleImages(document)
     const warnings = parsed?.warnings ?? built
     const file = files.write('POST', '/api/files', '', { name, document })
@@ -377,7 +377,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
       parent?.kind === 'frame' && parent.layout !== 'free', replace?.layer)
     const layers = compact(parsed.layers)
     const response = apply(fileId, revision, [replaceId ? { op: 'replace', id: replaceId, layers } : { op: 'insert', parentId, index, layers }])
-    const order = [...indexDesign({ version: 1, layers: parsed.layers }).keys()]
+    const order = [...indexDesign({ layers: parsed.layers }).keys()]
     const warnings = parsed.warnings.map(warning => ({
       ...warning, layerId: warning.layerId && response.created[order.indexOf(warning.layerId)]?.id,
     }))
@@ -414,7 +414,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     const left = Math.min(...picked.map(layer => layer.x))
     const right = document.layers.reduce((edge, layer) => Math.max(edge, layer.x + layer.w + 64), 0)
     const placed = parentId ? picked : picked.map(layer => ({ ...layer, x: layer.x - left + right, y: section ? 0 : layer.y }))
-    await storeExampleImages({ version: 1, layers: picked })
+    await storeExampleImages({ version: formatVersion, layers: picked })
     return result(apply(fileId, revision, [{ op: 'insert', parentId, index, layers: compact(placed) }]))
   })
 

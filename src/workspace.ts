@@ -1,4 +1,4 @@
-import { NewerFormatError, parseDesign, previewDesign, type Design } from './model'
+import { formatVersion, NewerFormatError, parseDesign, previewDesign, type Design } from './model'
 import { artboards, assetIds, exampleDocument, examples, type Example } from './examples'
 import './workspace.css'
 import { agentDialog, consentScreen } from './connections'
@@ -269,7 +269,7 @@ function library(files: FileInfo[], reload: () => void) {
   function starter(example?: Example) {
     const title = example?.name ?? 'Blank file'
     const node = button('', () => named('New file', 'Create', example ? title : 'Untitled', async name => {
-      const document: Design = example ? exampleDocument(example.id) : { version: 1, layers: [] }
+      const document: Design = example ? exampleDocument(example.id) : { version: formatVersion, layers: [] }
       await uploadExampleAssets(document)
       const file = fileInfo(await request('files', 'POST', { name, document }))
       if (view.isConnected) location.hash = `file/${file.id}`
