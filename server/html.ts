@@ -1,10 +1,11 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, type FontFamily } from '../src/fonts.ts'
-import { maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { decorationStyles, maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
 type Node = DefaultTreeAdapterTypes.ChildNode
-type Font = Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing' | 'decoration'>
+type Decoration = Pick<ReturnType<typeof newText>, 'decoration' | 'decorationStyle' | 'decorationColor' | 'decorationThickness' | 'underlineOffset'>
+type Font = Decoration & Pick<ReturnType<typeof newText>, 'font' | 'fontSize' | 'weight' | 'color' | 'lineHeight' | 'align' | 'letterSpacing'>
 type Warn = (message: string) => void
 
 const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
@@ -34,6 +35,51 @@ function fontFamily(value: string, warn: Warn) {
   const substitute = name === undefined ? undefined : substitutes.get(name)
   if (substitute) warn(`Font ${name} is not bundled; using ${substitute}.`)
   return substitute
+}
+
+function decorationLine(tokens: string[]): Decoration['decoration'] {
+  if (tokens.length === 1 && tokens[0] === 'none') return 'none'
+  if (!tokens.length || tokens.some(token => token !== 'underline' && token !== 'line-through')) return
+  const under = tokens.includes('underline'), through = tokens.includes('line-through')
+  return under && through ? 'underline line-through' : under ? 'underline' : 'line-through'
+}
+
+function addLine(current: Decoration['decoration'], line: 'underline' | 'line-through') {
+  return decorationLine([line, ...current && current !== 'none' ? current.split(' ') : []])
+}
+
+function decorationStyle(value: string) {
+  return decorationStyles.find(style => style === value)
+}
+
+function decorationColor(value: string) {
+  return value === 'currentcolor' ? { color: undefined } : opaque(value) && { color: opaque(value) }
+}
+
+function decorationThickness(value: string) {
+  return value === 'auto' || value === 'from-font' ? { px: undefined } : pixels(value, .5, 100) && { px: pixels(value, .5, 100) }
+}
+
+function underlineOffset(value: string) {
+  const px = pixels(value, -100, 100)
+  return value === 'auto' ? { px: undefined } : px === undefined ? undefined : { px }
+}
+
+function decorationShorthand(value: string): Decoration | undefined {
+  const lines: string[] = []
+  const result: Decoration = {}
+  for (const token of value.split(/\s+(?![^()]*\))/)) {
+    const style = decorationStyle(token)
+    const thickness = decorationThickness(token)
+    const color = decorationColor(token)
+    if (token === 'none' || token === 'underline' || token === 'line-through') lines.push(token)
+    else if (style && !result.decorationStyle) result.decorationStyle = style
+    else if (thickness && !('decorationThickness' in result)) result.decorationThickness = thickness.px
+    else if (color && !('decorationColor' in result)) result.decorationColor = color.color
+    else return
+  }
+  const decoration = lines.length ? decorationLine(lines) : 'none'
+  if (decoration) return { ...result, decoration }
 }
 
 function numeric(value: string, min: number, max: number) {
@@ -162,8 +208,8 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (heading) font.fontSize = heading
   if (heading || tag === 'strong' || tag === 'b') font.weight = 700
   if (tag === 'small') font.fontSize = Math.max(1, font.fontSize * .8)
-  if (tag === 'u') font.decoration = 'underline'
-  if (tag === 's' || tag === 'del') font.decoration = 'line-through'
+  if (tag === 'u') font.decoration = addLine(font.decoration, 'underline')
+  if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
   if (tag === 'em' || tag === 'i') warn('Italic text is not supported.')
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
@@ -179,8 +225,22 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   font.align = read('text-align', v => v === 'center' || v === 'left' || v === 'right' ? v : undefined) ?? font.align
   const tracking = read('letter-spacing', v => v === 'normal' ? 0 : pixels(v, -100, 100))
   if (tracking !== undefined) font.letterSpacing = tracking
-  const decoration = read('text-decoration', v => v === 'none' || v === 'underline' || v === 'line-through' ? v : undefined)
-  if (decoration) font.decoration = decoration
+  const shorthand = read('text-decoration', decorationShorthand)
+  if (shorthand) {
+    for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness'] as const) delete font[key]
+    Object.assign(font, shorthand)
+  }
+  font.decoration = read('text-decoration-line', v => decorationLine(v.split(/\s+/))) ?? font.decoration
+  font.decorationStyle = read('text-decoration-style', decorationStyle) ?? font.decorationStyle
+  const color = read('text-decoration-color', decorationColor)
+  if (color) font.decorationColor = color.color
+  const thickness = read('text-decoration-thickness', decorationThickness)
+  if (thickness) font.decorationThickness = thickness.px
+  const offset = read('text-underline-offset', underlineOffset)
+  if (offset) font.underlineOffset = offset.px
+  for (const key of ['decorationStyle', 'decorationColor', 'decorationThickness', 'underlineOffset'] as const) {
+    if (font[key] === undefined) delete font[key]
+  }
   return font
 }
 

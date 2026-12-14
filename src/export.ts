@@ -2,7 +2,7 @@ import lucideLicense from '../node_modules/lucide-react/LICENSE?raw'
 import { strToU8, zipSync } from 'fflate'
 import { embeddedFonts, fontLicenses, usedFaces } from './font-files'
 import { pixels } from './geometry'
-import { fileBase } from './model'
+import { fileBase, uniqueNames } from './model'
 
 const styles = `
 * { box-sizing: border-box; }
@@ -139,7 +139,7 @@ async function archive({ root, images }: Frame, name: string) {
 </body>
 </html>
 `)
-  return new Blob([new Uint8Array(zipSync(files, { level: 0 }))], { type: 'application/zip' })
+  return files
 }
 
 async function rasterize({ root, width, height, images }: Frame, scale: number) {
@@ -162,21 +162,46 @@ async function rasterize({ root, width, height, images }: Frame, scale: number) 
   return encodePng(image)
 }
 
-export async function exportFrame(frame: HTMLElement, name: string, format: 'zip' | 'png' | 'png2x', { transparent = false } = {}): Promise<void> {
-  const copy = snapshot(frame)
+type Format = 'zip' | 'png' | 'png2x'
+export type ExportItem = { node: HTMLElement; name: string; transparent?: boolean }
+
+const suffix = (format: Format) => format === 'zip' ? '.zip' : format === 'png2x' ? '@2x.png' : '.png'
+const zip = (files: Record<string, Uint8Array>) => new Blob([new Uint8Array(zipSync(files, { level: 0 }))], { type: 'application/zip' })
+
+async function render({ node, name, transparent = false }: ExportItem, format: Format) {
+  const copy = snapshot(node)
   const scale = format === 'png2x' ? 2 : 1
   if (format !== 'zip' && copy.width * copy.height * scale * scale > 32_000_000) {
-    throw new Error('This PNG exceeds 32 megapixels. Reduce the layer size or scale.')
+    throw new Error(`${name.slice(0, 60)} exceeds 32 megapixels as a PNG. Reduce the layer size or scale.`)
   }
   if (format !== 'zip' && transparent) {
     copy.root.style.backgroundColor = 'transparent'
     copy.root.style.backgroundImage = 'none'
   }
-  const file = format === 'zip' ? await archive(copy, name) : await rasterize(copy, scale)
-  const base = fileBase(name)
+  return format === 'zip' ? archive(copy, name) : rasterize(copy, scale)
+}
+
+function download(file: Blob, name: string) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
-  link.download = base + (format === 'zip' ? '.zip' : format === 'png2x' ? '@2x.png' : '.png')
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
+}
+
+export async function exportFrame(frame: HTMLElement, name: string, format: Format, { transparent = false } = {}): Promise<void> {
+  const file = await render({ node: frame, name, transparent }, format)
+  download(file instanceof Blob ? file : zip(file), fileBase(name) + suffix(format))
+}
+
+export async function exportLayers(items: ExportItem[], archive: string, format: Format): Promise<void> {
+  const files: Record<string, Uint8Array> = {}
+  const names = uniqueNames(items.map(item => fileBase(item.name)))
+  for (const [index, item] of items.entries()) {
+    const file = await render(item, format)
+    const base = names[index] ?? 'Layer'
+    if (file instanceof Blob) files[base + suffix(format)] = new Uint8Array(await file.arrayBuffer())
+    else for (const [path, data] of Object.entries(file)) files[`${base}/${path}`] = data
+  }
+  download(zip(files), `${fileBase(archive)}.zip`)
 }
