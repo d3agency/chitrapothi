@@ -3,7 +3,7 @@ import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEn
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { shortcutHint } from './text-shortcuts'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
-import { decorationLines, decorationStyles, layerName, textTransforms, type Layer } from './model'
+import { colorAlpha, colorPattern, decorationLines, decorationStyles, layerName, textTransforms, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
@@ -195,11 +195,26 @@ function Choice<T extends string>({ label, value, options, onChange, title }: {
 function Color({ label, color, change }: { label: string; color: string; change: (color: string) => void }) {
   const live = useContext(Live)
   const [draft, setDraft] = useState<string>()
+  const [alphaDraft, setAlphaDraft] = useState<string>()
   const picker = useRef<HTMLInputElement>(null)
+  const alpha = Math.round(colorAlpha(color) * 100)
   const apply = (value: string) => {
-    if (!/^#[a-f0-9]{6}$/i.test(value) || value.toLowerCase() === color.toLowerCase()) return
+    if (!colorPattern.test(value) || value.toLowerCase() === color.toLowerCase()) return
     live.begin()
     change(value.toLowerCase())
+  }
+  const applyAlpha = (percent: number) => {
+    if (!Number.isFinite(percent)) return
+    const clamped = Math.min(100, Math.max(0, percent))
+    apply(clamped === 100 ? color.slice(0, 7) : withAlpha(color.slice(0, 7), clamped / 100))
+  }
+  const keys = (cancel: () => void) => (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') e.currentTarget.blur()
+    if (e.key === 'Escape') {
+      live.cancel()
+      cancel()
+      e.currentTarget.blur()
+    }
   }
   useEffect(() => {
     const input = picker.current
@@ -208,21 +223,24 @@ function Color({ label, color, change }: { label: string; color: string; change:
     return () => input?.removeEventListener('change', done)
   }, [live])
   return <label className="color">{label}
-    <input type="color" ref={picker} value={color} onChange={e => apply(e.target.value)} onBlur={() => live.end()}/>
-    <input value={draft ?? color} maxLength={7} onChange={e => {
+    <span className="swatch" style={{ '--swatch': color } as React.CSSProperties}>
+      <input type="color" ref={picker} value={color.slice(0, 7)} onChange={e => apply(e.target.value + color.slice(7))} onBlur={() => live.end()}/>
+    </span>
+    <input className="hex" value={draft ?? color} maxLength={9} onChange={e => {
       setDraft(e.target.value)
       apply(e.target.value)
     }} onBlur={() => {
       setDraft(undefined)
       live.end()
-    }} onKeyDown={e => {
-      if (e.key === 'Enter') e.currentTarget.blur()
-      if (e.key === 'Escape') {
-        live.cancel()
-        setDraft(undefined)
-        e.currentTarget.blur()
-      }
-    }}/>
+    }} onKeyDown={keys(() => setDraft(undefined))}/>
+    <input className="alpha" type="number" min={0} max={100} aria-label={`${label} alpha`} title="Alpha %"
+      value={alphaDraft ?? String(alpha)} onChange={e => {
+        setAlphaDraft(e.target.value)
+        applyAlpha(e.target.valueAsNumber)
+      }} onBlur={() => {
+        setAlphaDraft(undefined)
+        live.end()
+      }} onKeyDown={keys(() => setAlphaDraft(undefined))}/>%
   </label>
 }
 
