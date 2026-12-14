@@ -164,10 +164,10 @@ const quality = [
 const workflow = [
   'Read this guide, then list_files or get_selection.',
   'create_file with html for the first artboard (layer-name on every element), or create_artboard and write_html one section at a time.',
-  'To start from a polished design, list_examples, then create_file with example, or insert_example to copy one artboard or section and restyle it.',
+  'To start from a polished design, list_examples, then create_file with example, or insert_example to copy an artboard or section and restyle it.',
   'Read the warnings. Fix every dropped warning with its suggestion and layerId, or rewrite the markup and import again.',
   'get_screenshot each artboard and compare it with the brief.',
-  'check_design each artboard. Apply the fix operations with batch_edit, or make a better edit, until passed is true.',
+  'check_design each artboard and apply its fixes with batch_edit, or a better edit, until passed is true.',
   'Report the file URL.',
 ]
 
@@ -184,7 +184,7 @@ export function designGuide(instructions: string, editable: boolean) {
     instructions, access: editable ? 'edit' : 'read', workflow, quality,
     fields: describeFields(),
     fonts: fontLibrary.map(({ family, category, weights, italic }) => ({ family, category, weights: `${weights[0]}-${weights[1]}`, italic })),
-    authoring: 'Pass layers without IDs; fields you omit take the defaults above. Coordinates are local to the parent. Update with batch_edit update props (only fields of that kind); set optional fields to null to clear.',
+    authoring: 'Pass layers without IDs; fields you omit take the defaults above. Coordinates are parent-local. Update with batch_edit update props (only fields of that kind); set optional fields to null to clear.',
     examples: examples.map(({ id }) => id),
     html, recipes,
     export: 'export_layer exports any layer: up to 10 nodeIds as zip (offline bundle), png (scale 1 or 2) or html, named after each layer.',
