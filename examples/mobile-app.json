@@ -124,7 +124,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "c4e7d3fd-c99a-4315-bcce-b1f302a92e21",
+                      "id": "8a5a959d-f5f8-41ca-a1c6-e34b419fdbe6",
                       "name": "Signal",
                       "hidden": false,
                       "locked": false,
@@ -135,12 +135,13 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "c478252aebb41d75f87e3eb2a7f3d2a6b10b346a97710717556a92279f3b403e",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Signal",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     },
                     {
-                      "id": "5e28a1c1-8a62-483a-80dd-45fdd3d0625a",
+                      "id": "350a4aa9-2245-44ae-b506-ebb427495b28",
                       "name": "Wifi",
                       "hidden": false,
                       "locked": false,
@@ -151,12 +152,13 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "66e429d10b267368a9b8a65478cb516a14e806c84e0a3225c81fb51bb5cd294b",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Wifi",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     },
                     {
-                      "id": "06edff26-909d-4eb0-8813-055a4ad4e04f",
+                      "id": "6f5b0aa7-db2d-4509-880d-f063579bae6c",
                       "name": "Battery",
                       "hidden": false,
                       "locked": false,
@@ -167,9 +169,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "71352c53dcd81815876e3f57fbef3567073bc45febbd0c0fbb24693bcd251718",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "BatteryFull",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     }
                   ]
                 }
@@ -320,7 +323,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "0d2b21a1-8647-40db-ba7d-77175b18edd6",
+                      "id": "e30d4e04-8e92-4195-b0e1-46ea8f0bfd34",
                       "name": "Moon",
                       "hidden": false,
                       "locked": false,
@@ -331,9 +334,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "50a58dba38d3184c4691822ad0fe96a7d814c2aaaf01b3c977af1fcae04c270c",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Moon",
+                      "color": "#0f766e",
+                      "strokeWidth": 2
                     }
                   ]
                 }
@@ -850,7 +854,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "fe5ef689-5bf1-43ea-b5f6-f71ca5c6ec19",
+                      "id": "ab3df040-4bf8-499f-9c7f-01940a73c538",
                       "name": "Signal",
                       "hidden": false,
                       "locked": false,
@@ -861,12 +865,13 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "c478252aebb41d75f87e3eb2a7f3d2a6b10b346a97710717556a92279f3b403e",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Signal",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     },
                     {
-                      "id": "52212fd8-3f34-4285-a14a-38a770a31e7c",
+                      "id": "0fdda505-c598-4f11-b638-0b2c294e363c",
                       "name": "Wifi",
                       "hidden": false,
                       "locked": false,
@@ -877,12 +882,13 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "66e429d10b267368a9b8a65478cb516a14e806c84e0a3225c81fb51bb5cd294b",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Wifi",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     },
                     {
-                      "id": "1dc1940e-e5bd-45b9-857a-abe898015ecd",
+                      "id": "de821011-c1dc-4ee1-80d6-ef9c107b9dfd",
                       "name": "Battery",
                       "hidden": false,
                       "locked": false,
@@ -893,9 +899,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "71352c53dcd81815876e3f57fbef3567073bc45febbd0c0fbb24693bcd251718",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "BatteryFull",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     }
                   ]
                 }
@@ -1120,7 +1127,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "ef8d6764-9465-489c-89f1-f57324b288bb",
+                          "id": "0c7031ea-9a76-4ed7-9426-5b3260dee2b6",
                           "name": "Flame",
                           "hidden": false,
                           "locked": false,
@@ -1131,9 +1138,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "20240313d5f8444690210721badaaffd3f83d2e50d57792cb26368772f984e2a",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "Flame",
+                          "color": "#0f766e",
+                          "strokeWidth": 2
                         },
                         {
                           "id": "95888f8a-74f6-4fdc-a944-efdc2915fe6f",
@@ -1252,7 +1260,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "a2a8f81d-2c0a-4a38-81c2-db1f71ebf055",
+                                  "id": "7168993f-3fcd-4581-ad0d-eb65bca17a3a",
                                   "name": "Check",
                                   "hidden": false,
                                   "locked": false,
@@ -1263,9 +1271,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Check",
+                                  "color": "#ffffff",
+                                  "strokeWidth": 2
                                 }
                               ]
                             },
@@ -1341,7 +1350,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "840be66e-43c3-44aa-b03e-67d3e828a567",
+                                  "id": "fa414172-1210-4b31-ad35-3d484f56da1f",
                                   "name": "Check",
                                   "hidden": false,
                                   "locked": false,
@@ -1352,9 +1361,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Check",
+                                  "color": "#ffffff",
+                                  "strokeWidth": 2
                                 }
                               ]
                             },
@@ -1430,7 +1440,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "599a7404-82f2-4f36-92e3-db3a39aa443e",
+                                  "id": "6188a9ef-f6e1-410a-8fd0-4aa25bfdeb7e",
                                   "name": "Check",
                                   "hidden": false,
                                   "locked": false,
@@ -1441,9 +1451,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Check",
+                                  "color": "#ffffff",
+                                  "strokeWidth": 2
                                 }
                               ]
                             },
@@ -1519,7 +1530,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "61e333b4-060a-4849-b93f-92165390173b",
+                                  "id": "adac7a49-8d18-4681-aca1-33ad0e53a519",
                                   "name": "Check",
                                   "hidden": false,
                                   "locked": false,
@@ -1530,9 +1541,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Check",
+                                  "color": "#ffffff",
+                                  "strokeWidth": 2
                                 }
                               ]
                             },
@@ -1608,7 +1620,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "a1572e36-e310-4719-bb0d-4b401c9dfc0f",
+                                  "id": "f3deca7b-3497-4030-b30a-1e065e2254a7",
                                   "name": "Check",
                                   "hidden": false,
                                   "locked": false,
@@ -1619,9 +1631,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Check",
+                                  "color": "#ffffff",
+                                  "strokeWidth": 2
                                 }
                               ]
                             },
@@ -1697,7 +1710,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "8dbe1eb6-717c-4071-8dd0-00059e4f8718",
+                                  "id": "bb4ea63d-9ae9-4528-90ec-66a60278812a",
                                   "name": "Check",
                                   "hidden": false,
                                   "locked": false,
@@ -1708,9 +1721,10 @@
                                   "width": "fixed",
                                   "height": "fixed",
                                   "opacity": 1,
-                                  "kind": "image",
-                                  "asset": "d6d625277a541cd670c7bf36d60ce3f0a752e5c2ca0d678eb0d12619f68c173d",
-                                  "fit": "cover"
+                                  "kind": "icon",
+                                  "icon": "Check",
+                                  "color": "#ffffff",
+                                  "strokeWidth": 2
                                 }
                               ]
                             },
@@ -1959,7 +1973,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "4f1e0ccb-4820-4a34-b883-5ffae66eb155",
+                              "id": "e4885590-9be4-435b-9907-b95af09b740c",
                               "name": "Icon",
                               "hidden": false,
                               "locked": false,
@@ -1970,9 +1984,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "50a58dba38d3184c4691822ad0fe96a7d814c2aaaf01b3c977af1fcae04c270c",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Moon",
+                              "color": "#0f766e",
+                              "strokeWidth": 2
                             }
                           ]
                         },
@@ -2069,7 +2084,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "903467d0-9615-4c87-be67-bdfdfc0db7a5",
+                              "id": "5a52de6e-e195-4ef4-abc5-0da764598a4a",
                               "name": "Play icon",
                               "hidden": false,
                               "locked": false,
@@ -2080,9 +2095,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "d4b24f54afa798df53f45a2363868977296bf6409b2ad84ada89637718c5fa1f",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Play",
+                              "color": "#ffffff",
+                              "strokeWidth": 2
                             }
                           ]
                         }
@@ -2142,7 +2158,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "1f51241a-8d13-42ff-b340-a06d2369e383",
+                              "id": "ef4d1a04-a610-4241-bf95-78deb7d93471",
                               "name": "Icon",
                               "hidden": false,
                               "locked": false,
@@ -2153,9 +2169,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "7b9679da04d5ba118b20e6be6b5d21dcbebebc2391de1e6167a7d4ab5606fcd9",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "WavesHorizontal",
+                              "color": "#0f766e",
+                              "strokeWidth": 2
                             }
                           ]
                         },
@@ -2252,7 +2269,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "07faf8fb-6b4b-4a36-94f1-fe0ed9ac2bfc",
+                              "id": "dfcd96fd-b93f-4990-9c81-3eae6a496506",
                               "name": "Play icon",
                               "hidden": false,
                               "locked": false,
@@ -2263,9 +2280,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "d4b24f54afa798df53f45a2363868977296bf6409b2ad84ada89637718c5fa1f",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Play",
+                              "color": "#ffffff",
+                              "strokeWidth": 2
                             }
                           ]
                         }
@@ -2325,7 +2343,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "dbca644f-2fb7-4ef7-b4aa-96b1d3e868d8",
+                              "id": "e0370947-ac03-4a6d-8401-8eb6b61d0dd4",
                               "name": "Icon",
                               "hidden": false,
                               "locked": false,
@@ -2336,9 +2354,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "371154260b81a2688fab349b7283d25cff0ca65fc801fa18a19d6c1c33e38cc9",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Wind",
+                              "color": "#0f766e",
+                              "strokeWidth": 2
                             }
                           ]
                         },
@@ -2435,7 +2454,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "5b228a4d-63a2-4e69-b30b-2a8851ca9062",
+                              "id": "3e42ff9a-f2ea-4744-be07-503e7b8d094f",
                               "name": "Play icon",
                               "hidden": false,
                               "locked": false,
@@ -2446,9 +2465,10 @@
                               "width": "fixed",
                               "height": "fixed",
                               "opacity": 1,
-                              "kind": "image",
-                              "asset": "d4b24f54afa798df53f45a2363868977296bf6409b2ad84ada89637718c5fa1f",
-                              "fit": "cover"
+                              "kind": "icon",
+                              "icon": "Play",
+                              "color": "#ffffff",
+                              "strokeWidth": 2
                             }
                           ]
                         }
@@ -2548,7 +2568,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "b16409d0-9a42-4aff-a5f1-5c6f52ad317b",
+                      "id": "1331c74a-2bcf-468d-9dc6-cb8373e6ac88",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -2559,9 +2579,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "d65b2413410788c6854f620dcff3b32a28aacdb97e5317f08721d4433f193eec",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "House",
+                      "color": "#0f766e",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "0f79f21b-3094-4f33-acb6-ff3bc232073a",
@@ -2611,7 +2632,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "dda35491-c2b7-4033-9113-e21ea913ae80",
+                      "id": "a6831d29-814c-4f46-8909-11c864002728",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -2622,9 +2643,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "9f82341d7c730f636fa765e56dfeb25aabc4134971f6a8f48694aa9b91cc9f62",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Compass",
+                      "color": "#64748b",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "eb2571a0-b84c-45b6-9dbb-6cac0e73a857",
@@ -2674,7 +2696,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "37044b54-3f4e-465c-8072-4e14314698f9",
+                      "id": "2c0b40c6-5191-48a6-8973-3537c7bcbcb5",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -2685,9 +2707,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "b53e1a0daa1c95644e9966166c34380a0a65f97a893206686002f70c4d1026c2",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Bed",
+                      "color": "#64748b",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "33897e42-9087-4b7f-b237-f3c89085a705",
@@ -2737,7 +2760,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "56d1ec63-bae2-42ae-874a-2dfeed17177c",
+                      "id": "325d1ff2-43cc-4755-a5f3-82090707547c",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -2748,9 +2771,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "fe7f493df8574ad5f1ebd32252631cd8c80fc75baef1d7ccd67512918329bad6",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "User",
+                      "color": "#64748b",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "99d4e37d-17ce-49fd-93ed-b0abcab9ad51",
@@ -2969,7 +2993,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "b8a82ec9-c491-464d-82da-16310f8c3191",
+                          "id": "ef2c733b-dc31-4303-aaec-edb299d33032",
                           "name": "Signal",
                           "hidden": false,
                           "locked": false,
@@ -2980,12 +3004,13 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "c478252aebb41d75f87e3eb2a7f3d2a6b10b346a97710717556a92279f3b403e",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "Signal",
+                          "color": "#0f172a",
+                          "strokeWidth": 2
                         },
                         {
-                          "id": "ce76dc6a-ee71-46e0-a819-d7e672851c8f",
+                          "id": "1d105a38-6d3a-43e0-afee-17e50a6fb538",
                           "name": "Wifi",
                           "hidden": false,
                           "locked": false,
@@ -2996,12 +3021,13 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "66e429d10b267368a9b8a65478cb516a14e806c84e0a3225c81fb51bb5cd294b",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "Wifi",
+                          "color": "#0f172a",
+                          "strokeWidth": 2
                         },
                         {
-                          "id": "79c541ad-1e54-4b69-813e-86e3fb87776c",
+                          "id": "f4f1dc4a-2e65-4c92-ac23-b5a47e2990d2",
                           "name": "Battery",
                           "hidden": false,
                           "locked": false,
@@ -3012,9 +3038,10 @@
                           "width": "fixed",
                           "height": "fixed",
                           "opacity": 1,
-                          "kind": "image",
-                          "asset": "71352c53dcd81815876e3f57fbef3567073bc45febbd0c0fbb24693bcd251718",
-                          "fit": "cover"
+                          "kind": "icon",
+                          "icon": "BatteryFull",
+                          "color": "#0f172a",
+                          "strokeWidth": 2
                         }
                       ]
                     }
@@ -3045,7 +3072,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "a28fad2a-9f2b-495a-bcf1-155b1033d5bb",
+                      "id": "ae76d911-727f-45f4-85db-3f8745ac58bc",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -3056,9 +3083,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "f119b5df4f88c0cdfe75efff66fd505634ad3c94e7b68518a4d5ca06a5f94dfb",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "ChevronLeft",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     }
                   ]
                 },
@@ -3087,7 +3115,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "b8c97a91-ace3-4375-9c17-0eeba8ee1673",
+                      "id": "db44da12-6c69-49fa-a816-14f32af4beb3",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -3098,9 +3126,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "aec7d986c503da41a7cbf08d2970bb1bae81789533976b48f1abd3b7833d9183",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Heart",
+                      "color": "#0f172a",
+                      "strokeWidth": 2
                     }
                   ]
                 }
@@ -3975,7 +4004,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "6820ba79-2ef2-4318-b59c-52de0ef7f7eb",
+                      "id": "853a1b75-8136-404b-b8ee-4c4c3a9675e9",
                       "name": "Icon",
                       "hidden": false,
                       "locked": false,
@@ -3986,9 +4015,10 @@
                       "width": "fixed",
                       "height": "fixed",
                       "opacity": 1,
-                      "kind": "image",
-                      "asset": "d4b24f54afa798df53f45a2363868977296bf6409b2ad84ada89637718c5fa1f",
-                      "fit": "cover"
+                      "kind": "icon",
+                      "icon": "Play",
+                      "color": "#ffffff",
+                      "strokeWidth": 2
                     },
                     {
                       "id": "bad220cd-4364-46a6-b192-0ec9519a1723",

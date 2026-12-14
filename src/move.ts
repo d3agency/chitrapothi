@@ -1,5 +1,5 @@
 import { bounds, origin, planeBox, size, snap, type Box, type Guide } from './geometry'
-import { indexDesign, maxDepth, type Design, type Entry } from './model'
+import { indexDesign, maxDepth, shift, type Design, type Entry } from './model'
 import type { Session } from './session'
 
 export type Pointer = { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }
@@ -27,6 +27,7 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
   if (rects.length !== ids.length) return
   const from = bounds(rects)
   const home = primary.parent?.id
+  const floating = ids.every(id => known.get(id)?.layer.position === 'absolute')
   const pinned = ids.some(id => known.get(id)?.layer.kind === 'frame' && !known.get(id)?.parent)
   const reach = Math.max(...ids.flatMap(id => {
     const layer = known.get(id)?.layer
@@ -72,16 +73,22 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
     const list = dest?.kind === 'frame' ? dest.children : design.layers
     const stay = !plan.flex && plan.parent === home
     if (!stay) {
-      for (const entry of moving) entry.siblings.splice(entry.siblings.indexOf(entry.layer), 1)
+      for (const entry of moving) {
+        entry.siblings.splice(entry.siblings.indexOf(entry.layer), 1)
+        delete entry.layer.position
+        delete entry.layer.right
+        delete entry.layer.bottom
+      }
       list.splice(plan.flex ? plan.index : list.length, 0, ...moving.map(entry => entry.layer))
     }
     if (plan.flex) return
     moving.forEach(({ layer }, i) => {
-      const [x = layer.x, y = layer.y] = plan.positions[i] ?? []
+      const [x = 0, y = 0] = plan.positions[i] ?? []
+      if (stay) return shift(layer, x, y)
       layer.x = x
       layer.y = y
       const rect = rects[i]
-      if (stay || !rect) return
+      if (!rect) return
       if (layer.width === 'fill') { layer.width = 'fixed'; layer.w = size(rect.w) }
       if (layer.height === 'fill') { layer.height = 'fixed'; layer.h = size(rect.h) }
     })
@@ -120,7 +127,7 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
     if (lock === 'x') dx = 0
     const target = container(p)
     const parent = target?.layer.kind === 'frame' ? target.layer : undefined
-    const flex = !!parent && parent.layout !== 'free'
+    const flex = !!parent && parent.layout !== 'free' && !(floating && parent.id === home)
     const peers = (parent ? parent.children : before.document.layers).filter(layer => !ids.includes(layer.id))
     let guides: Guide[] = []
     let index = peers.length
@@ -146,7 +153,7 @@ export function moveSelection({ session, root, ghosts, zoom, start, show }: {
     const positions = flex ? [] : ids.map((id, i) => {
       const layer = known.get(id)?.layer
       const rect = rects[i]
-      if (stay && layer) return [layer.x + Math.round(dx), layer.y + Math.round(dy)]
+      if (stay && layer) return [Math.round(dx), Math.round(dy)]
       return rect ? [Math.round(rect.x + dx - base.x), Math.round(rect.y + dy - base.y)] : []
     })
     const plan: Plan = { parent: parent?.id, flex, index: flex ? index : 0, positions }

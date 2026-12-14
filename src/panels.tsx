@@ -1,112 +1,176 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Link, Lock, Shapes, Square, Strikethrough, Trash2, Type, Underline, Unlink, Unlock } from 'lucide-react'
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
 import { retext } from './rich-text'
-import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
-import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, objectPositions, textTransforms, sideKeys, withAlpha, type Layer, type ObjectPosition } from './model'
+import { bounds, free, origin, planeBox, size, type Axis, type Point } from './geometry'
+import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, objectPositions, shift, sidesOf, textTransforms, sideKeys, withAlpha, type Layer, type ObjectPosition } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
 const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image, icon: Shapes }
 
-export function Tree({ session, plane, zoom, menu }: PanelProps & { menu: (id: string, at: Point) => void }) {
-  const [folded, setFolded] = useState(() => new Set([...session.entries.values()]
+type TreeProps = {
+  session: Session
+  current: Snapshot
+  plane: React.RefObject<HTMLDivElement | null>
+  zoom: () => number
+  menu: (id: string, at: Point) => void
+}
+
+type TreeActions = {
+  session: Session
+  folds: ReturnType<typeof foldStore>
+  menu: (id: string, at: Point) => void
+  drop: (e: React.DragEvent, target?: string) => void
+  rename: (id: string) => void
+}
+
+const none: string[] = []
+
+function foldStore(initial: Iterable<string>) {
+  const folded = new Set(initial)
+  const listeners = new Set<() => void>()
+  const emit = () => listeners.forEach(listener => listener())
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    has: (id: string) => folded.has(id),
+    set(id: string, closed: boolean) {
+      if (closed === folded.has(id)) return
+      if (closed) folded.add(id)
+      else folded.delete(id)
+      emit()
+    },
+    clear() {
+      if (!folded.size) return
+      folded.clear()
+      emit()
+    },
+  }
+}
+
+function holds(session: Session, selection: string[], id: string) {
+  return selection.some(item => {
+    for (let entry = session.entries.get(item); entry; entry = entry.parent && session.entries.get(entry.parent.id)) {
+      if (entry.layer.id === id) return true
+    }
+    return false
+  })
+}
+
+export const Tree = memo(function Tree({ session, current, plane, zoom, menu }: TreeProps) {
+  const [folds] = useState(() => foldStore([...session.entries.values()]
     .filter(e => e.depth >= 3 && e.layer.kind === 'frame').map(e => e.layer.id)))
   const [renaming, setRenaming] = useState('')
-  const selectedId = session.current.selection[0]
+  const selectedId = current.selection[0]
   useLayoutEffect(() => {
     let parent = selectedId && session.entries.get(selectedId)?.parent
-    const next = new Set(folded)
     while (parent) {
-      next.delete(parent.id)
+      folds.set(parent.id, false)
       parent = session.entries.get(parent.id)?.parent
     }
-    if (next.size !== folded.size) setFolded(next)
   }, [selectedId])
-  function drop(e: React.DragEvent, target?: string) {
-    e.stopPropagation()
-    e.preventDefault()
-    if (!plane.current) return
-    const id = e.dataTransfer.getData('application/x-layer')
-    const rect = planeBox(id, plane.current, zoom)
-    const parent = target && session.entries.get(target)?.layer
-    const local = origin(parent && parent.kind === 'frame' ? parent : undefined, plane.current, zoom)
-    if (rect) session.moveInto(id, target, Math.round(rect.x - local.x), Math.round(rect.y - local.y))
-    setFolded(new Set())
-  }
-  function row(layer: Layer, depth: number): ReactNode {
-    const selected = session.current.selection.includes(layer.id)
-    const Icon = icons[layer.kind]
-    const id = layer.id
-    const closed = folded.has(id)
-    const entry = session.entries.get(id)
-    const parentLocked = entry?.parent && session.entries.get(entry.parent.id)?.locked
-    const rename = (name: string) => {
-      setRenaming('')
-      if (!name.trim() || name.trim() === layer.name) return
-      session.change(entries => {
-        const item = entries.get(id)
-        if (item) item.layer.name = name.trim()
-      })
-    }
-    const toggle = (key: 'hidden' | 'locked') => session.change(entries => {
-      const item = entries.get(id)
-      if (item) item.layer[key] = !item.layer[key]
-    })
-    return <div key={id}>
-      <div className={`layer-row ${selected ? 'chosen' : ''} ${entry?.hidden ? 'dim' : ''}`}
-        style={{ paddingLeft: 4 + depth * 13 }}
-        draggable={!session.readOnly && !entry?.locked && renaming !== id}
-        onDragStart={e => e.dataTransfer.setData('application/x-layer', id)}
-        onDragOver={e => {
-          if (layer.kind === 'frame') {
-            e.preventDefault()
-            e.currentTarget.classList.add('over')
-          }
-        }}
-        onDragLeave={e => e.currentTarget.classList.remove('over')}
-        onContextMenu={e => {
-          if (renaming === id) return
-          e.preventDefault()
-          menu(id, { x: e.clientX, y: e.clientY })
-        }}
-        onDrop={e => {
-          e.currentTarget.classList.remove('over')
-          if (layer.kind === 'frame') drop(e, id)
-          else e.stopPropagation()
-        }}>
-        {layer.kind === 'frame' && layer.children.length ? <button title="Toggle children" onClick={() => {
-          const next = new Set(folded)
-          if (closed) next.delete(id)
-          else next.add(id)
-          setFolded(next)
-        }}>{closed ? <ChevronRight/> : <ChevronDown/>}</button> : <span className="indent"/>}
-        {renaming === id ? <input autoFocus defaultValue={layer.name} maxLength={150} onFocus={e => e.target.select()}
-          onBlur={e => rename(e.target.value)} onKeyDown={e => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-            if (e.key === 'Escape') setRenaming('')
-          }}/> :
-          <button className="layer-name" aria-pressed={selected} onClick={e => session.select(id, e.shiftKey)}
-            onDoubleClick={() => { if (!entry?.locked && !session.readOnly) setRenaming(id) }}>
-            <Icon/><span>{layerName(layer)}</span></button>}
-        {!session.readOnly && !parentLocked && <>
-          <button className={layer.locked ? '' : 'quiet'} title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => toggle('locked')}>{layer.locked ? <Lock/> : <Unlock/>}</button>
-          <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>
-        </>}
-      </div>
-      {layer.kind === 'frame' && !closed && layer.children.map(child => row(child, depth + 1))}
-    </div>
-  }
+  const tree = useMemo<TreeActions>(() => ({
+    session, folds, menu, rename: setRenaming,
+    drop(e, target) {
+      e.stopPropagation()
+      e.preventDefault()
+      if (!plane.current) return
+      const id = e.dataTransfer.getData('application/x-layer')
+      const scale = zoom()
+      const rect = planeBox(id, plane.current, scale)
+      const parent = target && session.entries.get(target)?.layer
+      const local = origin(parent && parent.kind === 'frame' ? parent : undefined, plane.current, scale)
+      if (rect) session.moveInto(id, target, Math.round(rect.x - local.x), Math.round(rect.y - local.y))
+      folds.clear()
+    },
+  }), [session, folds, plane, zoom, menu])
   return <aside className="tree">
     <div className="panel-heading">Layers <Layers/></div>
-    <div className="tree-content" onDrop={e => drop(e)} onDragOver={e => e.preventDefault()}>
-      {session.current.document.layers.map(layer => row(layer, 0))}
+    <div className="tree-content" onDrop={e => tree.drop(e)} onDragOver={e => e.preventDefault()}>
+      {current.document.layers.map(layer => <Row key={layer.id} layer={layer} depth={0} hidden={false} locked={false}
+        selection={holds(session, current.selection, layer.id) ? current.selection : none} renaming={renaming} tree={tree}/>)}
     </div>
     <div className="tip">Drag a layer onto a frame to nest it. Drop below the list to move it out.</div>
   </aside>
+})
+
+type RowProps = {
+  layer: Layer
+  depth: number
+  hidden: boolean
+  locked: boolean
+  selection: string[]
+  renaming: string
+  tree: TreeActions
 }
+
+const Row = memo(function Row({ layer, depth, hidden: hiddenAbove, locked: parentLocked, selection, renaming, tree }: RowProps) {
+  const { session, folds, menu, drop } = tree
+  const id = layer.id
+  const closed = useSyncExternalStore(folds.subscribe, () => folds.has(id))
+  const selected = selection.includes(id)
+  const Icon = icons[layer.kind]
+  const hidden = hiddenAbove || layer.hidden
+  const locked = parentLocked || layer.locked
+  const rename = (name: string) => {
+    tree.rename('')
+    if (!name.trim() || name.trim() === layer.name) return
+    session.change(entries => {
+      const item = entries.get(id)
+      if (item) item.layer.name = name.trim()
+    })
+  }
+  const toggle = (key: 'hidden' | 'locked') => session.change(entries => {
+    const item = entries.get(id)
+    if (item) item.layer[key] = !item.layer[key]
+  })
+  return <div>
+    <div className={`layer-row ${selected ? 'chosen' : ''} ${hidden ? 'dim' : ''}`}
+      style={{ paddingLeft: 4 + depth * 13 }}
+      draggable={!session.readOnly && !locked && renaming !== id}
+      onDragStart={e => e.dataTransfer.setData('application/x-layer', id)}
+      onDragOver={e => {
+        if (layer.kind === 'frame') {
+          e.preventDefault()
+          e.currentTarget.classList.add('over')
+        }
+      }}
+      onDragLeave={e => e.currentTarget.classList.remove('over')}
+      onContextMenu={e => {
+        if (renaming === id) return
+        e.preventDefault()
+        menu(id, { x: e.clientX, y: e.clientY })
+      }}
+      onDrop={e => {
+        e.currentTarget.classList.remove('over')
+        if (layer.kind === 'frame') drop(e, id)
+        else e.stopPropagation()
+      }}>
+      {layer.kind === 'frame' && layer.children.length ? <button title="Toggle children" onClick={() => folds.set(id, !closed)}>
+        {closed ? <ChevronRight/> : <ChevronDown/>}</button> : <span className="indent"/>}
+      {renaming === id ? <input autoFocus defaultValue={layer.name} maxLength={150} onFocus={e => e.target.select()}
+        onBlur={e => rename(e.target.value)} onKeyDown={e => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') tree.rename('')
+        }}/> :
+        <button className="layer-name" aria-pressed={selected} onClick={e => session.select(id, e.shiftKey)}
+          onDoubleClick={() => { if (!locked && !session.readOnly) tree.rename(id) }}>
+          <Icon/><span>{layerName(layer)}</span></button>}
+      {!session.readOnly && !parentLocked && <>
+        <button className={layer.locked ? '' : 'quiet'} title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => toggle('locked')}>{layer.locked ? <Lock/> : <Unlock/>}</button>
+        <button className={layer.hidden ? '' : 'quiet'} title={layer.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{layer.hidden ? <EyeOff/> : <Eye/>}</button>
+      </>}
+    </div>
+    {layer.kind === 'frame' && !closed && layer.children.map(child => <Row key={child.id} layer={child} depth={depth + 1}
+      hidden={hidden} locked={locked} selection={selection !== none && holds(session, selection, child.id) ? selection : none}
+      renaming={renaming} tree={tree}/>)}
+  </div>
+})
 
 const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
@@ -471,6 +535,41 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
   const patch = (changes: Partial<Layer>) => session.modify(item => {
     if (item.kind === layer.kind || !rest.length) Object.assign(item, changes)
   }, pending.current)
+  function position(mode: 'flow' | 'absolute') {
+    const root = plane.current
+    const own = root && planeBox(layer.id, root, zoom)
+    const at = root && origin(entry?.parent, root, zoom)
+    session.modify(item => {
+      delete item.right
+      delete item.bottom
+      if (mode === 'flow') return void delete item.position
+      item.position = 'absolute'
+      if (!own || !at) return
+      item.x = Math.round(own.x - at.x)
+      item.y = Math.round(own.y - at.y)
+      if (item.width === 'fill') { item.width = 'fixed'; item.w = size(own.w) }
+      if (item.height === 'fill') { item.height = 'fixed'; item.h = size(own.h) }
+    })
+  }
+  function pin(axis: Axis, end: boolean) {
+    const root = plane.current
+    const parent = entry?.parent
+    const own = root && planeBox(layer.id, root, zoom)
+    const box = root && parent && planeBox(parent.id, root, zoom)
+    if (!own || !box || !parent) return
+    const stroke = sidesOf(parent.stroke)
+    session.modify(item => {
+      if (axis === 'x') {
+        item.x = Math.round(own.x - box.x - stroke.left)
+        if (end) item.right = Math.round(box.x + box.w - stroke.right - own.x - own.w)
+        else delete item.right
+      } else {
+        item.y = Math.round(own.y - box.y - stroke.top)
+        if (end) item.bottom = Math.round(box.y + box.h - stroke.bottom - own.y - own.h)
+        else delete item.bottom
+      }
+    })
+  }
   function align(axis: Axis, fraction: number) {
     const root = plane.current
     if (!root) return
@@ -479,7 +578,8 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
     const dim = axis === 'x' ? 'w' : 'h'
     session.modify(item => {
       const rect = planeBox(item.id, root, zoom)
-      if (rect) item[axis] += Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction)
+      const by = rect ? Math.round(all[axis] - rect[axis] + (all[dim] - rect[dim]) * fraction) : 0
+      shift(item, axis === 'x' ? by : 0, axis === 'y' ? by : 0)
     })
   }
   const canFit = layer.kind === 'text' || layer.kind === 'frame' && layer.layout !== 'free'
@@ -511,9 +611,19 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
         <>
           <section>
             <h3>Geometry</h3>
+            {entry.parent && entry.parent.layout !== 'free' &&
+              <Choice label="Position" value={layer.position ?? 'flow'} options={['flow', 'absolute']} onChange={position}/>}
             {free(entry) && <div className="pair">
-              <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
-              <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+              {layer.right === undefined
+                ? <Value label="X" min={-1000000} max={1000000} value={layer.x} onChange={x => patch({ x })}/>
+                : <Value label="Right" min={-1000000} max={1000000} value={layer.right} onChange={right => patch({ right })}/>}
+              {layer.bottom === undefined
+                ? <Value label="Y" min={-1000000} max={1000000} value={layer.y} onChange={y => patch({ y })}/>
+                : <Value label="Bottom" min={-1000000} max={1000000} value={layer.bottom} onChange={bottom => patch({ bottom })}/>}
+            </div>}
+            {free(entry) && entry.parent && <div className="pair">
+              <Choice label="Pin X" value={layer.right === undefined ? 'left' : 'right'} options={['left', 'right']} onChange={edge => pin('x', edge === 'right')}/>
+              <Choice label="Pin Y" value={layer.bottom === undefined ? 'top' : 'bottom'} options={['top', 'bottom']} onChange={edge => pin('y', edge === 'bottom')}/>
             </div>}
             <div className="pair">
               <Value label="W" min={1} value={layer.width === 'fixed' ? layer.w : measured?.w ?? layer.w} onChange={w => patch({ w, width: 'fixed' })}/>
@@ -523,6 +633,14 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               <Choice label="Width" value={layer.width} options={modes} onChange={width => patch({ width, w: measured?.w || layer.w })}/>
               <Choice label="Height" value={layer.height} options={modes} onChange={height => patch({ height, h: measured?.h || layer.h })}/>
             </div>}
+            <div className="pair">
+              <Value label="Min W" min={1} value={layer.minW} auto={{ from: 1, label: 'None', clear: () => patch({ minW: undefined }) }} onChange={minW => patch({ minW })}/>
+              <Value label="Max W" min={1} value={layer.maxW} auto={{ from: Math.round(measured?.w ?? layer.w), label: 'None', clear: () => patch({ maxW: undefined }) }} onChange={maxW => patch({ maxW })}/>
+            </div>
+            <div className="pair">
+              <Value label="Min H" min={1} value={layer.minH} auto={{ from: 1, label: 'None', clear: () => patch({ minH: undefined }) }} onChange={minH => patch({ minH })}/>
+              <Value label="Max H" min={1} value={layer.maxH} auto={{ from: Math.round(measured?.h ?? layer.h), label: 'None', clear: () => patch({ maxH: undefined }) }} onChange={maxH => patch({ maxH })}/>
+            </div>
           </section>
           {layer.kind === 'frame' && <section>
             <h3>Auto layout</h3>
@@ -557,6 +675,10 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
                 value={layer.padding} onChange={padding => patch({ padding })}/>
               <Choice label="Justify" value={layer.justify} options={['start', 'center', 'end', 'space-between']} onChange={justify => patch({ justify })}/>
+              {layer.layout === 'row' && <div className="pair">
+                <Choice label="Wrap" value={layer.wrap ? 'wrap' : 'none'} options={['none', 'wrap']} onChange={wrap => patch({ wrap: wrap === 'wrap' || undefined })}/>
+                {layer.wrap && <Value label="Row gap" max={2000} value={layer.rowGap} auto={{ from: layer.gap, label: 'Gap', clear: () => patch({ rowGap: undefined }) }} onChange={rowGap => patch({ rowGap })}/>}
+              </div>}
             </>}
           </section>}
           {layer.kind === 'text' && <section>
@@ -610,6 +732,8 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           <section>
             <h3>Appearance</h3>
             <Value label="Opacity %" value={layer.opacity * 100} max={100} onChange={n => patch({ opacity: n / 100 })}/>
+            {layer.kind === 'frame' && <Choice label="Overflow" value={layer.clip === false ? 'visible' : 'clip'} options={['clip', 'visible']}
+              onChange={overflow => patch({ clip: overflow === 'visible' ? false : undefined })}/>}
             {(layer.kind === 'frame' || layer.kind === 'rect') && <>
               <Choice label="Background" value={layer.gradient ? 'gradient' : layer.transparent ? 'none' : 'solid'}
                 options={['solid', 'gradient', 'none']} onChange={mode => patch({

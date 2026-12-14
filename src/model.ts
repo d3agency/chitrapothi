@@ -24,8 +24,10 @@ export type Corners = z.infer<typeof corners>
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
+  minW: size.optional(), maxW: size.optional(), minH: size.optional(), maxH: size.optional(),
   opacity: z.number().min(0).max(1),
   shadow: z.object({ x: number, y: number, blur: spacing, spread: number, color, opacity: z.number().min(0).max(1) }).optional(),
+  position: z.enum(['flow', 'absolute']).optional(), right: number.optional(), bottom: number.optional(),
 })
 const surface = box.extend({
   fill: color, border: color, stroke: z.union([spacing, sides]), radius: z.union([spacing, corners]),
@@ -37,6 +39,8 @@ const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
   align: z.enum(['start', 'center', 'end', 'baseline']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
+  clip: z.boolean().optional(),
+  wrap: z.boolean().optional(), rowGap: spacing.optional(),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
 const weight = z.number().min(100).max(1000)
@@ -228,11 +232,47 @@ export function indexDesign(design: Pick<Design, 'layers'>) {
   return result
 }
 
+export function inFlow(layer: Layer, parent: Frame | undefined) {
+  return !!parent && parent.layout !== 'free' && layer.position !== 'absolute'
+}
+
+export function shift(layer: Layer, dx: number, dy: number) {
+  if (layer.right === undefined) layer.x += dx
+  else layer.right -= dx
+  if (layer.bottom === undefined) layer.y += dy
+  else layer.bottom -= dy
+}
+
+export function reuse(next: Design, previous: Design): Design {
+  const layers = reuseLayers(next.layers, previous.layers)
+  return layers === previous.layers ? previous : { ...next, layers }
+}
+
+function reuseLayers(next: Layer[], previous: Layer[]): Layer[] {
+  let before: Map<string, Layer> | undefined
+  const layers = next.map((layer, i) => {
+    const old = previous[i]?.id === layer.id ? previous[i] : (before ??= new Map(previous.map(item => [item.id, item]))).get(layer.id)
+    return old ? reuseLayer(layer, old) : layer
+  })
+  return layers.length === previous.length && layers.every((layer, i) => layer === previous[i]) ? previous : layers
+}
+
+function reuseLayer(next: Layer, previous: Layer): Layer {
+  if (next.kind === 'frame' && previous.kind === 'frame') next.children = reuseLayers(next.children, previous.children)
+  const a: Record<string, unknown> = next
+  const b: Record<string, unknown> = previous
+  for (const key in a) {
+    const value = a[key]
+    if (value !== b[key] && (key === 'children' || typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(b[key]))) return next
+  }
+  for (const key in b) if (!(key in a) && b[key] !== undefined) return next
+  return previous
+}
+
 export function duplicate(source: Layer) {
   const copy = structuredClone(source)
   for (const { layer } of indexDesign({ layers: [copy] }).values()) layer.id = crypto.randomUUID()
-  copy.x += 24
-  copy.y += 24
+  shift(copy, 24, 24)
   copy.name = `${source.name.slice(0, 145)} copy`
   return copy
 }

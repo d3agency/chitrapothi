@@ -8,9 +8,9 @@ import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
-import { assetIds, exampleDocument } from '../src/examples'
+import { artboards, assetIds, exampleDocument, examples } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
-import { formatVersion, newFrame, newImage, newText } from '../src/model'
+import { formatVersion, newFrame, newImage, newRect, newText, type Layer } from '../src/model'
 
 const test = base.extend<{ studio: Page }>({
   studio: async ({ page }, use) => {
@@ -129,13 +129,14 @@ test('create a file from an example in the gallery with its bundled preview and 
   await expect(page.getByRole('link', { name: 'Pricing card' })).toBeVisible()
 })
 
-test('create a file from an example that uses icons and the canvas draws every bundled icon', async ({ studio: page }) => {
-  const icons = assetIds(exampleDocument('design-system'))
-  expect(icons.length).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Design system 1440 × 4067', exact: true }).click()
+test('create a file from an example that ships image assets and the canvas draws every bundled image', async ({ studio: page }) => {
+  const example = examples.find(({ id }) => id === 'product-checkout')!
+  const images = assetIds(exampleDocument(example.id))
+  expect(images.length).toBeGreaterThan(0)
+  await page.getByRole('button', { name: `${example.name} ${artboards(example).map(({ w, h }) => `${w} × ${h}`).join(', ')}`, exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Saved')
-  for (const id of icons) {
+  for (const id of images) {
     const image = page.locator(`.plane img[src="/api/assets/${id}"]`).first()
     await image.scrollIntoViewIfNeeded()
     await expect(image).toHaveJSProperty('complete', true)
@@ -902,6 +903,226 @@ test('per-side padding, per-corner radius and per-side borders edit linked or sp
   await offline.close()
 })
 
+test('a max-width paragraph and a wrapping chip row match on canvas, in the ZIP and PNG, and the inspector and resize respect limits', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const letters = 'ABCDEFGHIJKL'.split('')
+  const chip = (letter: string) => ({ ...newFrame(`Chip ${letter}`), layout: 'row' as const, width: 'fit' as const, height: 'fit' as const,
+    padding: { top: 4, right: 12, bottom: 4, left: 12 }, radius: 12, fill: '#e8edff', children: [{ ...newText(letter, 13), name: 'Label' }] })
+  const paragraph = { ...newText('Max width keeps a long line of body copy readable on a wide page, so it stops growing at 560 pixels while the page keeps going.', 16),
+    name: 'Paragraph', width: 'fill' as const, maxW: 560 }
+  const chips = { ...newFrame('Chips'), layout: 'row' as const, w: 360, height: 'fit' as const, wrap: true, gap: 8, transparent: true, children: letters.map(chip) }
+  const sheet = { ...newFrame('Page'), layout: 'column' as const, w: 800, height: 'fit' as const, padding: 24, gap: 24, fill: '#ffffff', children: [paragraph, chips] }
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Limits', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator(':scope > div')).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const tree = page.locator('.tree')
+  const text = plane.getByText('Max width keeps', { exact: false })
+  const labels = (root: Page | Locator) => letters.map(letter => root.getByText(letter, { exact: true }))
+  const lines = async (root: Page | Locator) => [...new Set(await Promise.all(labels(root).map(async label => Math.round((await rect(label)).y))))].sort((a, b) => a - b)
+
+  expect(Math.round((await rect(text)).width)).toBe(560)
+  expect(await lines(plane)).toHaveLength(2)
+
+  await tree.getByText('Chips', { exact: true }).click()
+  await expect(page.getByLabel('Wrap', { exact: true })).toHaveValue('wrap')
+  await expect(page.getByRole('spinbutton', { name: 'Row gap', exact: true })).toHaveAttribute('placeholder', 'Gap')
+  await setNumber(page, 'Row gap', 4)
+  const [top, bottom] = await lines(plane)
+  const chipHeight = Math.round((await rect(plane.getByText('A', { exact: true }).locator('..'))).height)
+  expect(bottom! - top!).toBe(chipHeight + 4)
+  await page.getByLabel('Wrap', { exact: true }).selectOption('none')
+  await expect.poll(() => lines(plane)).toHaveLength(1)
+  await expect(page.getByRole('spinbutton', { name: 'Row gap', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Meta+z')
+  await expect.poll(() => lines(plane)).toHaveLength(2)
+
+  await tree.getByText('Paragraph', { exact: true }).click()
+  const maxW = page.getByRole('spinbutton', { name: 'Max W', exact: true })
+  await expect(maxW).toHaveValue('560')
+  await expect(maxW).toHaveAttribute('placeholder', 'None')
+  await maxW.fill('')
+  await maxW.press('Enter')
+  await expect.poll(async () => Math.round((await rect(text)).width)).toBe(752)
+  await page.keyboard.press('Meta+z')
+  await expect.poll(async () => Math.round((await rect(text)).width)).toBe(560)
+  await expect(maxW).toHaveValue('560')
+
+  await tree.getByText('Page', { exact: true }).click()
+  await setNumber(page, 'Min W', 700)
+  const corner = await rect(page.locator('[data-handle="se"]'))
+  await drag(page, corner.x + 4, corner.y + 4, -200, 0)
+  await expect(page.getByRole('spinbutton', { name: 'W', exact: true })).toHaveValue('700')
+  expect(Math.round((await rect(plane.locator(':scope > div'))).width)).toBe(700)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const card = await rect(plane.locator(':scope > div'))
+  const local = async (items: Locator[], origin: { x: number; y: number }) => Promise.all(items.map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - origin.x), y: Math.round(box.y - origin.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  const onCanvas = await local([text, ...labels(plane)], card)
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Page', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'page.png' : 'page.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  const offText = offline.getByText('Max width keeps', { exact: false })
+  await expect(offText).toHaveCSS('max-width', '560px')
+  await expect(offline.getByText('A', { exact: true }).locator('../..')).toHaveCSS('flex-wrap', 'wrap')
+  expect(await lines(offline)).toHaveLength(2)
+  expect(await local([offText, ...labels(offline)], await rect(exported))).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
+test('an absolute badge keeps its corner as the row reflows, drags without reordering, and a frame with clip off shows a shadow, matching the ZIP and PNG', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const avatar = (letter: string) => ({ ...newFrame(`Avatar ${letter}`), layout: 'column' as const, w: 40, h: 40, radius: 20, fill: '#dfe7fd',
+    align: 'center' as const, justify: 'center' as const, clip: false, children: [{ ...newText(letter, 14), name: `Initial ${letter}` }] as Layer[] })
+  const badge = { ...newRect(), name: 'Badge', position: 'absolute' as const, right: -4, y: -4, w: 24, h: 24, radius: 12, fill: '#e5484d', stroke: 2, border: '#ffffff' }
+  const [a, b, c] = ['A', 'B', 'C'].map(avatar)
+  b!.children.push(badge)
+  const avatars = { ...newFrame('Avatars'), layout: 'row' as const, width: 'fit' as const, height: 'fit' as const, gap: 12, transparent: true, children: [a!, b!, c!] }
+  const card = { ...newRect(), name: 'Card', width: 'fill' as const, h: 60, fill: '#ffffff', shadow: { x: 0, y: 16, blur: 12, spread: 0, color: '#000000', opacity: .5 } }
+  const panel = { ...newFrame('Panel'), layout: 'column' as const, w: 200, h: 60, fill: '#f4f5f7', children: [card] }
+  const sheet = { ...newFrame('Page'), layout: 'column' as const, w: 480, height: 'fit' as const, padding: 32, gap: 32, fill: '#ffffff', children: [avatars, panel] }
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Badges', document }) })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator(':scope > div')).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const tree = page.locator('.tree')
+  const node = (root: Page | Locator, layer: { id: string }) => root.locator(`[data-id="${layer.id}"]`)
+  const corner = async () => {
+    const [own, host] = await Promise.all([rect(node(plane, badge)), rect(node(plane, b!))])
+    return { right: Math.round(host.x + host.width - own.x - own.width), top: Math.round(own.y - host.y) }
+  }
+  expect(await corner()).toEqual({ right: -4, top: -4 })
+
+  const before = await rect(node(plane, b!))
+  await tree.getByText('Avatars', { exact: true }).click()
+  await setNumber(page, 'Gap', 24)
+  await expect.poll(async () => Math.round((await rect(node(plane, b!))).x - before.x)).toBe(12)
+  expect(await corner()).toEqual({ right: -4, top: -4 })
+  await tree.getByText('Avatar B', { exact: true }).click()
+  await setNumber(page, 'W', 64)
+  await expect.poll(async () => Math.round((await rect(node(plane, b!))).width)).toBe(64)
+  expect(await corner()).toEqual({ right: -4, top: -4 })
+
+  await tree.getByText('Badge', { exact: true }).click()
+  await expect(page.getByLabel('Position', { exact: true })).toHaveValue('absolute')
+  await expect(page.getByLabel('Pin X', { exact: true })).toHaveValue('right')
+  await expect(page.getByRole('spinbutton', { name: 'Right', exact: true })).toHaveValue('-4')
+  const start = await rect(node(plane, badge))
+  await page.keyboard.down('Alt')
+  await drag(page, start.x + 12, start.y + 12, -20, 10)
+  await page.keyboard.up('Alt')
+  await expect(page.getByRole('spinbutton', { name: 'Right', exact: true })).toHaveValue('16')
+  await expect(page.getByRole('spinbutton', { name: 'Y', exact: true })).toHaveValue('6')
+  expect(await corner()).toEqual({ right: 16, top: 6 })
+  expect(await node(plane, b!).locator(':scope > [data-id]').evaluateAll(items => items.map(item => item.getAttribute('data-id'))))
+    .toEqual([b!.children[0]!.id, badge.id])
+  await page.getByLabel('Pin X', { exact: true }).selectOption('left')
+  await expect(page.getByRole('spinbutton', { name: 'X', exact: true })).toHaveValue('24')
+  expect(await corner()).toEqual({ right: 16, top: 6 })
+
+  await tree.getByText('Initial A', { exact: true }).click()
+  const whole = async (item: Locator) => Object.values(await rect(item)).map(Math.round)
+  const flowing = await whole(node(plane, a!.children[0]!))
+  await page.getByLabel('Position', { exact: true }).selectOption('absolute')
+  await expect(page.getByRole('spinbutton', { name: 'X', exact: true })).toBeVisible()
+  expect(await whole(node(plane, a!.children[0]!))).toEqual(flowing)
+  await page.getByLabel('Position', { exact: true }).selectOption('flow')
+  await expect(page.getByRole('spinbutton', { name: 'X', exact: true })).toHaveCount(0)
+
+  const shade = async (target: Page) => {
+    const box = await rect(target === page ? node(plane, panel) : node(target, panel))
+    const shot = await target.screenshot({ clip: { x: box.x + 40, y: box.y + box.height + 2, width: box.width - 80, height: 12 } })
+    const { channels } = await sharp(shot).stats()
+    return Math.round(channels[0]!.mean)
+  }
+  expect(await shade(page)).toBe(255)
+  await tree.getByText('Panel', { exact: true }).click()
+  await expect(page.getByLabel('Overflow', { exact: true })).toHaveValue('clip')
+  await page.getByLabel('Overflow', { exact: true }).selectOption('visible')
+  await expect(node(plane, panel)).toHaveCSS('overflow', 'visible')
+  expect(await shade(page)).toBeLessThan(230)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const frame = await rect(plane.locator(':scope > div'))
+  const local = async (items: Locator[], at: { x: number; y: number }) => Promise.all(items.map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - at.x), y: Math.round(box.y - at.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  const targets = (root: Page | Locator) => [badge, a!, b!, c!, card].map(layer => node(root, layer))
+  const onCanvas = await local(targets(plane), frame)
+  await tree.getByText('Page', { exact: true }).click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Page', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'page.png' : 'page.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  expect(await local(targets(offline), await rect(exported))).toEqual(onCanvas)
+  expect(await shade(offline)).toBeLessThan(230)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('an image takes a radius, border and focal point from the inspector, renders round on canvas, and matches in the ZIP and PNG', async ({ studio: page }, info) => {
   const origin = new URL(page.url()).origin
   const avatar = { ...newImage('sunset'), name: 'Avatar', w: 96, h: 96 }
@@ -1399,5 +1620,97 @@ test('select a word on canvas, Cmd+B bolds only that word, and undo reverts it i
   await expect(bold).toHaveCSS('font-weight', '700')
   await page.getByLabel('Content', { exact: true }).fill('Priority help, replies within 4 hours\nall day')
   await expect(bold).toHaveCSS('font-weight', '700')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+
+test('panning and zooming a file with 80 artboards and 16,000 layers runs little script per frame', async ({ studio: page }) => {
+  test.setTimeout(60_000)
+  const layers = Array.from({ length: 80 }, (_, i) => {
+    const board = { ...newFrame(`Page ${i + 1}`), layout: 'column' as const, x: i * 1560, w: 1440, h: 2400, padding: 24, gap: 12 }
+    board.children = Array.from({ length: 40 }, (_, j) => {
+      const card = { ...newFrame(`Card ${j + 1}`), layout: 'row' as const, w: 1392, h: 44, padding: 8, gap: 8 }
+      card.children = Array.from({ length: 4 }, (_, k) => newText(`Item ${k + 1}`, 16))
+      return card
+    })
+    return board
+  })
+  const origin = new URL(page.url()).origin
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Large file', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator('[data-id]')).toHaveCount(16080)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const scriptSeconds = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration')?.value ?? 0
+  const frames = 30
+  const scriptPerFrame = async (zoom: boolean) => {
+    const start = await scriptSeconds()
+    await page.evaluate(async ([zoom, frames]) => {
+      const stage = document.querySelector('.stage')
+      if (!stage) throw new Error('Missing canvas')
+      const { x, y, width, height } = stage.getBoundingClientRect()
+      for (let i = 0; i < frames; i++) {
+        await new Promise(done => requestAnimationFrame(done))
+        stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x + width / 2, clientY: y + height / 2,
+          ctrlKey: zoom, deltaX: zoom ? 0 : 6, deltaY: zoom ? -4 : 10 }))
+      }
+      await new Promise(done => requestAnimationFrame(done))
+    }, [zoom, frames] as const)
+    return (await scriptSeconds() - start) * 1000 / frames
+  }
+  const before = await plane.getAttribute('style')
+  expect(await scriptPerFrame(false)).toBeLessThan(25)
+  const panned = await plane.getAttribute('style')
+  expect(panned).not.toEqual(before)
+  expect(await scriptPerFrame(true)).toBeLessThan(25)
+  expect(await plane.getAttribute('style')).not.toEqual(panned)
+})
+
+test('the layer tree unfolds to a canvas selection, folds, and dims and locks descendants', async ({ studio: page }) => {
+  const text = (value: string) => ({ ...newText(value, 20), name: 'Text' })
+  const frame = (name: string, children: ReturnType<typeof newFrame>['children']) =>
+    ({ ...newFrame(name), layout: 'column' as const, width: 'fit' as const, height: 'fit' as const, padding: 12, children })
+  const board = { ...newFrame('Board'), w: 600, h: 400 }
+  board.children = [{ ...frame('Section', [frame('Group', [frame('Card', [text('Deep text')])]), text('Side note')]), x: 40, y: 40 }]
+  const origin = new URL(page.url()).origin
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Nested', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [board] })
+  await page.goto(`${origin}/#file/${id}`)
+  const tree = page.locator('.tree')
+  const row = (name: string) => tree.locator('.layer-row').filter({ has: page.getByText(name, { exact: true }) })
+  await expect(row('Card')).toHaveCount(1)
+  await expect(row('Deep text')).toHaveCount(0)
+
+  await page.locator('.plane').getByText('Deep text', { exact: true }).click()
+  await expect(tree.locator('.chosen .layer-name')).toHaveText('Deep text')
+  await row('Card').getByTitle('Toggle children').click()
+  await expect(row('Deep text')).toHaveCount(0)
+  await row('Card').getByTitle('Toggle children').click()
+  await expect(row('Deep text')).toHaveClass(/chosen/)
+
+  await row('Section').hover()
+  await row('Section').getByTitle('Hide', { exact: true }).click()
+  for (const name of ['Section', 'Group', 'Card', 'Deep text', 'Side note']) await expect(row(name)).toHaveClass(/dim/)
+  await expect(row('Board')).not.toHaveClass(/dim/)
+  await expect(page.locator('.plane').getByText('Side note')).toHaveCount(0)
+  await page.keyboard.press('Meta+z')
+  await expect(tree.locator('.layer-row.dim')).toHaveCount(0)
+
+  await row('Board').hover()
+  await row('Board').getByTitle('Lock', { exact: true }).click()
+  for (const name of ['Section', 'Card', 'Side note']) await expect(row(name).getByTitle(/^(Lock|Unlock|Hide|Show)$/)).toHaveCount(0)
+  await row('Board').getByTitle('Unlock', { exact: true }).click()
+  await expect(row('Card').getByTitle('Lock', { exact: true })).toHaveCount(1)
   await expect(page.getByRole('status')).toHaveText('Saved')
 })

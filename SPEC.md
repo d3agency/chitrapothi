@@ -113,6 +113,7 @@ The decision log in Spool records each change with its reason. It is the "Decisi
 - **Export covers any layer, not just frames.** Export means the selected layers, of any kind, as PNG at 1× or 2×, as an offline ZIP, or copied as HTML. It does not depend on reusable components.
 - **Text has a wider style set.** Text has 13 bundled offline fonts, weights limited to the ones each font ships, italic, case transforms, line clamps, and underline and strikethrough styles. Each text layer still has one style.
 - **Live collaboration stays deferred** until after the agent-ready release. It changes the document and undo model.
+- **Client share links and comments moved into scope (14 December 2026).** The first release listed comments as excluded. Dhruv asked for links that a client opens without an account, with Figma-style comments pinned to the canvas. A link shares one whole file live, read-only, minus hidden layers. Comments and links live in their own tables, not in the document, so the format version does not change. Client accounts, email notifications, mobile tuning, published snapshots, and per-artboard links stay out of this version.
 - **Document format versions.** An optional field that is new does not change the format version. A change to the shape of an existing field raises the version and migrates older files. An older build opens a newer file read-only.
 
 ## The agent-ready release
