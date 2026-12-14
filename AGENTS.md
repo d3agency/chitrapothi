@@ -12,5 +12,5 @@ A layer style field touches six places. Change all of them in one PR: src/model.
 
 ## Merging and machines (standing rules from Dhruv, 14 Dec 2026)
 
-- Agents merge their own PRs without asking, once they are verified. Before merging: `git fetch origin && git merge origin/main`, then rerun `npm run build`, `node --test server/*.test.ts` and `npx playwright test -c studio.config.ts`, and push. Once CI exists, it must also be green. Then run `gh pr merge <n> --merge --match-head-commit <sha>`. If main moved in the meantime, repeat. Never force-push to main, and never delete a branch another open PR is based on.
+- Agents merge their own PRs without asking, once they are verified. Before merging: `git fetch origin && git merge origin/main`, then run `npm run test:changed` (only the checks your changes can affect), and push. CI runs the full `npm test` on every push, and it must be green. Then run `gh pr merge <n> --merge --match-head-commit <sha>`. If main moved in the meantime, repeat. Never force-push to main, and never delete a branch another open PR is based on.
 - Run every Capy thread and subagent on Dhruv's MacBook Pro, never on cloud machines.

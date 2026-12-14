@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fitWeight } from '../src/fonts.ts'
 import {
   duplicate, frame, image, indexDesign, maxDepth, newFrame, newImage, newRect, newText,
   parseDesign, rect, text, type Design, type Entry, type Layer,
@@ -21,7 +22,18 @@ const spec = z.discriminatedUnion('kind', [
   fields.image.extend({ kind: image.shape.kind }),
 ])
 
-export function buildLayers(input: unknown): Layer[] {
+export type OperationWarning = {
+  severity: 'ignored', layerId: string, property: 'weight', value: number, message: string, suggestion: string
+}
+const weightHint = 'Use a weight inside the family range listed under fonts in get_design_guide.'
+
+function clampWeight(layer: Extract<Layer, { kind: 'text' }>, warnings: OperationWarning[]) {
+  const value = layer.weight
+  layer.weight = fitWeight(layer.font, value, message =>
+    warnings.push({ severity: 'ignored', layerId: layer.id, property: 'weight', value, message, suggestion: weightHint }))
+}
+
+export function buildLayers(input: unknown, warnings: OperationWarning[] = []): Layer[] {
   let remaining = maxCreated
   let bytes = maxBytes
   function build(value: unknown, depth: number): Layer[] {
@@ -41,10 +53,12 @@ export function buildLayers(input: unknown): Layer[] {
         case 'text':
           bytes -= Buffer.byteLength(layer.text ?? '')
           if (bytes < 0) throw new Error('Too much text; limit is 8 MiB')
-          return {
-            ...newText(), width: layer.w === undefined ? 'fit' : 'fixed',
-            height: layer.h === undefined ? 'fit' : 'fixed', ...layer,
+          const text = {
+            ...newText(), width: layer.w === undefined ? 'fit' as const : 'fixed' as const,
+            height: layer.h === undefined ? 'fit' as const : 'fixed' as const, ...layer,
           }
+          clampWeight(text, warnings)
+          return text
       }
     })
   }
@@ -126,6 +140,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
   const document = structuredClone(design)
   const created: string[] = []
   const changed = new Set<string>()
+  const warnings: OperationWarning[] = []
   let bytes = maxBytes
   for (const [i, op] of operations.entries()) {
     const entries = indexDesign(document)
@@ -165,7 +180,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
     }
     try {
       if (op.op === 'insert') {
-        place(buildLayers(op.layers), op.parentId, op.index)
+        place(buildLayers(op.layers, warnings), op.parentId, op.index)
         continue
       }
       if (op.op === 'align' || op.op === 'distribute') {
@@ -178,6 +193,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
       if (op.op === 'update') {
         const patch = Object.fromEntries(Object.entries(op.props).map(([key, value]) => [key, value ?? undefined]))
         Object.assign(layer, fields[layer.kind].parse(patch))
+        if (layer.kind === 'text') clampWeight(layer, warnings)
         changed.add(layer.id)
         continue
       }
@@ -186,7 +202,7 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
         siblings.splice(index, 1)
         for (const id of indexDesign({ version: 1, layers: [layer] }).keys()) changed.add(id)
         if (parent) changed.add(parent.id)
-        if (op.op === 'replace') place(buildLayers(op.layers), parent?.id, index)
+        if (op.op === 'replace') place(buildLayers(op.layers, warnings), parent?.id, index)
         continue
       }
       const parentId = op.parentId ?? parent?.id
@@ -210,5 +226,5 @@ export function applyOperations(design: Design, operations: z.infer<typeof opera
     }
   }
   if (Buffer.byteLength(JSON.stringify(document)) > maxBytes) throw new Error('Design exceeds 8 MiB')
-  return { document: parseDesign(document), created, changed: [...changed] }
+  return { document: parseDesign(document), created, changed: [...changed], warnings }
 }

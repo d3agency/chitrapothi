@@ -4,7 +4,8 @@ const baseURL = 'http://127.0.0.1:4173'
 
 export default defineConfig({
   testDir: './tests',
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
   use: {
     baseURL,
     channel: 'chrome',
