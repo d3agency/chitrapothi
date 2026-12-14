@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { fontStack } from './fonts'
 import type { Frame, Layer } from './model'
 import cover from './cover.svg?raw'
 
@@ -22,7 +23,7 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
   }
   if (layer.kind === 'image') return { ...base, display: 'block', objectFit: layer.fit }
   if (layer.kind === 'text') return {
-    ...base, color: layer.color, fontFamily: layer.font, fontSize: layer.fontSize,
+    ...base, color: layer.color, fontFamily: fontStack(layer.font), fontSize: layer.fontSize,
     lineHeight: layer.lineHeight, fontWeight: layer.weight, textAlign: layer.align,
     letterSpacing: layer.letterSpacing, textDecoration: layer.decoration,
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minHeight: '1lh',

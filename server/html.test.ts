@@ -108,3 +108,18 @@ test('empty, deep and oversized fragments fail before producing a partial edit',
   assert.throws(() => importHtml('<img src="sunset">'.repeat(1001)), /1000 elements/)
   assert.throws(() => importHtml(' '.repeat(100001)), /too large/)
 })
+
+test('font-family picks the first bundled family and maps system stacks with a warning', () => {
+  const pick = (stack: string) => {
+    const { layers, warnings } = importHtml(`<p style="font-family:${stack}">Aa</p>`)
+    const [layer] = layers
+    assert(layer?.kind === 'text')
+    return [layer.font, warnings]
+  }
+  assert.deepEqual(pick(`-apple-system, 'Source Serif 4', serif`), ['Source Serif 4', []])
+  assert.deepEqual(pick("'plus jakarta sans'"), ['Plus Jakarta Sans', []])
+  assert.deepEqual(pick('system-ui, sans-serif'), ['Inter', ['Font system-ui is not bundled; using Inter.']])
+  assert.deepEqual(pick('Georgia, serif'), ['Source Serif 4', ['Font georgia is not bundled; using Source Serif 4.']])
+  assert.deepEqual(pick('ui-monospace, Menlo, monospace'), ['JetBrains Mono', ['Font ui-monospace is not bundled; using JetBrains Mono.']])
+  assert.deepEqual(pick('Comic Sans MS'), ['Inter', ['Unsupported font-family value.']])
+})

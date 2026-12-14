@@ -9,7 +9,8 @@ import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { exampleDocument } from '../src/examples.ts'
-import { indexDesign, newFrame, parseDesign, type Design, type Layer } from '../src/model.ts'
+import { fontLibrary } from '../src/fonts.ts'
+import { fileBase, indexDesign, layerName, newFrame, parseDesign, type Design, type Entry, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { encodeDesign, type fileApi } from './files.ts'
 import { importHtml } from './html.ts'
@@ -31,6 +32,7 @@ type Context = {
 
 const fileId = z.uuid().describe('File ID from list_files, create_file, or get_selection.')
 const nodeId = z.uuid().describe('Stable layer ID from get_tree or a write result.')
+const scale = z.union([z.literal(1), z.literal(2)]).optional()
 const edit = {
   fileId,
   revision: z.int().positive().describe('Current revision. Read get_tree after a conflict before retrying.'),
@@ -94,6 +96,51 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     return { file, item }
   }
 
+  function artboard(design: Design, item: Entry) {
+    if (item.hidden) throw new Error('Cannot render a hidden layer.')
+    const index = indexDesign(design)
+    let root = item.layer
+    let parent = item.parent
+    while (parent) {
+      root = parent
+      parent = index.get(root.id)?.parent
+    }
+    return root
+  }
+
+  async function exportLayers(fileId: string, nodeIds: string[], format: 'zip' | 'png' | 'html', scale = 1): Promise<CallToolResult> {
+    const file = load(fileId)
+    const index = indexDesign(file.document)
+    const taken = new Set<string>()
+    const targets = [...new Set(nodeIds)].map(nodeId => {
+      const item = index.get(nodeId)
+      if (!item) throw new Error('Layer not found. Read get_tree for current IDs.')
+      const name = layerName(item.layer).slice(0, 150)
+      const base = fileBase(name)
+      let unique = base
+      for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${base} ${n}`
+      taken.add(unique.toLowerCase())
+      const suffix = format === 'png' ? (scale === 2 ? '@2x.png' : '.png') : `.${format}`
+      return { layer: artboard(file.document, item), nodeId, name, file: unique + suffix }
+    })
+    const rendered = await renderFrame({
+      targets, format: format === 'png' && scale === 2 ? 'png2x' : format, distDir, asset: readAsset,
+    })
+    if (!authorized()) throw new Error('Access revoked.')
+    const exports = targets.map(({ nodeId, name, file }) => ({ nodeId, name, file }))
+    return { content: [
+      { type: 'text', text: JSON.stringify({ fileId, revision: file.revision, format, ...(format === 'png' && { scale }), exports }) },
+      ...rendered.map(({ bytes, mime }, i) => {
+        const target = targets[i]
+        if (format === 'png') return { type: 'image' as const, mimeType: mime, data: bytes.toString('base64') }
+        const uri = `chitrapothi://files/${fileId}/layers/${target?.nodeId}/${encodeURIComponent(target?.file ?? '')}`
+        return { type: 'resource' as const, resource: format === 'zip'
+          ? { uri, mimeType: mime, blob: bytes.toString('base64') }
+          : { uri, mimeType: mime, text: bytes.toString('utf8') } }
+      }),
+    ] }
+  }
+
   function readAsset(id: string) {
     const row = sql.get`SELECT mime, data FROM assets WHERE id = ${id}`
     if (row?.data instanceof Uint8Array && typeof row.mime === 'string') return { mime: row.mime, data: row.data }
@@ -133,10 +180,13 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     common: 'kind, name, x, y, w, h, width and height (fixed, fit, fill), opacity (0..1), hidden, locked, shadow:{x,y,blur,spread,color,opacity}. Numbers in pixels except opacity, weight and lineHeight. Colors #rrggbb.',
     surfaces: 'frame and rect: fill, border, stroke, radius, transparent, gradient:{angle,from,to}. Set shadow/gradient to null in update to clear.',
     frame: 'layout: free, row or column; align: start, center or end; justify: start, center, end or space-between; padX, padY, gap, children: Layer[].',
-    text: 'text, font: Inter or Lora, weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through.',
+    text: 'text, font (one of fonts below, default Inter), weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through.',
+    fonts: fontLibrary.map(({ family, category, weights, italic }) => ({ family, category, weights: `${weights[0]}-${weights[1]}`, italic })),
+    fontNotes: 'Fonts are bundled and work offline. In HTML, font-family picks the first bundled family in the stack; system stacks (system-ui, Helvetica, Georgia, ui-monospace...) map to Inter, Source Serif 4 or JetBrains Mono with a warning. Use weights inside the family range.',
     image: 'asset: sunset or SHA256 from upload_image or create_icon. fit: contain or cover. Search the bundled icons with find_icons.',
     exampleLayers: [{ kind: 'frame', name: 'Mobile', w: 390, h: 844, layout: 'column', padX: 24, padY: 36, children: [{ kind: 'text', text: 'Hello', fontSize: 38, weight: 700 }] }],
     quality: 'Production quality, the bar the bundled examples meet: spacing from the 4/8 scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128); at most 2 font families and one type scale of up to 7 sizes, body 14 to 16 px in apps; one neutral ramp plus one brand color; text contrast at least 4.5:1 (3:1 at 24 px and up); real, specific copy and consistent data, never placeholders; every layer named for its role, never Frame or Text; row and column frames with fill and fit everywhere except decorative art; text height fit; artboards 1440, 1280 or 390 wide.',
+    export: 'export_layer exports any layer, not only artboards: pass up to 10 nodeIds and format zip (offline bundle), png (scale 1 or 2, transparent outside the layer) or html. Nested layers export alone at their rendered size, so fit and fill resolve to pixels. Files are named after each layer, for example Button.zip or Button@2x.png.',
     limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design. HTML accepts a static inline CSS subset and reports translation warnings.',
   }))
 
@@ -220,34 +270,39 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   for (const [tool, format, description] of [
     ['get_screenshot', 'png', 'Return an actual PNG view of a layer or artboard. Use after writing to check layout.'],
     ['inspect_layout', 'inspect', 'Measure rendered positions and sizes in CSS pixels for a subtree, relative to its root.'],
-    ['get_html', 'html', 'Get editable HTML with inline CSS for a rendered layer. Use export_frame for the complete offline bundle.'],
-    ['export_frame', 'zip', 'Export a frame as a standalone ZIP with HTML, CSS, fonts, licenses and images. Returns an embedded binary resource.'],
+    ['get_html', 'html', 'Get editable HTML with inline CSS for a rendered layer. Use export_layer for files named after the layer, such as an offline ZIP bundle.'],
   ] as const) {
     server.registerTool(tool, {
-      description, inputSchema: { fileId, nodeId, ...(format === 'png' && { scale: z.union([z.literal(1), z.literal(2)]).optional() }) },
+      description, inputSchema: { fileId, nodeId, ...(format === 'png' && { scale }) },
       annotations: read,
     }, async ({ fileId, nodeId, scale }) => {
       const { file, item } = view(fileId, nodeId)
-      if (item.hidden) throw new Error('Cannot render a hidden layer.')
-      const top = indexDesign(file.document)
-      let root = item.layer
-      let parent = item.parent
-      while (parent) {
-        root = parent
-        parent = top.get(root.id)?.parent
-      }
-      const { bytes, mime } = await renderFrame({
-        layer: root, nodeId, format: format === 'png' && scale === 2 ? 'png2x' : format, distDir, asset: readAsset,
+      const [shot] = await renderFrame({
+        targets: [{ layer: artboard(file.document, item), nodeId }],
+        format: format === 'png' && scale === 2 ? 'png2x' : format, distDir, asset: readAsset,
       })
       if (!authorized()) throw new Error('Access revoked.')
+      if (!shot) throw new Error('Nothing rendered.')
+      const { bytes, mime } = shot
       const info = { type: 'text', text: JSON.stringify({ fileId, nodeId, revision: file.revision }) } as const
       if (format === 'png') return { content: [info, { type: 'image', mimeType: mime, data: bytes.toString('base64') }] }
-      if (format === 'zip') return { content: [info, { type: 'resource', resource: {
-        uri: `chitrapothi://files/${fileId}/${nodeId}.zip`, mimeType: mime, blob: bytes.toString('base64'),
-      } }] }
       return { content: [info, { type: 'text', text: bytes.toString('utf8') }] }
     })
   }
+
+  server.registerTool('export_layer', {
+    description: 'Export one or more layers of any kind (artboard, card, button, text, image) as files named after each layer: zip (offline HTML, CSS, fonts, licenses and images), png (transparent outside the layer, scale 1 or 2) or html (inline CSS markup). Returns a JSON summary, then one file per layer in nodeIds order.',
+    inputSchema: {
+      fileId, nodeIds: z.array(nodeId).min(1).max(10).describe('Layers to export, up to 10. Nested layers export alone at their rendered size.'),
+      format: z.enum(['zip', 'png', 'html']).default('zip'), scale: scale.describe('PNG scale. Ignored for zip and html.'),
+    },
+    annotations: read,
+  }, ({ fileId, nodeIds, format, scale }) => exportLayers(fileId, nodeIds, format, scale))
+
+  server.registerTool('export_frame', {
+    description: 'Deprecated alias of export_layer with format zip for one layer. It will be removed in the next release, so call export_layer instead.',
+    inputSchema: { fileId, nodeId }, annotations: read,
+  }, ({ fileId, nodeId }) => exportLayers(fileId, [nodeId], 'zip'))
   if (!editable) return server
 
   server.registerTool('create_file', {

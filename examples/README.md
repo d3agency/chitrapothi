@@ -49,7 +49,7 @@ examples/
 
 ## Type
 
-- At most **2 font families** per example. A monospace face counts as one. Today the families are Inter (weights 100 to 900) and Lora (400 to 700); CPT-12 adds more.
+- At most **2 font families** per example. A monospace face counts as one. Choose them from the bundled families in [src/fonts.ts](../src/fonts.ts), and use only weights the family ships.
 - Each example uses **one type scale of at most 7 sizes**, from display to caption. Body text is 14 to 16 px in apps and 16 to 18 px on marketing pages. Nothing is smaller than 12 px, except uppercase labels at 11 px.
 - At most 3 weights per example: 400 for body, 500 for UI labels, and 600 or 700 for headings and buttons.
 - Line height is 1.4 to 1.6 for body text and 1.1 to 1.3 for headings of 24 px and up.
@@ -90,7 +90,7 @@ Build each example through the MCP connector against a local server (`npm start`
 1. Create the file with `create_file` and `html`, then refine with `write_html` and `batch_edit`.
 2. Review every artboard with `get_screenshot`, and use `inspect_layout` to find overflow and fractional bounds.
 3. Rebuild any section whose final import reports warnings until it reports none.
-4. Confirm the export with `export_frame`.
+4. Confirm the export with `export_layer`.
 5. Save the document as `examples/<id>.json`, add its assets, add it to the registry, and run `npm run examples`.
 6. Record every workaround as a comment on the example's ticket and on CPT-51.
 

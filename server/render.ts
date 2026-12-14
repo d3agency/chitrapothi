@@ -4,9 +4,9 @@ import { extname, join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { indexDesign, type Layer } from '../src/model.ts'
 
+type Target = { layer: Layer; nodeId?: string; name?: string }
 type Options = {
-  layer: Layer
-  nodeId?: string
+  targets: Target[]
   format: 'png' | 'png2x' | 'zip' | 'inspect' | 'html'
   distDir: string
   asset: (id: string) => { mime: string; data: Uint8Array } | undefined
@@ -20,8 +20,8 @@ const chrome = process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : '/usr/bin/chromium'
 
-function imagesFor({ layer, asset }: Options) {
-  const nodes = indexDesign({ version: 1, layers: [layer] })
+function imagesFor({ targets, asset }: Options) {
+  const nodes = indexDesign({ version: 1, layers: [...new Set(targets.map(target => target.layer))] })
   if (nodes.size > 5000) throw new Error('Render at most 5000 layers at once.')
   const images = new Map<string, { contentType: string; body: Buffer }>()
   let bytes = 0
@@ -40,11 +40,11 @@ function imagesFor({ layer, asset }: Options) {
 
 let active = 0
 
-export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mime: string }> {
+export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mime: string }[]> {
   if (active >= 2) throw new Error('Renderer busy. Try again shortly.')
   active++
   try {
-    const { layer, format, distDir } = options
+    const { targets, format, distDir } = options
     const images = imagesFor(options)
     const scale = format === 'png2x' ? 2 : 1
     await using home = await mkdtempDisposable(join(tmpdir(), 'chitra-render-'))
@@ -53,11 +53,11 @@ export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mi
       env: { HOME: home.path, TMPDIR: home.path, PATH: '/usr/bin:/bin' },
       args: ['--host-resolver-rules=MAP * ~NOTFOUND'],
     })
-    using deadline = setTimeout(() => browser.close({ reason: 'Render timed out.' }), 15_000)
-    const page = await browser.newPage({
+    using deadline = setTimeout(() => browser.close({ reason: 'Render timed out.' }), 10_000 + 5_000 * targets.length)
+    const context = await browser.newContext({
       deviceScaleFactor: scale, offline: true, serviceWorkers: 'block', acceptDownloads: format === 'zip',
     })
-    await page.route('**/*', async route => {
+    await context.route('**/*', async route => {
       const request = route.request()
       if (request.method() !== 'GET' || !request.url().startsWith(`${origin}/`)) return route.abort()
       const path = request.url().slice(origin.length)
@@ -68,23 +68,29 @@ export async function renderFrame(options: Options): Promise<{ bytes: Buffer; mi
       if (!body) return route.abort()
       return route.fulfill({ body, contentType: media.get(extname(path)) })
     })
-    await page.goto(`${origin}/render.html`)
-    const view = await page.evaluateHandle(input => window.renderLayer(input.layer, input.nodeId), { layer, nodeId: options.nodeId })
-    if (format === 'inspect' || format === 'html') {
-      const body = await view.evaluate((frame, format) => frame[format](), format)
-      return { bytes: Buffer.from(body), mime: format === 'html' ? 'text/html' : 'application/json' }
+    const results = []
+    for (const target of targets) {
+      const page = await context.newPage()
+      await page.goto(`${origin}/render.html`)
+      const view = await page.evaluateHandle(input => window.renderLayer(input.layer, input.nodeId, input.name), target)
+      if (format === 'inspect' || format === 'html') {
+        const body = await view.evaluate((frame, format) => frame[format](), format)
+        results.push({ bytes: Buffer.from(body), mime: format === 'html' ? 'text/html' : 'application/json' })
+      } else if (format === 'zip') {
+        const [download] = await Promise.all([page.waitForEvent('download'), view.evaluate(frame => frame.zip())])
+        results.push({ bytes: await readFile(await download.path()), mime: 'application/zip' })
+      } else {
+        const size = await view.evaluate(frame => frame.size)
+        if (!size.width || !size.height) throw new Error('Cannot export an empty layer.')
+        if (size.width > 16000 || size.height > 16000 || size.width * size.height * scale * scale > 32_000_000) {
+          throw new Error('Reduce the layer size or scale. PNGs support up to 16000 CSS pixels per side and 32 megapixels.')
+        }
+        const bytes = await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, ...size }, omitBackground: true })
+        results.push({ bytes, mime: 'image/png' })
+      }
+      await page.close()
     }
-    if (format === 'zip') {
-      const [download] = await Promise.all([page.waitForEvent('download'), view.evaluate(frame => frame.zip())])
-      return { bytes: await readFile(await download.path()), mime: 'application/zip' }
-    }
-    const size = await view.evaluate(frame => frame.size)
-    if (!size.width || !size.height) throw new Error('Cannot export an empty layer.')
-    if (size.width > 16000 || size.height > 16000 || size.width * size.height * scale * scale > 32_000_000) {
-      throw new Error('Reduce the frame size or scale. PNGs support up to 16000 CSS pixels per side and 32 megapixels.')
-    }
-    const bytes = await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, ...size }, omitBackground: true })
-    return { bytes, mime: 'image/png' }
+    return results
   } finally {
     active--
   }
