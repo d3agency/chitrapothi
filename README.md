@@ -61,6 +61,19 @@ A read-only client sees only the read and look tools. A failed batch changes not
 
 ## Tests
 
+While you work, run `npm run test:changed`. It compares your branch with its merge-base on `origin/main`, including uncommitted and untracked files, and runs only the checks those files can affect:
+
+- **Typecheck:** whenever a `.ts` or `.tsx` file changed.
+- **Server tests:** a server test runs under [Bun](https://bun.com) (`bun test`) when it imports a changed file, directly or through other imports. Bun's import scanner reads the import graph.
+- **Chrome suites:** the Chrome tests in `checks/`, and any test that renders through `server/render.ts`, also run when the client bundle changed (`src/`, `examples/`, `index.html`, `render.html`). They get a fresh `vite build` first.
+- **Lab suite:** runs when `lab/` changed.
+- **Docs:** Markdown and other doc-only changes run nothing.
+- **Config:** a change to `package.json`, the lockfile, `tsconfig.json` or a `*.config.ts` runs everything. So does any other file the rules don't recognize.
+
+The command prints which changed file triggered each test. Pass `--dry-run` to see the plan without running it, `--base=<ref>` to compare against another ref, or `--all` to run everything. `npm run test:unit` runs every server test under Bun.
+
+`npm test` is the full suite. CI runs it on every push, and server tests there use Node, because production runs on Node. Playwright runs 4 workers locally and 2 in CI. `npm run measure` stays at 1 worker so its timing is meaningful.
+
 `npm test` builds the app and runs three suites:
 
 - `server/*.test.ts` runs 47 Node tests. `api.test.ts` covers authentication, Host and Origin checks, edit leases and stale saves, trash and copy, image validation, and backup and restore. `html.test.ts` covers HTML import, `operations.test.ts` covers batch edits and rollback, `check.test.ts` renders one fixture per `check_design` rule plus the pricing sample, and `examples.test.ts` checks that every example is registered, parses, stays within its size budget, and ships its assets.

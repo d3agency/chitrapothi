@@ -6,7 +6,8 @@ const browser = process.env.CHROME_PATH ? { launchOptions: { executablePath: pro
 export default defineConfig({
   testDir: './tests',
   outputDir: 'test-results/lab',
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
   use: {
     baseURL,
     ...browser,
