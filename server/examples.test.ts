@@ -38,6 +38,12 @@ for (const { id, name, description } of examples) {
   })
 }
 
+test('examples/assets holds only files that an example references', () => {
+  const referenced = new Set(examples.flatMap(({ document }) => assetIds(document)))
+  const stored = readdirSync(resolve(examplesDir, 'assets')).map(name => name.replace(/\.\w+$/, ''))
+  assert.deepEqual(stored.filter(hash => !referenced.has(hash)), [])
+})
+
 test('example text uses only characters its bundled font covers, so no platform fallback font draws it', () => {
   for (const { id, document } of examples) {
     for (const { layer } of indexDesign(document).values()) {
