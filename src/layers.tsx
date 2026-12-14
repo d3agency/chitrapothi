@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
-import type { Frame, Layer } from './model'
+import { withAlpha, type Frame, type Layer } from './model'
 import { look, replace, runsOf, setRuns, type Run, type RunStyle, type Text } from './rich-text'
 import { getRange, paintRuns, readRuns, setRange } from './text-editor'
 import { markRange, textShortcut } from './text-shortcuts'
@@ -40,7 +40,7 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     boxSizing: 'border-box', position: relative ? 'relative' : 'absolute',
     left: relative ? undefined : layer.x, top: relative ? undefined : layer.y,
     width, height, opacity: layer.opacity, flex: grow ? '1 1 0px' : '0 0 auto', minWidth: 0, minHeight: 0,
-    boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${shadow.color}${Math.round(shadow.opacity * 255).toString(16).padStart(2, '0')}` : undefined,
+    boxShadow: shadow ? `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${withAlpha(shadow.color, shadow.opacity)}` : undefined,
   }
   if (layer.kind === 'image') return { ...base, display: 'block', objectFit: layer.fit }
   if (layer.kind === 'text') return {
@@ -53,7 +53,7 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     maxWidth: flexParent && layer.width === 'fit' ? '100%' : undefined,
   }
   const surface: CSSProperties = {
-    ...base, backgroundColor: layer.transparent ? 'transparent' : layer.fill, borderRadius: layer.radius, overflow: 'hidden',
+    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: layer.radius, overflow: 'hidden',
     backgroundImage: layer.gradient ? `linear-gradient(${layer.gradient.angle}deg, ${layer.gradient.from}, ${layer.gradient.to})` : undefined,
     border: `${layer.stroke}px solid ${layer.border}`,
   }

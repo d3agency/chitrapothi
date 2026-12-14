@@ -1,6 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
-import { decorationStyles, maxDepth, runKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { colorAlpha, decorationStyles, maxDepth, runKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 import { setRuns, type Run } from '../src/rich-text.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
@@ -72,7 +72,7 @@ const valueHints: Record<string, string> = {
   'font-family': `Use a bundled family: ${families}.`,
   'line-height': 'Use a unitless multiplier (0.5 to 5), px or %.',
   'letter-spacing': 'Use px between -100 and 100, or normal.',
-  color: 'Use an opaque #rrggbb, #rgb, rgb() or a basic color name. Alpha and CSS variables are not supported; use layer opacity.',
+  color: 'Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), transparent or a basic color name. CSS variables, color-mix() and other color spaces are not supported.',
   'text-align': 'Use left, center or right.',
   gap: 'Use one px value between 0 and 2000.',
   padding: 'Use one or two px values (vertical horizontal). Per-side padding is not supported.',
@@ -80,12 +80,12 @@ const valueHints: Record<string, string> = {
   'padding-inline': 'Use one px value.',
   opacity: 'Use a number from 0 to 1.',
   'box-shadow': 'Use one outer shadow: x y blur spread color, in px. Inset and multiple shadows are not supported.',
-  background: 'Use an opaque color or linear-gradient(angle, color, color) with two stops.',
-  'background-color': 'Use an opaque color. Alpha is not supported; use layer opacity.',
+  background: 'Use a hex, rgb(), rgba(), hsl() or hsla() color, transparent, or linear-gradient(angle, color, color) with two stops.',
+  'background-color': 'Use a hex, rgb(), rgba(), hsl() or hsla() color, or transparent. CSS variables are not supported.',
   'background-image': 'Use linear-gradient(angle, color, color) with two stops. Images must be <img> elements.',
   border: 'Use border:<px> solid <color>. Dashed and dotted borders are not supported.',
   'border-width': 'Use one px value.',
-  'border-color': 'Use an opaque color.',
+  'border-color': 'Use one hex, rgb(), rgba(), hsl() or hsla() color.',
   'border-style': 'Only solid borders are supported.',
   'border-radius': 'Use one px value or 50%.',
   'box-sizing': 'Layers are always border-box. Remove it.',
@@ -95,7 +95,7 @@ const valueHints: Record<string, string> = {
   'text-decoration': 'Use underline and/or line-through, with an optional solid, double, dotted, dashed or wavy style, color and px thickness.',
   'text-decoration-line': 'Use none, underline or line-through.',
   'text-decoration-style': 'Use solid, double, dotted, dashed or wavy.',
-  'text-decoration-color': 'Use an opaque color or currentColor.',
+  'text-decoration-color': 'Use a hex, rgb(), rgba(), hsl() or hsla() color, or currentColor.',
   'text-decoration-thickness': 'Use px between 0.5 and 100, or auto.',
   'text-underline-offset': 'Use px between -100 and 100, or auto.',
   'font-style': 'Use italic, oblique or normal.',
@@ -155,7 +155,7 @@ function decorationStyle(value: string) {
 }
 
 function decorationColor(value: string) {
-  return value === 'currentcolor' ? { color: undefined } : opaque(value) && { color: opaque(value) }
+  return value === 'currentcolor' ? { color: undefined } : hexColor(value) && { color: hexColor(value) }
 }
 
 function decorationThickness(value: string) {
@@ -194,26 +194,59 @@ function pixels(value: string, min = 0, max = 2000) {
   return numeric(value.replace(/px$/, ''), min, max)
 }
 
+const amountPattern = /^(?:\d+\.?\d*|\.\d+)%?$/
+
+function amount(value: string, max: number) {
+  if (!amountPattern.test(value)) return
+  const n = value.endsWith('%') ? Number(value.slice(0, -1)) / 100 * max : Number(value)
+  if (n <= max) return n
+}
+
+function functional(value: string) {
+  const match = /^(rgb|hsl)a?\(([^()]*)\)$/.exec(value)
+  if (!match) return
+  const body = match[2]!.trim()
+  let parts: string[], alpha: string | undefined
+  if (body.includes(',')) {
+    parts = body.split(',').map(part => part.trim())
+    alpha = parts.length === 4 ? parts.pop() : undefined
+  } else {
+    const [main = '', after, ...rest] = body.split('/').map(part => part.trim())
+    if (rest.length) return
+    parts = main.split(/\s+/)
+    alpha = after
+  }
+  const opacity = alpha === undefined ? 1 : amount(alpha, 1)
+  if (parts.length !== 3 || opacity === undefined) return
+  let channels = parts.map(part => amount(part, 255))
+  if (match[1] === 'hsl') {
+    const hue = numeric(parts[0]!.replace(/deg$/, ''), -100000, 100000)
+    const [s, l] = parts.slice(1).map(part => amount(part.replace(/%$/, '') + '%', 1))
+    if (hue === undefined || s === undefined || l === undefined) return
+    const k = (n: number) => (n + (hue % 360 + 360) % 360 / 30) % 12
+    const a = s * Math.min(l, 1 - l)
+    channels = [0, 8, 4].map(n => 255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))))
+  }
+  if (channels.some(n => n === undefined)) return
+  return { color: '#' + channels.map(n => Math.round(n!).toString(16).padStart(2, '0')).join(''), opacity }
+}
+
 function paint(value: string) {
+  if (value === 'transparent') return { color: '#000000', opacity: 0 }
   const name = colors.get(value)
   if (name) return { color: name, opacity: 1 }
   if (/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.test(value)) {
     const full = value.length <= 5 ? value.replace(/[\da-f]/g, '$&$&') : value
     return { color: full.slice(0, 7), opacity: parseInt(full.slice(7) || 'ff', 16) / 255 }
   }
-  const rgb = /^rgba?\(([^()]*)\)$/.exec(value)?.[1]
-  if (!rgb) return
-  const parts = rgb.split(',').map(v => v.trim())
-  const opacity = numeric(parts[3] ?? '1', 0, 1)
-  const channels = parts.slice(0, 3).map(Number)
-  if (parts.length < 3 || parts.length > 4 || parts.includes('') || opacity === undefined ||
-    channels.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return
-  return { color: '#' + channels.map(n => n.toString(16).padStart(2, '0')).join(''), opacity }
+  return functional(value)
 }
 
-function opaque(value: string) {
+function hexColor(value: string) {
   const result = paint(value)
-  if (result?.opacity === 1) return result.color
+  if (!result) return
+  const alpha = Math.round(result.opacity * 255)
+  return alpha === 255 ? result.color : result.color + alpha.toString(16).padStart(2, '0')
 }
 
 function gradient(value: string) {
@@ -223,13 +256,13 @@ function gradient(value: string) {
   if (!direction || stops.length !== 2) return
   const sides = new Map([['to top', 0], ['to right', 90], ['to bottom', 180], ['to left', 270]])
   const angle = sides.get(direction) ?? numeric(direction.replace(/deg$/, ''), 0, 360)
-  const from = opaque(stops[0]?.replace(/\s+0%$/, '') ?? '')
-  const to = opaque(stops[1]?.replace(/\s+100%$/, '') ?? '')
+  const from = hexColor(stops[0]?.replace(/\s+0%$/, '') ?? '')
+  const to = hexColor(stops[1]?.replace(/\s+100%$/, '') ?? '')
   if (angle !== undefined && from && to) return { angle, from, to }
 }
 
 function shadow(value: string) {
-  const tokens = value.match(/rgba?\([^()]*\)|\S+/g) ?? []
+  const tokens = value.match(/(?:rgb|hsl)a?\([^()]*\)|\S+/g) ?? []
   if (tokens.length < 3 || tokens.length > 5) return
   const first = paint(tokens[0] ?? '')
   if (first) tokens.shift()
@@ -330,7 +363,7 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
     const n = numeric(v.replace(/(?:px|%)$/, ''), divisor * .5, divisor * 5)
     if (n !== undefined) return n / divisor
   }) ?? font.lineHeight
-  font.color = read('color', opaque) ?? font.color
+  font.color = read('color', hexColor) ?? font.color
   font.align = read('text-align', v => v === 'center' || v === 'left' || v === 'right' ? v : undefined) ?? font.align
   const tracking = read('letter-spacing', v => v === 'normal' ? 0 : pixels(v, -100, 100))
   if (tracking !== undefined) font.letterSpacing = tracking
@@ -434,11 +467,11 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   frame.transparent = true
   for (const key of ['background-color', 'background', 'background-image']) {
     read(key, v => {
-      const ink = paint(v)
+      const ink = hexColor(v)
       const blend = gradient(v)
       if (blend) frame.gradient = blend
-      else if (ink?.opacity === 1) frame.fill = ink.color
-      else if (ink?.opacity === 0 || v === 'transparent' || v === 'none') return true
+      else if (v === 'none' || (ink && colorAlpha(ink) === 0)) return true
+      else if (ink) frame.fill = ink
       else return
       frame.transparent = false
       return true
@@ -448,11 +481,11 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     if (v === 'none' || v === '0') return { stroke: 0, color: font.color }
     const parts = /^(\S+)\s+solid(?:\s+(.+))?$/.exec(v)
     const stroke = pixels(parts?.[1] ?? '')
-    const color = parts?.[2] ? opaque(parts[2]) : font.color
+    const color = parts?.[2] ? hexColor(parts[2]) : font.color
     if (stroke !== undefined && color) return { stroke, color }
   })
   frame.stroke = read('border-width', pixels) ?? border?.stroke ?? 0
-  frame.border = read('border-color', opaque) ?? border?.color ?? frame.border
+  frame.border = read('border-color', hexColor) ?? border?.color ?? frame.border
   read('border-style', v => v === 'solid' ? v : undefined)
   frame.radius = read('border-radius', v => {
     if (v === '50%') return Math.min(frame.w / 2, frame.h / 2, 2000)

@@ -1,4 +1,4 @@
-import { indexDesign, type Entry, type Frame, type Layer } from '../src/model.ts'
+import { colorAlpha, indexDesign, type Entry, type Frame, type Layer } from '../src/model.ts'
 import type { z } from 'zod'
 import type { operationsSchema } from './operations.ts'
 
@@ -167,19 +167,19 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
         }
         if (under.kind === 'text' || under.transparent) continue
         const colors = under.gradient ? [under.gradient.from, under.gradient.to] : [under.fill]
-        if (!backgrounds && opacity < 1) continue
-        backgrounds = (backgrounds ?? [[255, 255, 255]]).flatMap(color => colors.map(fill => mix(color, rgb(fill), opacity))).slice(0, 16)
+        if (!backgrounds && colors.some(fill => colorAlpha(fill) * opacity < 1)) continue
+        backgrounds = (backgrounds ?? [[255, 255, 255]]).flatMap(color => colors.map(fill => mix(color, rgb(fill), colorAlpha(fill) * opacity))).slice(0, 16)
         backdrop = `"${under.name}"`
       }
       if (backgrounds) {
         const opacity = alpha(entry)
-        const ratio = (color: Rgb) => Math.min(...(backgrounds ?? []).map(bg => contrast(mix(bg, color, opacity), bg)))
+        const ratio = (color: Rgb, alpha = opacity) => Math.min(...(backgrounds ?? []).map(bg => contrast(mix(bg, color, alpha), bg)))
         const ranges = (layer.runs ?? [{ text: layer.text }]).filter(run => run.text.trim()).map(run => {
           const weight = run.weight ?? layer.weight
           const large = layer.fontSize >= 24 || (layer.fontSize >= 18.66 && weight >= 700)
           const needed = large ? 3 : 4.5
           const color = run.color ?? layer.color
-          return { run, color, large, needed, actual: ratio(rgb(color)) }
+          return { run, color, large, needed, actual: ratio(rgb(color), opacity * colorAlpha(color)) }
         })
         const worst = ranges.filter(range => range.actual < range.needed).sort((a, b) => a.actual / a.needed - b.actual / b.needed)[0]
         if (worst) {
@@ -187,7 +187,7 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
           const average = luminance(backgrounds.reduce((sum, c) => mix(sum, c, 1 / backgrounds!.length), backgrounds[0] ?? [255, 255, 255]))
           const target: Rgb = average > .179 ? [0, 0, 0] : [255, 255, 255]
           let fix: Operation | undefined
-          for (let step = 1; step <= 20; step++) {
+          for (let step = colorAlpha(current) < 1 ? 0 : 1; step <= 20; step++) {
             const color = hex(mix(rgb(current), target, step / 20))
             if (ratio(rgb(color)) >= needed) {
               fix = run.color && layer.runs
