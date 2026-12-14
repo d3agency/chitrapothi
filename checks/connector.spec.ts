@@ -145,11 +145,19 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     const restored = await read(client, 'restore_revision', { fileId, revision: 3, targetRevision: 2 })
     expect(revision.parse(restored).revision).toBe(4)
     await expect(canvas.getByText('Monthly overview')).toBeVisible()
-    const result = await read(client, 'write_html', { fileId, revision: 4, parentId: nodeId, html: '<button style="background:#628af0;padding:12px;color:#fff;border-radius:10px">Open report</button>' })
-    const written = z.object({ revision: z.number(), created: item.array() }).parse(result)
+    const result = await read(client, 'write_html', { fileId, revision: 4, parentId: nodeId, html: '<button class="cta" style="background:#628af0;padding:12px;color:#fff;border-radius:10px;cursor:pointer;margin-top:8px">Open report</button>' })
+    const written = z.object({ revision: z.number(), created: item.array(), warnings: z.array(z.strictObject({
+      severity: z.enum(['dropped', 'ignored']), element: z.string().min(1), attribute: z.string().optional(), property: z.string().optional(),
+      value: z.string().optional(), message: z.string().min(1), suggestion: z.string().min(1), layerId: id,
+    })) }).parse(result)
     expect(written.revision).toBe(5)
     const button = written.created[0]
     if (!button) throw new Error('Missing button')
+    expect(written.warnings.map(({ severity, element, attribute, property, layerId }) => ({ severity, element, attribute, property, layerId }))).toEqual([
+      { severity: 'dropped', element: 'button', attribute: 'class', property: undefined, layerId: button.id },
+      { severity: 'ignored', element: 'button', attribute: undefined, property: 'cursor', layerId: button.id },
+      { severity: 'dropped', element: 'button', attribute: undefined, property: 'margin-top', layerId: button.id },
+    ])
     await expect(canvas.getByText('Open report')).toBeVisible()
     await read(client, 'set_selection', { fileId, ids: [nodeId] })
     await expect(page.locator('.chosen .layer-name')).toHaveText('Report')
