@@ -3,3 +3,9 @@
 ## Spool
 
 Spool workspace: d3-workspace
+
+Work for this repo is tracked in Spool team **Chitrapothi (CPT)**. Before starting, read the "Chitrapothi handbook" doc in the Platform project, then the "Roadmap: agent-ready release" and "Decision log" docs next to it. Pick tickets in roadmap order, record decisions as comments on the ticket they affect, and leave a progress comment (what is done, branch, next step) if you stop partway.
+
+## Adding a style field
+
+A layer style field touches six places. Change all of them in one PR: src/model.ts, src/layers.tsx, src/panels.tsx, server/html.ts (+ server/html.test.ts), server/operations.ts and the get_design_guide text in server/mcp.ts, and checks/studio.spec.ts.

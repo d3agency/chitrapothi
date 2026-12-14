@@ -164,7 +164,12 @@ body { margin: 0; }
 .stage kbd { font: inherit; border: 1px solid #dadade; background: white; border-radius: 5px; padding: 2px 6px; }
 .frame-label { position: absolute; color: #686a75; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .frame-label:hover { color: var(--blue); }
-.selection, .guide { position: absolute; pointer-events: none; }
+.selection, .guide, .drop-target, .slot { position: absolute; pointer-events: none; }
+.ghosts { position: absolute; inset: 0; transform-origin: top left; pointer-events: none; }
+.ghost { pointer-events: none; box-shadow: 0 6px 18px #18182b24; }
+.drop-target { outline: 1.5px solid var(--blue); outline-offset: 1px; }
+.slot { background: #316dff14; outline: 1px dashed #316dff99; border-radius: 3px; }
+.scrub { cursor: ew-resize; }
 .selection { outline: 1.5px solid var(--blue); }
 .draft { background: #316dff12; }
 .guide { background: #e14e9f; }

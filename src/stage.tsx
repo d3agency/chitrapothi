@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { bounds, free, origin, planeBox, resize, size, snap, type Box, type Camera, type Guide, type Point } from './geometry'
+import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
 import { newFrame, newRect, newText } from './model'
 import { Session } from './session'
 import { LayerView } from './layers'
+import { moveSelection, noHint, type Hint, type Pointer } from './move'
 
 export type Tool = 'select' | 'frame' | 'rect' | 'text' | 'pan'
 type Props = {
@@ -18,26 +19,38 @@ type Props = {
 }
 
 type Drag = {
-  move: (event: PointerEvent) => void
+  move: (pointer: Pointer) => void
   end: (cancel: boolean) => void
+  paint?: () => void
 }
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const pointer = (e: Pointer): Pointer => ({ clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey })
 
 export function Stage({ session, plane, camera, setCamera, tool, setTool, space, zoomAt, upload }: Props) {
   const { zoom } = camera
   const [editing, setEditing] = useState<string>()
-  const [guides, setGuides] = useState<Guide[]>([])
+  const [hint, setHint] = useState<Hint>(noHint)
   const [draft, setDraft] = useState<Box>()
   const [box, setBox] = useState<Box>()
   const drag = useRef<Drag | null>(null)
+  const latest = useRef<Pointer | null>(null)
+  const queued = useRef<Pointer | null>(null)
+  const frame = useRef(0)
   const area = useRef<HTMLDivElement>(null)
+  const ghosts = useRef<HTMLDivElement>(null)
   const { document: design, selection } = session.current
+  const show = (next: Hint) => setHint(prev => same(prev, next) ? prev : next)
+
+  useLayoutEffect(() => { drag.current?.paint?.() })
 
   useLayoutEffect(() => {
     const root = plane.current
     if (!root) return
     const measure = () => {
       const boxes = selection.flatMap(id => planeBox(id, root, zoom) ?? [])
-      setBox(boxes.length ? bounds(boxes) : undefined)
+      const next = boxes.length ? bounds(boxes) : undefined
+      setBox(prev => same(prev, next) ? prev : next)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -63,6 +76,39 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     return () => el.removeEventListener('wheel', wheel)
   }, [camera, zoom, setCamera, zoomAt])
 
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (!drag.current) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        stop(true)
+      } else if (event.key === 'Shift' || event.key === 'Alt') {
+        const last = latest.current
+        if (last) queue({ ...last, shiftKey: event.shiftKey, altKey: event.altKey })
+      }
+    }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('keyup', key, true)
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('keyup', key, true)
+    }
+  }, [])
+
+  function queue(next: Pointer) {
+    latest.current = queued.current = next
+    if (!frame.current) frame.current = requestAnimationFrame(flush)
+  }
+
+  function flush() {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    const next = queued.current
+    queued.current = null
+    if (next) drag.current?.move(next)
+  }
+
   const point = (event: { clientX: number; clientY: number }) => {
     const rect = plane.current?.getBoundingClientRect()
     return { x: Math.round((event.clientX - (rect?.left ?? 0)) / zoom), y: Math.round((event.clientY - (rect?.top ?? 0)) / zoom) }
@@ -77,6 +123,7 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     const start = point(event)
     const capture = (action: Drag) => {
       event.currentTarget.setPointerCapture(event.pointerId)
+      latest.current = pointer(event)
       drag.current = action
     }
     if (space || tool === 'pan' || event.button === 1) {
@@ -124,18 +171,21 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       if (event.shiftKey || !hit) return
     }
     if (!session.editable) return
-    const before = session.current
     const primary = session.selected[0]
-    if (!primary) return
+    const ghostLayer = ghosts.current
+    if (!primary || !ghostLayer) return
+    if (!handle) {
+      const action = moveSelection({ session, root, ghosts: ghostLayer, zoom, start: pointer(event), show })
+      if (action) capture(action)
+      return
+    }
+    const before = session.current
     const items = session.selected.flatMap(entry => {
       const rect = planeBox(entry.layer.id, root, zoom)
       return rect ? [{ id: entry.layer.id, rect }] : []
     })
     const from = bounds(items.map(i => i.rect))
-    const siblings = primary.siblings.flatMap(layer => {
-      const rect = planeBox(layer.id, root, zoom)
-      return rect && !before.selection.includes(layer.id) ? [{ layer, rect }] : []
-    })
+    const ratio = from.h ? from.w / from.h : 1
     const movable = free(primary)
     let moved = false
     capture({
@@ -145,33 +195,16 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
         const dy = pos.y - start.y
         if (!moved && Math.hypot(dx, dy) * zoom < 3) return
         moved = true
-        if (!handle && !movable && primary.parent) {
-          const axis = primary.parent.layout === 'row' ? 'x' : 'y'
-          const side = axis === 'x' ? 'w' : 'h'
-          const next = siblings.find(item => pos[axis] < item.rect[axis] + item.rect[side] / 2)
-          session.change(entries => {
-            const group = entries.get(primary.layer.id)?.siblings
-            if (!group) return
-            const chosen = group.filter(layer => before.selection.includes(layer.id))
-            const other = group.filter(layer => !before.selection.includes(layer.id))
-            const index = next ? other.findIndex(layer => layer.id === next.layer.id) : other.length
-            other.splice(index, 0, ...chosen)
-            group.splice(0, group.length, ...other)
-          }, before)
-          return
+        let w = handle.includes('e') ? from.w + dx : handle.includes('w') ? from.w - dx : from.w
+        let h = handle.includes('s') ? from.h + dy : handle.includes('n') ? from.h - dy : from.h
+        if (e.shiftKey) {
+          const wide = handle.length === 2 ? Math.abs(w / from.w) > Math.abs(h / from.h) : /[ew]/.test(handle)
+          if (wide) h = w / ratio
+          else w = h * ratio
         }
-        const to = { ...from, x: from.x + dx, y: from.y + dy }
-        if (handle) {
-          to.w = handle.includes('e') ? size(from.w + dx) : handle.includes('w') ? size(from.w - dx) : from.w
-          to.h = handle.includes('s') ? size(from.h + dy) : handle.includes('n') ? size(from.h - dy) : from.h
-          to.x = from.x + (handle.includes('w') ? from.w - to.w : 0)
-          to.y = from.y + (handle.includes('n') ? from.h - to.h : 0)
-        } else if (!e.altKey) {
-          const match = snap(to, siblings.map(s => s.rect), zoom)
-          setGuides(match.guides)
-          to.x += match.offset.x
-          to.y += match.offset.y
-        }
+        const to = { x: 0, y: 0, w: size(w), h: size(h) }
+        to.x = from.x + (handle.includes('w') ? from.w - to.w : 0)
+        to.y = from.y + (handle.includes('n') ? from.h - to.h : 0)
         session.change(entries => {
           for (const item of items) {
             const layer = entries.get(item.id)?.layer
@@ -180,7 +213,6 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
         }, before)
       },
       end(cancel) {
-        setGuides([])
         if (cancel) session.preview(before)
         else if (moved) session.commit(before)
       },
@@ -188,8 +220,15 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
   }
 
   function stop(cancel: boolean) {
-    drag.current?.end(cancel)
+    if (cancel) {
+      cancelAnimationFrame(frame.current)
+      frame.current = 0
+      queued.current = null
+    } else flush()
+    const action = drag.current
     drag.current = null
+    latest.current = null
+    action?.end(cancel)
   }
 
   function finish(text: string) {
@@ -201,13 +240,14 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     setEditing(undefined)
   }
 
+  const shown = hint.box ?? box
   const marker = (rect: Box) => ({
     left: camera.x + rect.x * zoom, top: camera.y + rect.y * zoom,
     width: rect.w * zoom, height: rect.h * zoom,
   })
   return <div ref={area} className="stage" data-tool={space ? 'pan' : tool} aria-label="Canvas"
     style={{ backgroundPosition: `${camera.x}px ${camera.y}px` }}
-    onPointerDown={start} onPointerMove={e => drag.current?.move(e)}
+    onPointerDown={start} onPointerMove={e => { if (drag.current) queue(pointer(e)) }}
     onPointerUp={() => stop(false)} onPointerCancel={() => stop(true)} onLostPointerCapture={() => stop(true)}
     onDragOver={e => e.preventDefault()} onDrop={event => {
       event.preventDefault()
@@ -225,17 +265,20 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     <div className="plane" ref={plane} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}>
       {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editing} finish={finish}/>)}
     </div>
+    <div className="ghosts" ref={ghosts} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}/>
     {!design.layers.length && <div className="empty">Draw a frame with <kbd>F</kbd> to get started</div>}
     {design.layers.map(layer => layer.kind === 'frame' && !layer.hidden &&
       <span className="frame-label" key={layer.id} data-frame={layer.id}
         style={{ left: camera.x + layer.x * zoom, top: camera.y + layer.y * zoom - 23 }}>{layer.name}</span>)}
-    {guides.map(g => <div key={g.axis} className={`guide ${g.axis}`}
+    {hint.target && <div className="drop-target" style={marker(hint.target)}/>}
+    {hint.slots.map((slot, i) => <div key={i} className="slot" style={marker(slot)}/>)}
+    {hint.guides.map(g => <div key={g.axis} className={`guide ${g.axis}`}
       style={g.axis === 'x' ? { left: camera.x + g.at * zoom } : { top: camera.y + g.at * zoom }}/>)}
     {draft && <div className="selection draft" style={marker(draft)}/>}
-    {box && !editing && <div className="selection" style={marker(box)}>
+    {shown && !editing && <div className="selection" style={marker(shown)}>
       {session.editable && tool === 'select' && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir =>
         <span key={dir} data-handle={dir} className={`handle ${dir}`} style={{ cursor: `${dir}-resize` }}/>)}
-      <span className="dimensions">{Math.round(box.w)} × {Math.round(box.h)}</span>
+      <span className="dimensions">{Math.round(shown.w)} × {Math.round(shown.h)}</span>
     </div>}
   </div>
 }

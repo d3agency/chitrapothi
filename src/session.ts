@@ -1,6 +1,6 @@
 import { duplicate, indexDesign, maxDepth, type Design, type Entry, type Layer } from './model'
 
-type Snapshot = { document: Design; selection: string[] }
+export type Snapshot = { document: Design; selection: string[] }
 type Change = (entries: Map<string, Entry>, design: Design) => string[] | void
 
 export class Session {
@@ -66,6 +66,7 @@ export class Session {
 
   commit(before: Snapshot) {
     if (this.readOnly || before.document === this.current.document) return
+    if (JSON.stringify(before.document) === JSON.stringify(this.current.document)) return
     this.past.push(before)
     if (this.past.length > 80) this.past.shift()
     this.future.length = 0
@@ -91,14 +92,14 @@ export class Session {
     if (!start) this.commit(before)
   }
 
-  modify(action: (layer: Layer) => void) {
+  modify(action: (layer: Layer) => void, start?: Snapshot) {
     if (!this.editable) return
     this.change(entries => {
       for (const id of this.current.selection) {
         const entry = entries.get(id)
         if (entry) action(entry.layer)
       }
-    })
+    }, start)
   }
 
   add(layer: Layer, parent?: string) {
