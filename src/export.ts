@@ -5,6 +5,7 @@ import loraLicense from '@fontsource-variable/lora/LICENSE?raw'
 import lucideLicense from '../node_modules/lucide-react/LICENSE?raw'
 import { strToU8, zipSync } from 'fflate'
 import { pixels } from './geometry'
+import { fileBase } from './model'
 
 const fonts = `
 @font-face { font-family: Inter; font-weight: 100 900; src: url("${inter}") format("woff2"); }
@@ -179,7 +180,7 @@ export async function exportFrame(frame: HTMLElement, name: string, format: 'zip
     copy.root.style.backgroundImage = 'none'
   }
   const file = format === 'zip' ? await archive(copy, name) : await rasterize(copy, scale)
-  const base = name.replace(/[^\p{L}\p{N}\p{M} _.-]/gu, '-').trim().replace(/^[.\s-]+|[.\s-]+$/g, '') || 'Layer'
+  const base = fileBase(name)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = base + (format === 'zip' ? '.zip' : format === 'png2x' ? '@2x.png' : '.png')
