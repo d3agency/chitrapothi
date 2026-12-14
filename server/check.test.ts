@@ -7,8 +7,9 @@ import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
 import { renderFrame } from './render.ts'
 
 async function check(root: Layer, scope = root.id) {
-  const { bytes } = await renderFrame({ layer: root, format: 'inspect', distDir: resolve('dist'), asset: () => undefined })
-  return checkLayers(root, scope, JSON.parse(bytes.toString('utf8')))
+  const [inspected] = await renderFrame({ targets: [{ layer: root }], format: 'inspect', distDir: resolve('dist'), asset: () => undefined })
+  assert(inspected)
+  return checkLayers(root, scope, JSON.parse(inspected.bytes.toString('utf8')))
 }
 
 function build(layer: unknown) {
