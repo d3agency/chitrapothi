@@ -37,6 +37,7 @@ export function Studio(options: EditorOptions) {
   const [preview, setPreview] = useState<Layer>()
   const [menu, setMenu] = useState<false | 'header' | Point>(false)
   const [transparent, setTransparent] = useState(false)
+  const [everything, setEverything] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const { readOnly } = session
@@ -44,7 +45,10 @@ export function Studio(options: EditorOptions) {
   const selected = session.selected[0]
   const active = selected?.layer.kind === 'frame' ? selected.layer : selected?.parent
   const frame = selected?.hidden ? undefined : active
-  const target = selected?.hidden ? undefined : selected?.layer
+  const chosen = session.selected.filter(entry => !entry.hidden).map(entry => entry.layer)
+  const artboards = session.current.document.layers.filter(layer => !layer.hidden)
+  const targets = everything || !chosen.length ? artboards : chosen
+  const label = chosen.length > 1 ? `${chosen.length} layers` : chosen[0] && layerName(chosen[0])
   const exportRoot = useRef<HTMLDivElement>(null)
 
   function fit(onlySelection = false) {
@@ -177,13 +181,22 @@ export function Studio(options: EditorOptions) {
 
   function openMenu(id: string, at: Point) {
     if (preview || busy) return
-    session.select(id)
-    if (!session.entries.get(id)?.hidden) setMenu(at)
+    if (!session.current.selection.includes(id)) session.select(id)
+    if (session.entries.get(id)?.hidden) return
+    setEverything(false)
+    setMenu(at)
   }
 
   async function download(format: 'zip' | 'png' | 'png2x') {
-    const node = exportRoot.current?.firstElementChild
-    if (!(node instanceof HTMLElement) || !target) return
+    const nodes = Array.from(exportRoot.current?.children ?? [])
+    const items = exported.flatMap((layer, i) => {
+      const node = nodes[i]
+      return node instanceof HTMLElement
+        ? [{ node, name: layerName(layer), transparent: transparent && layer.kind === 'frame' }]
+        : []
+    })
+    const [first] = items
+    if (!first || items.length !== exported.length) return
     setBusy(true)
     try {
       const response = await fetch('/api/session', { cache: 'no-store' })
@@ -191,8 +204,9 @@ export function Studio(options: EditorOptions) {
       if (!response.ok || !user || typeof user !== 'object' || !('authenticated' in user) || user.authenticated !== true) {
         throw new Error('Sign in again to export this file.')
       }
-      const { exportFrame } = await import('./export')
-      await exportFrame(node, layerName(target), format, { transparent: transparent && target.kind === 'frame' })
+      const { exportFrame, exportLayers } = await import('./export')
+      if (items.length === 1) await exportFrame(first.node, first.name, format, first)
+      else await exportLayers(items, `${name} ${items.length} layers ${format === 'zip' ? 'HTML' : format === 'png2x' ? 'PNG 2x' : 'PNG'}`, format)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Export failed.')
     } finally {
@@ -202,7 +216,9 @@ export function Studio(options: EditorOptions) {
   }
 
   const panel = { session, plane, zoom }
-  const exported = menu ? output(target) : undefined
+  const exported = menu ? targets.flatMap(layer => output(layer) ?? []) : []
+  const [single] = exported.length === 1 ? exported : []
+  const batch = `ZIP of ${exported.length}`
   return <div className="studio">
     <header>
       <div className="studio-file">
@@ -228,8 +244,11 @@ export function Studio(options: EditorOptions) {
         <button title="Undo" disabled={!session.past.length} onClick={() => session.undo()}><Undo2/></button>
         <button title="Redo" disabled={!session.future.length} onClick={() => session.undo(true)}><Redo2/></button>
         <button title="Preview" disabled={!frame} onClick={() => setPreview(output(frame))}><Play/></button>
-        <button className="primary" disabled={!target || busy} onClick={() => setMenu(menu ? false : 'header')}>
-          <Download/><span>{busy ? 'Working…' : target ? `Export ${layerName(target)}` : 'Export'}</span><ChevronDown/></button>
+        <button className="primary" disabled={!targets.length || busy} onClick={() => {
+          setEverything(false)
+          setMenu(menu ? false : 'header')
+        }}>
+          <Download/><span>{busy ? 'Working…' : label ? `Export ${label}` : 'Export'}</span><ChevronDown/></button>
       </div>
     </header>
     <main>
@@ -250,19 +269,25 @@ export function Studio(options: EditorOptions) {
         imageInput.current?.click()
       }}/>
     </main>
-    {exported && <>
+    {exported.length > 0 && <>
       <div className="dismiss" onClick={() => setMenu(false)} onContextMenu={e => { e.preventDefault(); setMenu(false) }}/>
-      <div ref={exportRoot} className="export-source"><LayerView layer={exported} root/></div>
+      <div ref={exportRoot} className="export-source">
+        {exported.map(layer => <LayerView key={layer.id} layer={layer} root/>)}
+      </div>
       <div className="download-menu" style={typeof menu === 'object' ? {
-        position: 'fixed', right: 'auto', left: Math.min(menu.x, innerWidth - 240), top: Math.min(menu.y, innerHeight - 230),
+        position: 'fixed', right: 'auto', left: Math.min(menu.x, innerWidth - 240), top: Math.min(menu.y, innerHeight - 260),
       } : undefined}>
-        <strong>{layerName(exported)}</strong>
-        <button disabled={busy} onClick={() => download('zip')}>HTML + CSS <span>ZIP</span></button>
-        <button disabled={busy} onClick={() => download('png')}>PNG 1× <span>{pixels(exported.w)} × {pixels(exported.h)}</span></button>
-        <button disabled={busy} onClick={() => download('png2x')}>PNG 2× <span>{pixels(exported.w) * 2} × {pixels(exported.h) * 2}</span></button>
-        {exported.kind === 'frame' && !exported.transparent && <label className="menu-check">
+        <strong>{single ? layerName(single) : targets === artboards ? `All artboards (${exported.length})` : `${exported.length} layers`}</strong>
+        <button disabled={busy} onClick={() => download('zip')}>HTML + CSS <span>{single ? 'ZIP' : batch}</span></button>
+        <button disabled={busy} onClick={() => download('png')}>PNG 1× <span>{single ? `${pixels(single.w)} × ${pixels(single.h)}` : batch}</span></button>
+        <button disabled={busy} onClick={() => download('png2x')}>PNG 2× <span>{single ? `${pixels(single.w) * 2} × ${pixels(single.h) * 2}` : batch}</span></button>
+        {exported.some(layer => layer.kind === 'frame' && !layer.transparent) && <label className="menu-check">
           <input type="checkbox" checked={transparent} onChange={e => setTransparent(e.target.checked)}/>
           Transparent PNG background
+        </label>}
+        {chosen.length > 0 && artboards.length > 1 && <label className="menu-check">
+          <input type="checkbox" checked={everything} onChange={e => setEverything(e.target.checked)}/>
+          All artboards in this file
         </label>}
       </div>
     </>}
