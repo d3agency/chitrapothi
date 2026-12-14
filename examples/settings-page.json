@@ -2,7 +2,7 @@
   "version": 3,
   "layers": [
     {
-      "id": "e4452a59-20fb-4d11-8af0-b60896b511c1",
+      "id": "919e8d87-705b-4276-879e-db961ccd15a9",
       "name": "Settings / Desktop 1440",
       "hidden": false,
       "locked": false,
@@ -26,7 +26,7 @@
       "justify": "start",
       "children": [
         {
-          "id": "1d6844f1-83bb-4952-b268-d5116a395d08",
+          "id": "b70f09f1-ce23-42a2-b2f5-c1b09e2338cc",
           "name": "Top bar",
           "hidden": false,
           "locked": false,
@@ -60,7 +60,7 @@
           "justify": "space-between",
           "children": [
             {
-              "id": "5987d5ff-6b9b-40d8-b652-d0d9bd338e22",
+              "id": "38ae709f-40c8-4e56-8d4a-d4cdb712ea83",
               "name": "Brand",
               "hidden": false,
               "locked": false,
@@ -84,7 +84,7 @@
               "justify": "start",
               "children": [
                 {
-                  "id": "11b5df0c-b718-4e20-946d-70e6f74dd3d2",
+                  "id": "5e7bb944-38e1-4125-986a-874a54733c85",
                   "name": "Logo",
                   "hidden": false,
                   "locked": false,
@@ -108,7 +108,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "31ddd265-feea-478e-a086-9a68cd0595c5",
+                      "id": "b50b84a9-6944-4857-9db5-6f16fb65ff83",
                       "name": "Logo mark",
                       "hidden": false,
                       "locked": false,
@@ -132,7 +132,7 @@
                       "justify": "center",
                       "children": [
                         {
-                          "id": "f6b20bae-658d-4719-a7c9-2a6b7b02afd0",
+                          "id": "09dac005-0141-44bc-9fa0-211310023c1f",
                           "name": "Mark",
                           "hidden": false,
                           "locked": false,
@@ -151,7 +151,7 @@
                       ]
                     },
                     {
-                      "id": "2399b387-61db-4081-9ce7-cb839c25300e",
+                      "id": "dad7d92e-700e-4b59-b835-ad35576da116",
                       "name": "Wordmark",
                       "hidden": false,
                       "locked": false,
@@ -174,7 +174,7 @@
                   ]
                 },
                 {
-                  "id": "b57d5d4b-1c10-4413-8962-200dcb4cfd47",
+                  "id": "c1bd84d2-b3f2-4ba6-bfb7-3a64d670b5d8",
                   "name": "Workspace switcher",
                   "hidden": false,
                   "locked": false,
@@ -203,7 +203,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "ddea4735-a946-45f0-91a1-9a33e6538b76",
+                      "id": "2b5e6d88-8d7f-4ac5-95b0-d9cfbac661d7",
                       "name": "Workspace",
                       "hidden": false,
                       "locked": false,
@@ -224,7 +224,7 @@
                       "align": "left"
                     },
                     {
-                      "id": "3f860319-7537-4ae4-a3d2-a3fc8dc189a9",
+                      "id": "2d2ab86f-05cc-439c-9d03-b3037fed5325",
                       "name": "Switch",
                       "hidden": false,
                       "locked": false,
@@ -245,7 +245,7 @@
               ]
             },
             {
-              "id": "88126ed4-4a52-4504-ac62-35e089d55c95",
+              "id": "d1a9245a-07c1-42e8-898f-5af06dcf7b66",
               "name": "Actions",
               "hidden": false,
               "locked": false,
@@ -269,7 +269,7 @@
               "justify": "start",
               "children": [
                 {
-                  "id": "6fc5eb01-8192-490c-b0f1-4a15b271187b",
+                  "id": "2408b225-ef96-4ae0-ac93-b2cbb167cb36",
                   "name": "Search",
                   "hidden": false,
                   "locked": false,
@@ -298,7 +298,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "ec2e2003-ac58-4925-85f8-357d379fa1c0",
+                      "id": "515ff077-e0ae-43d5-81d9-2cfdce8e8cb3",
                       "name": "Search icon",
                       "hidden": false,
                       "locked": false,
@@ -315,7 +315,7 @@
                       "strokeWidth": 2
                     },
                     {
-                      "id": "a569e945-b18c-4a51-9e01-8d99b60fd820",
+                      "id": "d6c4441d-0204-4dc9-9330-5613d6a346cf",
                       "name": "Placeholder",
                       "hidden": false,
                       "locked": false,
@@ -336,7 +336,7 @@
                       "align": "left"
                     },
                     {
-                      "id": "1caffb25-4162-4f9f-a873-4ad42cb906b0",
+                      "id": "506bbe62-9032-4e46-823d-7d4eb7d5f40b",
                       "name": "Shortcut",
                       "hidden": false,
                       "locked": false,
@@ -365,7 +365,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "9fcd6f91-cb9a-4940-ab1c-157880f788cf",
+                          "id": "6e78ad27-e1c1-47b1-887a-09a4897f8361",
                           "name": "Keys",
                           "hidden": false,
                           "locked": false,
@@ -390,7 +390,7 @@
                   ]
                 },
                 {
-                  "id": "596888ae-7349-4372-b80d-8a13196b3679",
+                  "id": "8dc36bef-bd02-455a-b234-0edb5fe6c514",
                   "name": "Help",
                   "hidden": false,
                   "locked": false,
@@ -407,7 +407,7 @@
                   "strokeWidth": 2
                 },
                 {
-                  "id": "a9972d49-480b-481b-9ebe-6836478515f2",
+                  "id": "b4a50762-b2fb-4b26-b125-31d62e659122",
                   "name": "Avatar",
                   "hidden": false,
                   "locked": false,
@@ -431,7 +431,7 @@
                   "justify": "center",
                   "children": [
                     {
-                      "id": "746bdf59-71c0-49a3-9651-26fcd27e843b",
+                      "id": "aa356570-aee7-4a6c-9e9f-b8cca3895278",
                       "name": "Initials",
                       "hidden": false,
                       "locked": false,
@@ -458,7 +458,7 @@
           ]
         },
         {
-          "id": "7bdb4627-eb6f-484c-a593-8c4532e68a66",
+          "id": "af6221ba-540f-4648-aa69-9bf680eb3824",
           "name": "Body",
           "hidden": false,
           "locked": false,
@@ -482,25 +482,20 @@
           "justify": "start",
           "children": [
             {
-              "id": "335bea38-fb85-4b98-9620-0f28a4363a25",
+              "id": "de6a9d6c-09c3-46b8-ad99-6cfd670cf727",
               "name": "Sidebar",
               "hidden": false,
               "locked": false,
               "x": 0,
               "y": 0,
               "w": 280,
-              "h": 1711,
+              "h": 456,
               "width": "fixed",
-              "height": "fill",
+              "height": "fit",
               "opacity": 1,
               "fill": "#ffffff",
-              "border": "#e5e7eb",
-              "stroke": {
-                "top": 0,
-                "right": 1,
-                "bottom": 0,
-                "left": 0
-              },
+              "border": "#c9cad3",
+              "stroke": 0,
               "radius": 0,
               "transparent": true,
               "kind": "frame",
@@ -516,13 +511,13 @@
               "justify": "start",
               "children": [
                 {
-                  "id": "a9cd1a13-781d-41fe-a48e-cad5e476a74a",
+                  "id": "97d1cb43-08a0-4f1a-b287-151bce03767b",
                   "name": "Sidebar title",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 231,
+                  "w": 232,
                   "h": 28,
                   "width": "fill",
                   "height": "fit",
@@ -537,13 +532,13 @@
                   "align": "left"
                 },
                 {
-                  "id": "8e126c93-0bd8-4222-9f2d-f143e969bbdd",
+                  "id": "cbd5cbd2-e95d-4856-aabc-f4e5209e3f05",
                   "name": "Group / Account",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 231,
+                  "w": 232,
                   "h": 138,
                   "width": "fill",
                   "height": "fit",
@@ -561,13 +556,13 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "b5ba357f-e6b1-49f0-b50f-de07fb3a9fb9",
+                      "id": "a3a926c1-8ab8-4397-a49c-d9d017f033d7",
                       "name": "Group label",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 18,
                       "width": "fill",
                       "height": "fit",
@@ -590,13 +585,13 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "675b6b45-c221-4b49-acc4-bbb6734e3df4",
+                          "id": "b5d43741-bf69-4934-95d3-6885fd2b3455",
                           "name": "Account",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 207,
+                          "w": 208,
                           "h": 18,
                           "width": "fill",
                           "height": "fit",
@@ -615,13 +610,13 @@
                       ]
                     },
                     {
-                      "id": "71d18359-16a5-45e4-b364-5335bd3538e2",
+                      "id": "f8c732ec-61b6-4d33-a2aa-eaa996977119",
                       "name": "Nav / Profile",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -644,7 +639,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "3814a0c4-88d5-47d3-97ae-f0b68aabf40a",
+                          "id": "d14bd402-2199-41eb-bae4-1a8b2d317b9f",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -661,7 +656,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "aa9f16b6-a27f-4b59-b5f7-8acaed1ec129",
+                          "id": "2f791c94-43d4-42ec-a265-632e05f0a706",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -684,13 +679,13 @@
                       ]
                     },
                     {
-                      "id": "313bf7df-8505-4d07-a3d6-988bc5dcad86",
+                      "id": "0933cab8-bb5e-4277-85e9-97ddfe05560b",
                       "name": "Nav / Notifications",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -713,7 +708,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "05e1b38a-8b59-45ba-9e85-266b269a38b2",
+                          "id": "8ca08be9-3b9b-447a-b49d-f92898d0d922",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -730,7 +725,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "367c9bbe-8861-4063-9f6a-f52d7df97d5f",
+                          "id": "cc59f1bd-b8f7-4582-914b-537a4451594b",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -753,13 +748,13 @@
                       ]
                     },
                     {
-                      "id": "630c6738-7e16-4734-b2c2-feaaae276aee",
+                      "id": "eb5581c4-8aa2-4621-8537-a47c99e963d6",
                       "name": "Nav / Security",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -782,7 +777,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "40d2a3af-5378-43d9-ac08-6d45b5f78e18",
+                          "id": "e88a3144-52bb-410c-8516-b6bf78aa0f9b",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -799,7 +794,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "82cf1508-25f9-407c-880f-9ea970c818ee",
+                          "id": "4b7f10e3-1139-4d6b-a916-d6a71101afe5",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -824,13 +819,13 @@
                   ]
                 },
                 {
-                  "id": "d54873e6-43a5-49e2-9f4c-2415f18d2835",
+                  "id": "eabae9b6-083c-40e3-ab91-00b01380aaf8",
                   "name": "Group / Workspace",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 231,
+                  "w": 232,
                   "h": 178,
                   "width": "fill",
                   "height": "fit",
@@ -848,13 +843,13 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "4a8f645f-a69a-4244-be61-40e647deb948",
+                      "id": "b9213bd6-3bba-48dc-a0f3-47b0d7b6d94a",
                       "name": "Group label",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 18,
                       "width": "fill",
                       "height": "fit",
@@ -877,13 +872,13 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "42d9045f-014f-4946-8776-3444413c278a",
+                          "id": "8a67c008-e4d1-4d72-86ea-423eaf2a1e67",
                           "name": "Workspace",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 207,
+                          "w": 208,
                           "h": 18,
                           "width": "fill",
                           "height": "fit",
@@ -902,13 +897,13 @@
                       ]
                     },
                     {
-                      "id": "a96d51fe-c105-4b51-89f6-d22cd2893ccd",
+                      "id": "6c3b1af6-83a6-416e-bb84-c50caae67bcc",
                       "name": "Nav / General",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -931,7 +926,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "0e6252ae-abf1-42c6-b9df-34d11fed2943",
+                          "id": "63c23cfb-8434-42a3-8997-b889e7eb601a",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -948,7 +943,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "eb3d4ef9-6f28-46a8-9c68-622822b37a2e",
+                          "id": "4bdbd7d1-a2d7-4331-a98d-a225e2edcf23",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -971,13 +966,13 @@
                       ]
                     },
                     {
-                      "id": "cb6fae67-212b-4cd1-851a-b54560e87e6b",
+                      "id": "e24ad2e3-a849-4bf1-999a-ad9ec4669db1",
                       "name": "Nav / Members",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -1000,7 +995,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "e46c7901-1e60-4d91-9813-3dbe8e94b6fb",
+                          "id": "9fc7abc4-0132-4afa-bbc9-91bc41893df9",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -1017,7 +1012,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "e21b6103-9f3e-425a-99e6-b75a8c1001e5",
+                          "id": "58b51bde-42f0-416b-9784-5f75313b02b4",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -1040,13 +1035,13 @@
                       ]
                     },
                     {
-                      "id": "ea027562-b962-4e35-8208-852c3b162333",
+                      "id": "75a9ed9f-2249-4a57-b2cd-7040acf74c7c",
                       "name": "Nav / Billing",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -1069,7 +1064,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "e8934108-b7bf-4508-b492-8aca525ea1e5",
+                          "id": "265ae7fe-8b0c-4833-8950-588153294979",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -1086,7 +1081,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "c8d09f04-c6c7-4e64-9232-8217ac7c04bb",
+                          "id": "7b61cc85-d9d6-476a-aeaf-bb7351e6efa8",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -1109,13 +1104,13 @@
                       ]
                     },
                     {
-                      "id": "aa6a3010-f27e-434c-92fe-d0168926dafb",
+                      "id": "84c0bbe2-0b4a-4c7f-a3e5-4207bf4afd76",
                       "name": "Nav / Integrations",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 231,
+                      "w": 232,
                       "h": 36,
                       "width": "fill",
                       "height": "fixed",
@@ -1138,7 +1133,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "89cd95f3-3e30-410e-b50a-d05e0c7fd829",
+                          "id": "22747c79-2b82-43f3-b3ae-b54705b2270a",
                           "name": "Icon",
                           "hidden": false,
                           "locked": false,
@@ -1155,7 +1150,7 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "40ad1717-8010-418e-b063-08e125d04360",
+                          "id": "274c9ffd-f888-46db-a4fc-1af3437517a6",
                           "name": "Label",
                           "hidden": false,
                           "locked": false,
@@ -1182,7 +1177,7 @@
               ]
             },
             {
-              "id": "4f9c26b5-b151-4ca6-96b0-90e98c770371",
+              "id": "d782ee87-f470-4c37-b579-19f15e13db03",
               "name": "Content",
               "hidden": false,
               "locked": false,
@@ -1194,8 +1189,13 @@
               "height": "fit",
               "opacity": 1,
               "fill": "#ffffff",
-              "border": "#c9cad3",
-              "stroke": 0,
+              "border": "#e5e7eb",
+              "stroke": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 1
+              },
               "radius": 0,
               "transparent": true,
               "kind": "frame",
@@ -1211,13 +1211,13 @@
               "justify": "start",
               "children": [
                 {
-                  "id": "5e96a431-5d49-41b6-87c0-9e9c8cb2eccb",
+                  "id": "0c10e04f-89a2-41a3-8d70-a63e47141789",
                   "name": "Page header",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 1032,
+                  "w": 1031,
                   "h": 65,
                   "width": "fill",
                   "height": "fit",
@@ -1235,13 +1235,13 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "a3c4831b-79a3-4e0a-8283-dd8fff5ba28d",
+                      "id": "75e595e2-3405-4078-bc62-b8ec9b0c5581",
                       "name": "Page title",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 1032,
+                      "w": 1031,
                       "h": 36,
                       "width": "fill",
                       "height": "fit",
@@ -1257,13 +1257,13 @@
                       "letterSpacing": -0.6
                     },
                     {
-                      "id": "b8a70c2b-27cc-47bd-a7fa-2cdcf77d9dc3",
+                      "id": "ee4356ad-c0fa-4019-8a13-74b446a01d7a",
                       "name": "Page description",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 1032,
+                      "w": 1031,
                       "h": 21,
                       "width": "fill",
                       "height": "fit",
@@ -1280,13 +1280,13 @@
                   ]
                 },
                 {
-                  "id": "4184d93a-3af0-407e-a882-48a5b70f296a",
+                  "id": "554c85e9-8e38-4ab1-91e4-446674e60bf5",
                   "name": "Section / Profile",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 1032,
+                  "w": 1031,
                   "h": 652,
                   "width": "fill",
                   "height": "fit",
@@ -1304,7 +1304,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "40bf0805-da98-43b1-9003-a0e0c239eefd",
+                      "id": "4ca8e413-3f4f-4f2f-bf4a-96ecad6af368",
                       "name": "Section intro",
                       "hidden": false,
                       "locked": false,
@@ -1328,7 +1328,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "4c282f9c-6c57-4e33-b8d4-5e542f609da3",
+                          "id": "71532a1c-d7aa-43c2-80b2-735346c604e1",
                           "name": "Section title",
                           "hidden": false,
                           "locked": false,
@@ -1349,7 +1349,7 @@
                           "align": "left"
                         },
                         {
-                          "id": "8f0fcd72-f30f-4e55-ba48-667ff0abbe39",
+                          "id": "bb2e8bb3-5eef-435d-8053-63bf8b548f74",
                           "name": "Section description",
                           "hidden": false,
                           "locked": false,
@@ -1372,13 +1372,13 @@
                       ]
                     },
                     {
-                      "id": "5d37a1d6-6401-4d8a-9cc1-fe368f4fc28a",
+                      "id": "ffe548a9-12a0-469a-b180-f0047d8457db",
                       "name": "Profile card",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 704,
+                      "w": 703,
                       "h": 652,
                       "width": "fill",
                       "height": "fit",
@@ -1396,13 +1396,13 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "105e503e-f6fc-4e6e-859a-9815025e1370",
+                          "id": "7738243d-d683-42d7-95bd-67129b412b5d",
                           "name": "Profile fields",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 702,
+                          "w": 701,
                           "h": 581,
                           "width": "fill",
                           "height": "fit",
@@ -1420,13 +1420,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "056b6967-3d0f-421e-add3-c5d629331e84",
+                              "id": "62630620-93be-43e6-8824-3cc531795a68",
                               "name": "Photo",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 64,
                               "width": "fill",
                               "height": "fit",
@@ -1444,7 +1444,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "8901d509-2ea2-4577-a2c9-833fe71b12e5",
+                                  "id": "81c1238a-7445-4c6d-a905-847c495f1c6d",
                                   "name": "Avatar",
                                   "hidden": false,
                                   "locked": false,
@@ -1468,7 +1468,7 @@
                                   "justify": "center",
                                   "children": [
                                     {
-                                      "id": "ffc24302-0ef4-4af2-a1ed-993e95262e1a",
+                                      "id": "55062a01-51da-4364-93ae-474cee485b6c",
                                       "name": "Initials",
                                       "hidden": false,
                                       "locked": false,
@@ -1491,7 +1491,7 @@
                                   ]
                                 },
                                 {
-                                  "id": "b4185844-6c05-4337-96e3-0934df917f22",
+                                  "id": "0c7a00b7-b193-480c-bb29-f6c50b69d0dc",
                                   "name": "Photo controls",
                                   "hidden": false,
                                   "locked": false,
@@ -1515,7 +1515,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "bff2ec98-615c-435d-993f-2354f0fe0b22",
+                                      "id": "064f2366-dbdd-4795-a53b-654bed397ab9",
                                       "name": "Photo buttons",
                                       "hidden": false,
                                       "locked": false,
@@ -1539,7 +1539,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "aadb934f-ccbd-47a1-9ccf-ecbea2b21228",
+                                          "id": "43a27663-339a-4f54-8a6c-8fe23cfb13c7",
                                           "name": "Button / Upload photo",
                                           "hidden": false,
                                           "locked": false,
@@ -1568,7 +1568,7 @@
                                           "justify": "center",
                                           "children": [
                                             {
-                                              "id": "376b1a90-11e0-49d7-be86-418c6d2a44b3",
+                                              "id": "93c37a74-7447-4c60-9d3f-933ac04e1050",
                                               "name": "Icon",
                                               "hidden": false,
                                               "locked": false,
@@ -1585,7 +1585,7 @@
                                               "strokeWidth": 2
                                             },
                                             {
-                                              "id": "b8a6a225-d89c-436c-9c70-650c704ff47b",
+                                              "id": "64ba130a-4c9c-491f-a3ab-90f68c8b2016",
                                               "name": "Label",
                                               "hidden": false,
                                               "locked": false,
@@ -1608,7 +1608,7 @@
                                           ]
                                         },
                                         {
-                                          "id": "e9ed6d20-e3db-44dd-b4ec-70eddba584c3",
+                                          "id": "04a1029f-2c68-44aa-81b8-16ab8256ffd8",
                                           "name": "Button / Remove photo",
                                           "hidden": false,
                                           "locked": false,
@@ -1637,7 +1637,7 @@
                                           "justify": "center",
                                           "children": [
                                             {
-                                              "id": "929918c5-dfb5-4839-9df3-ac764b71bb6c",
+                                              "id": "fe60aef9-a03c-436a-9ba5-4dda11b8fe29",
                                               "name": "Label",
                                               "hidden": false,
                                               "locked": false,
@@ -1662,7 +1662,7 @@
                                       ]
                                     },
                                     {
-                                      "id": "a6ed5e58-cf62-421e-a282-ae575eeb5582",
+                                      "id": "dda12043-4dc0-4572-902b-c1723b8f1341",
                                       "name": "Photo hint",
                                       "hidden": false,
                                       "locked": false,
@@ -1687,13 +1687,13 @@
                               ]
                             },
                             {
-                              "id": "2a1d5c9d-e402-479c-89d0-81c4b6f03874",
+                              "id": "2ef87046-8a42-492d-a944-66f10a89a4fa",
                               "name": "Name row",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 65,
                               "width": "fill",
                               "height": "fit",
@@ -1711,7 +1711,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "47345649-ea85-4ed3-bf4b-1fca031643a5",
+                                  "id": "c6625d8b-4fb3-4dd1-b78d-b996489b74e4",
                                   "name": "Field / First name",
                                   "hidden": false,
                                   "locked": false,
@@ -1735,7 +1735,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "3e7c3ed5-0ab0-45df-bc93-54f9c9339c8d",
+                                      "id": "a459dcc7-3c90-4764-85f8-29451dd957ca",
                                       "name": "Label",
                                       "hidden": false,
                                       "locked": false,
@@ -1756,7 +1756,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "d73f15bc-b103-47aa-8df4-c39459b4cf4d",
+                                      "id": "896c9580-5bae-406f-a6bc-9bd10f1a0ea4",
                                       "name": "Input",
                                       "hidden": false,
                                       "locked": false,
@@ -1785,7 +1785,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "a0f2686c-a0c3-4d23-b0df-6e05fa2d2ad7",
+                                          "id": "66478426-1c07-454e-8494-0dd531ef119f",
                                           "name": "Value",
                                           "hidden": false,
                                           "locked": false,
@@ -1810,7 +1810,7 @@
                                   ]
                                 },
                                 {
-                                  "id": "67bbc89a-f0a6-4a54-a3c4-464d3b967783",
+                                  "id": "1245c321-dd09-4bef-b77d-393738fe30b4",
                                   "name": "Field / Last name",
                                   "hidden": false,
                                   "locked": false,
@@ -1834,7 +1834,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "255d7db4-28a8-4bd4-a585-88327097f7eb",
+                                      "id": "d3a2e1e3-c101-4cb0-83e2-12d02ddfe706",
                                       "name": "Label",
                                       "hidden": false,
                                       "locked": false,
@@ -1855,7 +1855,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "f07bf5c2-9fb3-40b9-b5c5-a386c50e20c9",
+                                      "id": "c574e69e-ff07-4459-bfb6-2eee2d954bc0",
                                       "name": "Input",
                                       "hidden": false,
                                       "locked": false,
@@ -1884,7 +1884,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "8e98110a-055f-436b-9649-10596dcf2d15",
+                                          "id": "793f715d-e1b7-44f2-b556-84e603b728b8",
                                           "name": "Value",
                                           "hidden": false,
                                           "locked": false,
@@ -1911,13 +1911,13 @@
                               ]
                             },
                             {
-                              "id": "8650617d-1319-4a05-a004-13472d237f40",
+                              "id": "d8591040-05d6-4342-86e4-049b3037c32c",
                               "name": "Field / Email",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 92,
                               "width": "fill",
                               "height": "fit",
@@ -1935,13 +1935,13 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "d74d506c-bde4-4b18-8b1b-35bc6ce68c40",
+                                  "id": "6e827878-5c96-4ce6-88f8-95b2faa6c4c4",
                                   "name": "Label row",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 654,
+                                  "w": 653,
                                   "h": 22,
                                   "width": "fill",
                                   "height": "fit",
@@ -1959,7 +1959,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "3fc34ffe-32bf-4950-9458-bcd815695c5d",
+                                      "id": "97c4253b-54bd-46be-b759-5dc741b8ac89",
                                       "name": "Label",
                                       "hidden": false,
                                       "locked": false,
@@ -1980,7 +1980,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "6cb14381-1ce6-46ee-ba8f-f8da6ff449d0",
+                                      "id": "a95b3a98-893d-4ac3-bde5-e764ca0858e7",
                                       "name": "Verified badge",
                                       "hidden": false,
                                       "locked": false,
@@ -2009,7 +2009,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "b670daf5-42d0-464f-bb13-b1da623b8234",
+                                          "id": "2fe69d92-6468-4928-94b8-bfcd8b249eac",
                                           "name": "Verified icon",
                                           "hidden": false,
                                           "locked": false,
@@ -2026,7 +2026,7 @@
                                           "strokeWidth": 2
                                         },
                                         {
-                                          "id": "733e9b03-7db6-49ef-92d2-0a4b748fe801",
+                                          "id": "4e23c69b-c84d-41eb-bcda-ef154fceb76e",
                                           "name": "Verified",
                                           "hidden": false,
                                           "locked": false,
@@ -2051,13 +2051,13 @@
                                   ]
                                 },
                                 {
-                                  "id": "63d92bff-2d9c-4dc4-9bef-3749d9c66113",
+                                  "id": "dd484769-bba7-403c-b871-b0744187567c",
                                   "name": "Input",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 654,
+                                  "w": 653,
                                   "h": 36,
                                   "width": "fill",
                                   "height": "fixed",
@@ -2080,13 +2080,13 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "c622a147-27f1-433f-898d-0b7d4abb2480",
+                                      "id": "1846380f-81c6-4a7a-97a1-61398259f394",
                                       "name": "Value",
                                       "hidden": false,
                                       "locked": false,
                                       "x": 0,
                                       "y": 0,
-                                      "w": 628,
+                                      "w": 627,
                                       "h": 21,
                                       "width": "fill",
                                       "height": "fit",
@@ -2103,13 +2103,13 @@
                                   ]
                                 },
                                 {
-                                  "id": "6b09f198-327d-49c0-b95f-14591ae60ebd",
+                                  "id": "3f90c464-4b1d-4fa0-a0df-6fc569b6b9ce",
                                   "name": "Helper",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 654,
+                                  "w": 653,
                                   "h": 18,
                                   "width": "fill",
                                   "height": "fit",
@@ -2126,13 +2126,13 @@
                               ]
                             },
                             {
-                              "id": "aa8963de-57ff-49a3-9008-17bd3730e1b0",
+                              "id": "34de4b18-2f45-41ae-abde-3005c3b6b513",
                               "name": "Role row",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 65,
                               "width": "fill",
                               "height": "fit",
@@ -2150,7 +2150,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "23e5dc60-e43f-48ca-8abb-b88c32d738bc",
+                                  "id": "3afe7d6a-7366-4e95-b915-656aa3ffcaf7",
                                   "name": "Field / Role",
                                   "hidden": false,
                                   "locked": false,
@@ -2174,7 +2174,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "8050a930-b24f-4c92-bb6b-5c97ed0c1afc",
+                                      "id": "4512c520-ab6a-4497-b33f-c9b89d5f7228",
                                       "name": "Label",
                                       "hidden": false,
                                       "locked": false,
@@ -2195,7 +2195,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "bc9c5508-0fe0-4f78-ad75-04ecbc0e7784",
+                                      "id": "61d0b98a-4c87-4fa9-b70a-29845dcfdc37",
                                       "name": "Select",
                                       "hidden": false,
                                       "locked": false,
@@ -2224,7 +2224,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "33d61ad2-7b92-4919-a955-ee157b9b0c38",
+                                          "id": "54f7a263-60b9-4d11-9481-81e25ab4762e",
                                           "name": "Value",
                                           "hidden": false,
                                           "locked": false,
@@ -2245,7 +2245,7 @@
                                           "align": "left"
                                         },
                                         {
-                                          "id": "8418c8c4-ff8b-492c-b343-2227eb701b68",
+                                          "id": "ac2f4973-b80b-4e32-b6fa-c5057406d5c0",
                                           "name": "Chevron",
                                           "hidden": false,
                                           "locked": false,
@@ -2266,7 +2266,7 @@
                                   ]
                                 },
                                 {
-                                  "id": "4b607b19-8f10-4ff4-9fee-26a25c0957dc",
+                                  "id": "257db8de-01e1-4c78-a1d0-f4a85e0b3711",
                                   "name": "Field / Time zone",
                                   "hidden": false,
                                   "locked": false,
@@ -2290,7 +2290,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "de222b90-a8b5-44b2-9f84-912f05b00940",
+                                      "id": "99c56c29-f08c-4cec-86f0-aad4b71a6ad9",
                                       "name": "Label",
                                       "hidden": false,
                                       "locked": false,
@@ -2311,7 +2311,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "c4b2783d-1b5e-4443-895b-8f77ae97eb62",
+                                      "id": "1dd2a457-9017-4425-a9a4-3353e09bb7b1",
                                       "name": "Select",
                                       "hidden": false,
                                       "locked": false,
@@ -2340,7 +2340,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "2da341fa-ae30-4ffa-9b5f-bd2f09363214",
+                                          "id": "60612df1-387b-4ec3-b598-b36ab82c037e",
                                           "name": "Value",
                                           "hidden": false,
                                           "locked": false,
@@ -2361,7 +2361,7 @@
                                           "align": "left"
                                         },
                                         {
-                                          "id": "cd912ef5-615f-41f1-a1a3-ecf6ae386de2",
+                                          "id": "218575b1-aea0-4e3d-9604-dc37ff93b325",
                                           "name": "Chevron",
                                           "hidden": false,
                                           "locked": false,
@@ -2384,13 +2384,13 @@
                               ]
                             },
                             {
-                              "id": "fcd859db-80f8-4068-9917-654e0b49d352",
+                              "id": "6b5fb1fa-77c3-4bb3-b731-4d8aa6c89abe",
                               "name": "Field / Bio",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 151,
                               "width": "fill",
                               "height": "fit",
@@ -2408,13 +2408,13 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "34ecbb97-e055-4c80-bea1-b3611d7f55f8",
+                                  "id": "3977f491-0ec2-472f-8531-86c592592398",
                                   "name": "Label",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 654,
+                                  "w": 653,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -2429,13 +2429,13 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "b1b0f85c-8449-4238-aa8f-2ca677e4a0b6",
+                                  "id": "863d9cbf-aa72-403c-9018-18aa28d7ae96",
                                   "name": "Textarea",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 654,
+                                  "w": 653,
                                   "h": 96,
                                   "width": "fill",
                                   "height": "fixed",
@@ -2458,13 +2458,13 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "c8961fd4-c5dd-41a1-8004-a7732409083c",
+                                      "id": "e0b7747a-7ffa-491f-af46-17957dfdac03",
                                       "name": "Value",
                                       "hidden": false,
                                       "locked": false,
                                       "x": 0,
                                       "y": 0,
-                                      "w": 628,
+                                      "w": 627,
                                       "h": 42,
                                       "width": "fill",
                                       "height": "fit",
@@ -2481,13 +2481,13 @@
                                   ]
                                 },
                                 {
-                                  "id": "c30785d6-954b-4e5b-ade1-e299709b178c",
+                                  "id": "4c1f349a-2d56-4fd7-9e93-8b2872728507",
                                   "name": "Bio footer",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 654,
+                                  "w": 653,
                                   "h": 18,
                                   "width": "fill",
                                   "height": "fit",
@@ -2505,7 +2505,7 @@
                                   "justify": "space-between",
                                   "children": [
                                     {
-                                      "id": "35402285-46fb-4ce4-b4f4-f5d56512dde7",
+                                      "id": "c230994e-8ec8-430a-bf3e-ed3445c37eec",
                                       "name": "Helper",
                                       "hidden": false,
                                       "locked": false,
@@ -2526,7 +2526,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "667a6f95-7fef-4056-99ec-5a0b31679ae4",
+                                      "id": "65cc4c59-a4cf-4e25-945c-96023e9e4490",
                                       "name": "Count",
                                       "hidden": false,
                                       "locked": false,
@@ -2553,13 +2553,13 @@
                           ]
                         },
                         {
-                          "id": "046355f2-f233-4301-9198-11d92e55408f",
+                          "id": "246fd127-a591-4967-aad7-2416a482936c",
                           "name": "Card footer",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 702,
+                          "w": 701,
                           "h": 69,
                           "width": "fill",
                           "height": "fit",
@@ -2587,7 +2587,7 @@
                           "justify": "end",
                           "children": [
                             {
-                              "id": "fb9d49d6-59ee-4f4b-88f5-cdbcfbbcd4c0",
+                              "id": "33331804-fee5-4c61-85c9-9c552cc48d9a",
                               "name": "Button / Cancel",
                               "hidden": false,
                               "locked": false,
@@ -2616,7 +2616,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "7315e339-a8da-4cf3-81c4-aafac55c016f",
+                                  "id": "f261177c-3f4e-440d-afcd-80545b6b4dca",
                                   "name": "Label",
                                   "hidden": false,
                                   "locked": false,
@@ -2639,7 +2639,7 @@
                               ]
                             },
                             {
-                              "id": "72288083-011f-4498-beba-a719be8e28f6",
+                              "id": "991033d9-0376-4b43-b137-f1f405146734",
                               "name": "Button / Save",
                               "hidden": false,
                               "locked": false,
@@ -2668,7 +2668,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "6735688e-c9c5-402a-a808-73c0b3c27356",
+                                  "id": "f1ffc113-ffe3-4576-a195-3da457bccaa3",
                                   "name": "Label",
                                   "hidden": false,
                                   "locked": false,
@@ -2697,13 +2697,13 @@
                   ]
                 },
                 {
-                  "id": "943b9b3f-a3d4-43fa-a5d2-bc8e11351dfd",
+                  "id": "289b0443-e0b6-46bd-a1e9-03c2b4379c50",
                   "name": "Section / Notifications",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 1032,
+                  "w": 1031,
                   "h": 309,
                   "width": "fill",
                   "height": "fit",
@@ -2721,7 +2721,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "72bb2f84-c68d-4825-a750-a002e072682e",
+                      "id": "ab46c07c-01da-4e71-97ab-94dc938e39f8",
                       "name": "Section intro",
                       "hidden": false,
                       "locked": false,
@@ -2745,7 +2745,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "defe0632-c706-42cc-88bf-d303e6ec5240",
+                          "id": "84b2c0f9-3557-4d32-8d3f-3fcde2b61b46",
                           "name": "Section title",
                           "hidden": false,
                           "locked": false,
@@ -2766,7 +2766,7 @@
                           "align": "left"
                         },
                         {
-                          "id": "6173639c-183e-47bc-a249-615479bdcbae",
+                          "id": "ec9b4763-b86c-462c-b9c5-cd4fd8ff5b55",
                           "name": "Section description",
                           "hidden": false,
                           "locked": false,
@@ -2789,13 +2789,13 @@
                       ]
                     },
                     {
-                      "id": "0128b73c-4dba-4885-a477-a666ed808666",
+                      "id": "6753a7a1-53f4-4a7c-a92b-009f89212e65",
                       "name": "Notifications card",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 704,
+                      "w": 703,
                       "h": 309,
                       "width": "fill",
                       "height": "fit",
@@ -2813,13 +2813,13 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "54880541-599d-4366-8796-a0f77a45ccc8",
+                          "id": "a44bbfa8-9aa0-4a99-84e9-1be3451a80eb",
                           "name": "Preference / Comments and mentions",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 702,
+                          "w": 701,
                           "h": 76,
                           "width": "fill",
                           "height": "fit",
@@ -2842,13 +2842,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "01048538-f4d6-485b-a9ea-a84f59157f46",
+                              "id": "94bda123-e0bc-44b0-8a63-7f335cb1442b",
                               "name": "Preference text",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 594,
+                              "w": 593,
                               "h": 44,
                               "width": "fill",
                               "height": "fit",
@@ -2866,13 +2866,13 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "d2e5835c-88c7-4639-8bc6-762185965ceb",
+                                  "id": "698cdf06-e095-471e-bcc8-139641f9cec6",
                                   "name": "Title",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -2887,13 +2887,13 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "61c1e012-d429-4e90-b0e0-c2a5013bdfbb",
+                                  "id": "d5ed1929-bd9c-4b72-b231-43d59857c7dd",
                                   "name": "Description",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -2910,7 +2910,7 @@
                               ]
                             },
                             {
-                              "id": "c9f3c69e-7822-45f3-866b-6e530a184360",
+                              "id": "7a9307bb-c5ef-4201-9e59-47ede46d73aa",
                               "name": "Toggle / On",
                               "hidden": false,
                               "locked": false,
@@ -2939,7 +2939,7 @@
                               "justify": "end",
                               "children": [
                                 {
-                                  "id": "8aba5de0-1b10-4035-a842-8566e7b54c3a",
+                                  "id": "64798af2-06d9-4191-8880-4c8940e3aa33",
                                   "name": "Knob",
                                   "hidden": false,
                                   "locked": false,
@@ -2968,13 +2968,13 @@
                           ]
                         },
                         {
-                          "id": "73e8269f-e6c2-4008-9f82-f4527ef9789d",
+                          "id": "89e2e4ba-8937-457d-918f-33e9a00211f3",
                           "name": "Preference / Pages you follow",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 702,
+                          "w": 701,
                           "h": 77,
                           "width": "fill",
                           "height": "fit",
@@ -3002,13 +3002,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "91d88d68-3c11-4fae-a5fb-b3c3d74b9ad8",
+                              "id": "4a715709-c9fa-413a-a30f-a905ad2fbe57",
                               "name": "Preference text",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 594,
+                              "w": 593,
                               "h": 44,
                               "width": "fill",
                               "height": "fit",
@@ -3026,13 +3026,13 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "299c696b-f346-478e-8527-0c266b5070bb",
+                                  "id": "f8253e98-3d3c-4cb5-83ac-24ea82dcdd6a",
                                   "name": "Title",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -3047,13 +3047,13 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "f468727d-94a3-422d-9f20-c34442185650",
+                                  "id": "2f4fad39-2300-4224-a48b-65ff1fab0209",
                                   "name": "Description",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -3070,7 +3070,7 @@
                               ]
                             },
                             {
-                              "id": "7512c2ed-24a4-4489-80b3-c7254993268c",
+                              "id": "47f1a64f-a5a8-4106-9566-9d239119cef4",
                               "name": "Toggle / On",
                               "hidden": false,
                               "locked": false,
@@ -3099,7 +3099,7 @@
                               "justify": "end",
                               "children": [
                                 {
-                                  "id": "7b020610-1869-4ceb-aa7e-51a554d50f11",
+                                  "id": "51423ab6-3e33-488d-9b49-11877c56e743",
                                   "name": "Knob",
                                   "hidden": false,
                                   "locked": false,
@@ -3128,13 +3128,13 @@
                           ]
                         },
                         {
-                          "id": "59c8c01c-b301-44bf-beec-277af7ab137a",
+                          "id": "6d361773-f3bc-4721-849c-bcc3fc9f9d9b",
                           "name": "Preference / Weekly digest",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 702,
+                          "w": 701,
                           "h": 77,
                           "width": "fill",
                           "height": "fit",
@@ -3162,13 +3162,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "43659652-bb50-42e9-a4df-8fedfc2ba56e",
+                              "id": "aef68068-b438-46bd-9407-d3f501159388",
                               "name": "Preference text",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 594,
+                              "w": 593,
                               "h": 44,
                               "width": "fill",
                               "height": "fit",
@@ -3186,13 +3186,13 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "3904b959-b709-411f-ad21-92cb0b9d25ca",
+                                  "id": "3664dc43-91d7-4748-9cb8-4cc38a0b6cac",
                                   "name": "Title",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -3207,13 +3207,13 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "7b0aa85a-e624-4235-8283-36694dc63c7b",
+                                  "id": "eb6eb30f-138f-43fb-80f4-5e190ae0d0e0",
                                   "name": "Description",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -3230,7 +3230,7 @@
                               ]
                             },
                             {
-                              "id": "ec7bc91b-8201-4b75-9f7b-c7ea2b5c504a",
+                              "id": "b2a2a7bc-04b2-4a23-a231-60799f23130a",
                               "name": "Toggle / Off",
                               "hidden": false,
                               "locked": false,
@@ -3259,7 +3259,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "0088344b-1565-4f49-9570-dd0febf0d6dc",
+                                  "id": "b480993d-b7d6-45c0-8813-fcec0e2d1379",
                                   "name": "Knob",
                                   "hidden": false,
                                   "locked": false,
@@ -3288,13 +3288,13 @@
                           ]
                         },
                         {
-                          "id": "baf63c7b-f20c-4920-aab1-26fab44230e2",
+                          "id": "494689c1-1157-4663-8f44-2b21b42a5089",
                           "name": "Preference / Product news",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 702,
+                          "w": 701,
                           "h": 77,
                           "width": "fill",
                           "height": "fit",
@@ -3322,13 +3322,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "883d3e07-ded0-4a6c-87dd-d34a50355c18",
+                              "id": "142aa7f7-de69-41d7-a5b5-3451e70a6e19",
                               "name": "Preference text",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 594,
+                              "w": 593,
                               "h": 44,
                               "width": "fill",
                               "height": "fit",
@@ -3346,13 +3346,13 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "da8e1f44-7afa-4087-8106-d0e7740a7f97",
+                                  "id": "405d1cc5-6787-4f6e-b81f-6d2bb7d90a92",
                                   "name": "Title",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -3367,13 +3367,13 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "4bd07ff0-74e3-46bf-9705-70e764a83165",
+                                  "id": "d45d9024-bca0-45e5-b079-2791cd7b3010",
                                   "name": "Description",
                                   "hidden": false,
                                   "locked": false,
                                   "x": 0,
                                   "y": 0,
-                                  "w": 594,
+                                  "w": 593,
                                   "h": 21,
                                   "width": "fill",
                                   "height": "fit",
@@ -3390,7 +3390,7 @@
                               ]
                             },
                             {
-                              "id": "4f7b464f-3754-4e05-98a3-e2d8a6fe5838",
+                              "id": "abd52531-8ca5-4ae0-ac7a-e0f1715d4301",
                               "name": "Toggle / Off",
                               "hidden": false,
                               "locked": false,
@@ -3419,7 +3419,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "d96641c8-09f2-4f9a-9ee5-6b1cdf4875c0",
+                                  "id": "b52c4829-1982-4cc6-9bdf-55e5bf666dc8",
                                   "name": "Knob",
                                   "hidden": false,
                                   "locked": false,
@@ -3452,13 +3452,13 @@
                   ]
                 },
                 {
-                  "id": "b04a2286-f6a5-4a1a-920b-4250b872fafd",
+                  "id": "375ae9e3-7014-4841-b564-2907b4c035af",
                   "name": "Section / Billing",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 1032,
+                  "w": 1031,
                   "h": 250,
                   "width": "fill",
                   "height": "fit",
@@ -3476,7 +3476,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "55bca974-4272-4da1-9bdd-f953cfbe12c3",
+                      "id": "e188868d-694d-4518-b330-2b92fedecd56",
                       "name": "Section intro",
                       "hidden": false,
                       "locked": false,
@@ -3500,7 +3500,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "7422437b-694c-483a-93f0-9da262bee410",
+                          "id": "0bfa2016-beff-4290-b319-7dc807617312",
                           "name": "Section title",
                           "hidden": false,
                           "locked": false,
@@ -3521,7 +3521,7 @@
                           "align": "left"
                         },
                         {
-                          "id": "728850f3-f716-4caa-aa42-8166773549a4",
+                          "id": "c01d2df2-6c90-4d34-86e4-2abc17f42555",
                           "name": "Section description",
                           "hidden": false,
                           "locked": false,
@@ -3544,13 +3544,13 @@
                       ]
                     },
                     {
-                      "id": "70dd21c2-6e44-48ce-99f1-492e005b5df8",
+                      "id": "47182826-d035-4d82-8c90-d359e5c14d3e",
                       "name": "Billing card",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 704,
+                      "w": 703,
                       "h": 250,
                       "width": "fill",
                       "height": "fit",
@@ -3568,13 +3568,13 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "6945f225-d7ee-4cb7-87a1-dd4abc1e504f",
+                          "id": "cc19e26f-7397-4f3a-a540-6f6563b5bc69",
                           "name": "Plan header",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 654,
+                          "w": 653,
                           "h": 53,
                           "width": "fill",
                           "height": "fit",
@@ -3592,7 +3592,7 @@
                           "justify": "space-between",
                           "children": [
                             {
-                              "id": "6a4252f4-e943-425a-8db9-8c9ce808f55a",
+                              "id": "2f6ac3b2-5c94-4d96-a281-764ec26a256f",
                               "name": "Plan",
                               "hidden": false,
                               "locked": false,
@@ -3616,7 +3616,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "d62d4120-b798-4567-8d1d-635990135c6f",
+                                  "id": "b20a0570-6153-4d00-abdc-ccf5b0c7710e",
                                   "name": "Plan name row",
                                   "hidden": false,
                                   "locked": false,
@@ -3640,7 +3640,7 @@
                                   "justify": "start",
                                   "children": [
                                     {
-                                      "id": "6a3eb73a-6650-47af-be47-0b747a9d1327",
+                                      "id": "1a177aa0-79d4-4db8-bc4a-2967ddd51558",
                                       "name": "Plan name",
                                       "hidden": false,
                                       "locked": false,
@@ -3661,7 +3661,7 @@
                                       "align": "left"
                                     },
                                     {
-                                      "id": "00d70d89-a4b2-4a4b-a34c-95d3fa9a1548",
+                                      "id": "2ade2417-fd1d-4b71-842a-cf8591d8fa5e",
                                       "name": "Cycle badge",
                                       "hidden": false,
                                       "locked": false,
@@ -3690,7 +3690,7 @@
                                       "justify": "start",
                                       "children": [
                                         {
-                                          "id": "f2b4ebfc-225e-4189-b2e9-c518ff08fc35",
+                                          "id": "587fce3b-88d0-46a3-85f5-e0fc42739e8e",
                                           "name": "Cycle",
                                           "hidden": false,
                                           "locked": false,
@@ -3715,7 +3715,7 @@
                                   ]
                                 },
                                 {
-                                  "id": "66afbba7-a07c-4f39-8ac0-5a53deb1a3c2",
+                                  "id": "d9ad1f72-b42d-421f-a19b-5988d5b508f3",
                                   "name": "Seat price",
                                   "hidden": false,
                                   "locked": false,
@@ -3738,7 +3738,7 @@
                               ]
                             },
                             {
-                              "id": "ec1b21ba-6c33-447f-bbf8-67c9011eb980",
+                              "id": "5442f326-932b-4818-b251-aa2d60e2d24c",
                               "name": "Price",
                               "hidden": false,
                               "locked": false,
@@ -3762,7 +3762,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "33e7a9e3-2e8f-4555-8cbf-540d0ca9cb19",
+                                  "id": "7cd294c6-8162-4334-ac49-40333c7de6bf",
                                   "name": "Amount",
                                   "hidden": false,
                                   "locked": false,
@@ -3783,7 +3783,7 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "0d47640a-09a7-4bf1-99f9-76669a8d619f",
+                                  "id": "399f6ce4-4f5e-4a1a-bf9b-49da0428a98f",
                                   "name": "Per",
                                   "hidden": false,
                                   "locked": false,
@@ -3808,13 +3808,13 @@
                           ]
                         },
                         {
-                          "id": "d99c30ee-7fba-43f2-b702-d43743e3015f",
+                          "id": "dbf475ed-672e-466d-8e2f-1c670912e67c",
                           "name": "Seats",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 654,
+                          "w": 653,
                           "h": 63,
                           "width": "fill",
                           "height": "fit",
@@ -3832,13 +3832,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "2e758697-307a-4649-8957-f945e86282b0",
+                              "id": "6b3365e1-a87f-49b5-84ab-b0d83180777d",
                               "name": "Seats label",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 21,
                               "width": "fill",
                               "height": "fit",
@@ -3856,7 +3856,7 @@
                               "justify": "space-between",
                               "children": [
                                 {
-                                  "id": "db2806a3-3b0e-4ccd-a8dd-920046e5c438",
+                                  "id": "88ba7b72-b439-4bbf-9751-7381f8ccab5a",
                                   "name": "Seats title",
                                   "hidden": false,
                                   "locked": false,
@@ -3877,7 +3877,7 @@
                                   "align": "left"
                                 },
                                 {
-                                  "id": "e418553e-65a2-4a91-9e12-d21c5ffd267f",
+                                  "id": "3b28deab-14d5-4f23-9eec-c15d8b41a277",
                                   "name": "Seats value",
                                   "hidden": false,
                                   "locked": false,
@@ -3900,13 +3900,13 @@
                               ]
                             },
                             {
-                              "id": "c126c551-a6a5-45ed-ae57-d312338b254c",
+                              "id": "b072ba7d-addf-4aad-bf9f-2f51578b7dd1",
                               "name": "Usage track",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 8,
                               "width": "fill",
                               "height": "fixed",
@@ -3924,7 +3924,7 @@
                               "justify": "start",
                               "children": [
                                 {
-                                  "id": "09ded5e4-9e2d-481b-8fe2-c5ca709fc2d8",
+                                  "id": "7ab049a9-d5c7-444d-a8cb-de2cf04a1fcd",
                                   "name": "Usage fill",
                                   "hidden": false,
                                   "locked": false,
@@ -3951,13 +3951,13 @@
                               ]
                             },
                             {
-                              "id": "67c097ee-2fa2-4ba7-be5d-b076262c45c5",
+                              "id": "faba319b-eb22-4449-ac60-a1c4817a9860",
                               "name": "Renewal",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 654,
+                              "w": 653,
                               "h": 18,
                               "width": "fill",
                               "height": "fit",
@@ -3974,13 +3974,13 @@
                           ]
                         },
                         {
-                          "id": "0bdeea49-fbd7-4178-bee3-8d27756c0bfe",
+                          "id": "61887b8d-49b6-4afd-8921-5a0c8a74eb16",
                           "name": "Billing actions",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 654,
+                          "w": 653,
                           "h": 36,
                           "width": "fill",
                           "height": "fit",
@@ -3998,7 +3998,7 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "79cbd09e-4fa1-407d-a534-54fca85dbdd3",
+                              "id": "54a6f3b6-1ba9-41ba-8341-5860509310bc",
                               "name": "Button / Change plan",
                               "hidden": false,
                               "locked": false,
@@ -4027,7 +4027,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "e72bcb48-1f4e-414b-bf6a-fc883250bbf9",
+                                  "id": "0c349899-32ee-4413-94c9-88bc5efe80e6",
                                   "name": "Label",
                                   "hidden": false,
                                   "locked": false,
@@ -4050,7 +4050,7 @@
                               ]
                             },
                             {
-                              "id": "e8470272-179d-4bb0-9f55-937b69e6d571",
+                              "id": "227fc343-506c-4562-aff1-0a6972fdf1b1",
                               "name": "Button / Invoices",
                               "hidden": false,
                               "locked": false,
@@ -4079,7 +4079,7 @@
                               "justify": "center",
                               "children": [
                                 {
-                                  "id": "9af749d3-4f4b-4c50-b346-edb6f78d66f1",
+                                  "id": "9a6b315a-fe23-4281-bf6f-222845fe1b7c",
                                   "name": "Label",
                                   "hidden": false,
                                   "locked": false,
@@ -4108,13 +4108,13 @@
                   ]
                 },
                 {
-                  "id": "9c18fed8-4ea2-4b5c-aae4-582c507def28",
+                  "id": "577d59bc-6334-466a-836b-41cde23ca090",
                   "name": "Section / Danger zone",
                   "hidden": false,
                   "locked": false,
                   "x": 0,
                   "y": 0,
-                  "w": 1032,
+                  "w": 1031,
                   "h": 115,
                   "width": "fill",
                   "height": "fit",
@@ -4132,7 +4132,7 @@
                   "justify": "start",
                   "children": [
                     {
-                      "id": "a0b2a3b3-9395-461f-911e-1ea9c27d3521",
+                      "id": "ef731f0e-78e1-4d26-a431-a791d68d5da0",
                       "name": "Section intro",
                       "hidden": false,
                       "locked": false,
@@ -4156,7 +4156,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "05e2e276-4efe-42d5-acfb-29413dd6a487",
+                          "id": "af96c32c-6bc1-488e-96f3-4b87d829d35c",
                           "name": "Section title",
                           "hidden": false,
                           "locked": false,
@@ -4177,7 +4177,7 @@
                           "align": "left"
                         },
                         {
-                          "id": "4c0315c0-7b0f-4141-bc7f-5707b8da2be4",
+                          "id": "d88556dc-c030-43e6-921a-da98fa67807d",
                           "name": "Section description",
                           "hidden": false,
                           "locked": false,
@@ -4200,13 +4200,13 @@
                       ]
                     },
                     {
-                      "id": "170d6e45-944a-405a-9b88-e8110fc0fbc4",
+                      "id": "a38b8bc8-e859-4b57-b1b2-57f24467b9cc",
                       "name": "Danger card",
                       "hidden": false,
                       "locked": false,
                       "x": 0,
                       "y": 0,
-                      "w": 704,
+                      "w": 703,
                       "h": 115,
                       "width": "fill",
                       "height": "fit",
@@ -4224,7 +4224,7 @@
                       "justify": "start",
                       "children": [
                         {
-                          "id": "d5031b04-5bd9-4dc6-82bb-1c10adaa479d",
+                          "id": "2651d921-d898-4e57-8972-95ee03580b48",
                           "name": "Warning icon",
                           "hidden": false,
                           "locked": false,
@@ -4241,13 +4241,13 @@
                           "strokeWidth": 2
                         },
                         {
-                          "id": "7b87d899-b01d-4146-ab96-721617150ac1",
+                          "id": "49350402-13dd-4be7-885b-e825836e2a16",
                           "name": "Danger text",
                           "hidden": false,
                           "locked": false,
                           "x": 0,
                           "y": 0,
-                          "w": 433,
+                          "w": 432,
                           "h": 65,
                           "width": "fill",
                           "height": "fit",
@@ -4265,13 +4265,13 @@
                           "justify": "start",
                           "children": [
                             {
-                              "id": "0bee7f11-198c-4060-b94f-8f47500cb138",
+                              "id": "7aaac305-9a1f-4661-81b4-ab0ca98e08ec",
                               "name": "Danger title",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 433,
+                              "w": 432,
                               "h": 21,
                               "width": "fill",
                               "height": "fit",
@@ -4286,13 +4286,13 @@
                               "align": "left"
                             },
                             {
-                              "id": "e06af404-31af-4deb-afd1-43feb72501a6",
+                              "id": "3bc0e864-6dce-432b-80e2-21e71c75f3c4",
                               "name": "Danger description",
                               "hidden": false,
                               "locked": false,
                               "x": 0,
                               "y": 0,
-                              "w": 433,
+                              "w": 432,
                               "h": 42,
                               "width": "fill",
                               "height": "fit",
@@ -4309,7 +4309,7 @@
                           ]
                         },
                         {
-                          "id": "b483adc3-981c-4bd1-acda-f867c2851f1c",
+                          "id": "e45d35fc-7695-4742-819a-f2b6ae1b6270",
                           "name": "Button / Delete workspace",
                           "hidden": false,
                           "locked": false,
@@ -4338,7 +4338,7 @@
                           "justify": "center",
                           "children": [
                             {
-                              "id": "64b1859f-e389-440a-b27f-322335de7302",
+                              "id": "c6423de4-8231-4d60-9599-d2a915e2b16f",
                               "name": "Label",
                               "hidden": false,
                               "locked": false,
