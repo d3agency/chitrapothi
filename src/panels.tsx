@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlock } from 'lucide-react'
-import { fitWeight, fontFamilies, fontInfo, weightPresets, type FontFamily } from './fonts'
+import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
+import { shortcutHint } from './text-shortcuts'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
 import { decorationLines, decorationStyles, layerName, textTransforms, type Layer } from './model'
 import type { Session, Snapshot } from './session'
@@ -107,8 +108,8 @@ export function Tree({ session, plane, zoom, menu }: PanelProps & { menu: (id: s
 
 const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
-function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1, auto }: {
-  label: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number
+function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1, auto, title }: {
+  label: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number; title?: string
   auto?: { from: number; clear: () => void; label?: string }
 }) {
   const live = useContext(Live)
@@ -147,7 +148,7 @@ function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1
     target.addEventListener('pointerup', up)
     target.addEventListener('pointercancel', up)
   }
-  return <label className="value" onClick={e => {
+  return <label className="value" title={title} onClick={e => {
     if (scrubbed.current) e.preventDefault()
     scrubbed.current = false
   }}><span className="scrub" onPointerDown={scrub}>{label}</span>
@@ -180,10 +181,10 @@ function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1
   </label>
 }
 
-function Choice<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; options: T[]; onChange: (value: T) => void
+function Choice<T extends string>({ label, value, options, onChange, title }: {
+  label: string; value: T; options: T[]; onChange: (value: T) => void; title?: string
 }) {
-  return <label className="choice">{label}
+  return <label className="choice" title={title}>{label}
     <select aria-label={label} value={value} onChange={e => {
       const value = options.find(option => option === e.target.value)
       if (value) onChange(value)
@@ -226,11 +227,83 @@ function Color({ label, color, change }: { label: string; color: string; change:
 }
 
 type TextLayer = Extract<Layer, { kind: 'text' }>
+const categories = [['sans', 'Sans serif'], ['serif', 'Serif'], ['display', 'Display'], ['mono', 'Monospace']] as const
+
+function FontPicker({ font, choose, cancel }: { font: FontFamily; choose: (font: FontFamily, preview: boolean) => void; cancel: () => void }) {
+  const [open, setOpen] = useState<FontFamily>()
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState<FontFamily>()
+  const root = useRef<HTMLDivElement>(null)
+  const search = query.trim().toLowerCase()
+  const groups = categories.map(([category, title]) => ({
+    title, fonts: fontLibrary.filter(item => item.category === category &&
+      (!search || item.family.toLowerCase().includes(search) || title.toLowerCase().includes(search))).map(item => item.family),
+  })).filter(group => group.fonts.length)
+  const shown = groups.flatMap(group => group.fonts)
+  const close = (revert: boolean) => {
+    if (revert) cancel()
+    setOpen(undefined)
+    setQuery('')
+    setActive(undefined)
+  }
+  const preview = (family: FontFamily) => {
+    setActive(family)
+    choose(family, true)
+  }
+  useEffect(() => {
+    root.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [active])
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) close(true)
+    }
+    window.addEventListener('pointerdown', outside, true)
+    return () => window.removeEventListener('pointerdown', outside, true)
+  })
+  return <div className="font-picker" ref={root}>
+    <div className="choice">Font
+      <button aria-label="Font" aria-haspopup="listbox" aria-expanded={!!open} style={{ fontFamily: fontStack(font) }}
+        onClick={() => open ? close(true) : setOpen(font)}>{font}<ChevronDown/></button>
+    </div>
+    {open && <div className="font-menu">
+      <input type="search" aria-label="Search fonts" placeholder="Search fonts" autoFocus value={query}
+        onChange={e => setQuery(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            const at = active ? shown.indexOf(active) : -1
+            const next = shown[(at + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length] ?? shown[0]
+            if (next) preview(next)
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            const pick = active ?? shown[0]
+            if (pick) choose(pick, false)
+            close(false)
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            close(true)
+          }
+        }}/>
+      <div role="listbox" aria-label="Fonts" onPointerLeave={() => { if (active) { cancel(); setActive(undefined) } }}>
+        {groups.map(group => <div role="group" aria-label={group.title} key={group.title}>
+          <div className="font-group">{group.title}</div>
+          {group.fonts.map(family => <div role="option" key={family} aria-selected={family === active} data-current={family === open || undefined}
+            style={{ fontFamily: fontStack(family) }}
+            onPointerEnter={() => preview(family)}
+            onPointerDown={e => e.preventDefault()}
+            onClick={() => { choose(family, false); close(false) }}>{family}</div>)}
+        </div>)}
+        {!shown.length && <div className="font-empty">No fonts match</div>}
+      </div>
+    </div>}
+  </div>
+}
 
 function WeightName({ font, weight, onChange }: { font: FontFamily; weight: number; onChange: (weight: number) => void }) {
   const presets = weightPresets(font)
   const named = presets.some(([value]) => value === weight)
-  return <label className="choice">Weight name
+  return <label className="choice" title={`Bold ${shortcutHint('Bold')}`}>Weight name
     <select aria-label="Weight name" value={named ? String(weight) : 'custom'} onChange={e => onChange(Number(e.target.value))}>
       {!named && <option value="custom" disabled>Custom {weight}</option>}
       {presets.map(([value, name]) => <option key={value} value={value}>{name} {value}</option>)}
@@ -248,10 +321,10 @@ function TextStyle({ layer, patch }: { layer: TextLayer; patch: (changes: Partia
   const slants = fontInfo(layer.font).italic
   return <>
     <div className="tools decoration">
-      <button title={slants ? 'Italic' : `${layer.font} has no italic`} aria-pressed={!!layer.italic}
+      <button title={slants ? `Italic (${shortcutHint('Italic')})` : `${layer.font} has no italic`} aria-pressed={!!layer.italic}
         disabled={!slants && !layer.italic} onClick={() => patch({ italic: !layer.italic })}><Italic/></button>
       {lines.map(([line, title, Icon]) =>
-        <button key={line} title={title} aria-pressed={on.has(line)} onClick={() => toggle(line)}><Icon/></button>)}
+        <button key={line} title={`${title} (${shortcutHint(title)})`} aria-pressed={on.has(line)} onClick={() => toggle(line)}><Icon/></button>)}
     </div>
     <div className="pair">
       <Choice label="Case" value={layer.textTransform ?? 'none'} options={[...textTransforms]}
@@ -408,20 +481,26 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
               }}/>
-            <Choice label="Font" value={layer.font} options={fontFamilies} onChange={font => session.modify(item => {
-              if (item.kind !== 'text') return
-              item.font = font
-              item.weight = fitWeight(font, item.weight)
-            }, pending.current)}/>
+            <FontPicker font={layer.font} cancel={() => live.cancel()} choose={(font, keep) => {
+              live.begin()
+              session.modify(item => {
+                if (item.kind !== 'text') return
+                item.font = font
+                item.weight = fitWeight(font, item.weight)
+              }, pending.current)
+              if (!keep) live.end()
+            }}/>
             <div className="pair">
-              <Value label="Size" value={layer.fontSize} min={1} max={1000} onChange={fontSize => patch({ fontSize })}/>
+              <Value label="Size" value={layer.fontSize} min={1} max={1000} onChange={fontSize => patch({ fontSize })}
+                title={shortcutHint('Larger', 'Smaller')}/>
               <Value label="Weight" value={layer.weight} min={fontInfo(layer.font).weights[0]} max={fontInfo(layer.font).weights[1]}
                 step={50} onChange={weight => patch({ weight })}/>
             </div>
             <WeightName font={layer.font} weight={layer.weight} onChange={weight => patch({ weight })}/>
             <Value label="Line height" value={layer.lineHeight} min={.5} max={5} step={.05} onChange={lineHeight => patch({ lineHeight })}/>
             <Value label="Tracking" value={layer.letterSpacing ?? 0} min={-100} max={100} step={.1} onChange={letterSpacing => patch({ letterSpacing })}/>
-            <Choice label="Align" value={layer.align} options={['left', 'center', 'right']} onChange={align => patch({ align })}/>
+            <Choice label="Align" value={layer.align} options={['left', 'center', 'right']} onChange={align => patch({ align })}
+              title={shortcutHint('Align left', 'Align center', 'Align right')}/>
             <Color label="Color" color={layer.color} change={color => patch({ color })}/>
             <TextStyle layer={layer} patch={patch}/>
           </section>}
