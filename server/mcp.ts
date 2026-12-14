@@ -9,7 +9,7 @@ import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { fontLibrary } from '../src/fonts.ts'
-import { fileBase, indexDesign, layerName, newFrame, parseDesign, sampleDesign, type Design, type Entry, type Layer } from '../src/model.ts'
+import { fileBase, indexDesign, layerName, uniqueNames, newFrame, parseDesign, sampleDesign, type Design, type Entry, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { encodeDesign, type fileApi } from './files.ts'
 import { importHtml } from './html.ts'
@@ -110,18 +110,15 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
   async function exportLayers(fileId: string, nodeIds: string[], format: 'zip' | 'png' | 'html', scale = 1): Promise<CallToolResult> {
     const file = load(fileId)
     const index = indexDesign(file.document)
-    const taken = new Set<string>()
-    const targets = [...new Set(nodeIds)].map(nodeId => {
+    const items = [...new Set(nodeIds)].map(nodeId => {
       const item = index.get(nodeId)
       if (!item) throw new Error('Layer not found. Read get_tree for current IDs.')
-      const name = layerName(item.layer).slice(0, 150)
-      const base = fileBase(name)
-      let unique = base
-      for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${base} ${n}`
-      taken.add(unique.toLowerCase())
-      const suffix = format === 'png' ? (scale === 2 ? '@2x.png' : '.png') : `.${format}`
-      return { layer: artboard(file.document, item), nodeId, name, file: unique + suffix }
+      return { nodeId, item, name: layerName(item.layer).slice(0, 150) }
     })
+    const suffix = format === 'png' ? (scale === 2 ? '@2x.png' : '.png') : `.${format}`
+    const bases = uniqueNames(items.map(({ name }) => fileBase(name)))
+    const targets = items.map(({ nodeId, item, name }, i) =>
+      ({ layer: artboard(file.document, item), nodeId, name, file: `${bases[i]}${suffix}` }))
     const rendered = await renderFrame({
       targets, format: format === 'png' && scale === 2 ? 'png2x' : format, distDir, asset: readAsset,
     })

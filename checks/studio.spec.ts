@@ -424,6 +424,58 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
   expect(remote).toEqual([])
 })
 
+test('export several layers or all artboards as one ZIP with de-duplicated names', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.keyboard.press('Meta+d')
+  await page.keyboard.press('Meta+d')
+  const rows = page.locator('.tree-content > div > .layer-row .layer-name')
+  await expect(rows).toHaveText(['Pricing card', 'Pricing card copy', 'Pricing card copy copy'])
+  for (const index of [1, 2]) {
+    await rows.nth(index).dblclick()
+    await page.locator('.tree input').fill('Pricing card')
+    await page.locator('.tree input').press('Enter')
+  }
+  await expect(rows).toHaveText(['Pricing card', 'Pricing card', 'Pricing card'])
+  await rows.nth(0).click()
+  await rows.nth(1).click({ modifiers: ['Shift'] })
+  await rows.nth(2).click({ modifiers: ['Shift'] })
+  const menu = page.locator('.download-menu')
+  async function save(label: string) {
+    const download = page.waitForEvent('download')
+    await menu.getByRole('button', { name: label }).click()
+    const file = await download
+    await expect(menu).toHaveCount(0)
+    const path = info.outputPath(file.suggestedFilename())
+    await file.saveAs(path)
+    return { name: file.suggestedFilename(), files: unzipSync(await readFile(path)) }
+  }
+
+  await rows.nth(1).click({ button: 'right' })
+  await expect(menu.locator('strong')).toHaveText('3 layers')
+  await expect(page.locator('.tree .chosen')).toHaveCount(3)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Export 3 layers', exact: true }).click()
+  await expect(menu.getByRole('button', { name: 'PNG 2×' })).toContainText('ZIP of 3')
+  const pngs = await save('PNG 2×')
+  expect(pngs.name).toBe('Pricing card 3 layers PNG 2x.zip')
+  expect(Object.keys(pngs.files).sort()).toEqual(['Pricing card 2@2x.png', 'Pricing card 3@2x.png', 'Pricing card@2x.png'])
+  for (const png of Object.values(pngs.files)) expect((await sharp(png).metadata()).width).toBe(840)
+
+  await rows.nth(0).click()
+  await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+  await expect(menu.locator('strong')).toHaveText('Pricing card')
+  await menu.getByLabel('All artboards in this file').check()
+  await expect(menu.locator('strong')).toHaveText('All artboards (3)')
+  const bundle = await save('HTML + CSS')
+  expect(bundle.name).toBe('Pricing card 3 layers HTML.zip')
+  const pages = Object.keys(bundle.files).filter(path => path.endsWith('index.html')).sort()
+  expect(pages).toEqual(['Pricing card 2/index.html', 'Pricing card 3/index.html', 'Pricing card/index.html'])
+  for (const path of pages) {
+    expect(new TextDecoder().decode(bundle.files[path])).toContain('Studio Pro')
+    expect(bundle.files[path.replace('index.html', 'fonts/fonts.css')]).toBeDefined()
+  }
+})
+
 test('inspector fields preview while typing and scrubbing, and undo as one step', async ({ studio: page }) => {
   await open(page, true)
   const card = page.locator('.plane > div')

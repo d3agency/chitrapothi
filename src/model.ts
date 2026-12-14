@@ -133,6 +133,16 @@ export function layerName(layer: Layer) {
   return layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name
 }
 
+export function uniqueNames(names: string[]) {
+  const taken = new Set<string>()
+  return names.map(name => {
+    let unique = name
+    for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${name} ${n}`
+    taken.add(unique.toLowerCase())
+    return unique
+  })
+}
+
 export function fileBase(name: string) {
   return name.slice(0, 100).replace(/[^\p{L}\p{N}\p{M} _.-]/gu, '-').trim().replace(/^[.\s-]+|[.\s-]+$/g, '') || 'Layer'
 }
