@@ -13,7 +13,7 @@ import { closeRenderer, renderFrame } from './render.ts'
 after(closeRenderer)
 
 const guide = designGuide('Instructions', true)
-const groups: Record<string, string[]> = { all: ['frame', 'rect', 'text', 'image', 'icon'], frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
+const groups: Record<string, string[]> = { all: ['frame', 'rect', 'text', 'image', 'icon'], surfaces: ['frame', 'rect', 'image'], frameAndRect: ['frame', 'rect'], textAndIcon: ['text', 'icon'], frame: ['frame'], text: ['text'], image: ['image'], icon: ['icon'] }
 
 test('the guide documents every field of every layer kind, generated from the model', () => {
   for (const [kind, schema] of Object.entries({ frame, rect, text, image, icon })) {

@@ -2,7 +2,7 @@ import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
 import { iconName } from '../src/icons.ts'
 import { describeCharacters, uncoveredCharacters } from './coverage.ts'
-import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, runKeys, sideKeys, textTransforms, newFrame, newIcon, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, objectPositions, runKeys, sideKeys, textTransforms, newFrame, newIcon, newImage, newRect, newText, type Frame, type Layer, type ObjectPosition } from '../src/model.ts'
 import { setRuns, type Run } from '../src/rich-text.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
@@ -53,7 +53,7 @@ const propertyHints: [RegExp, string][] = [
   [/^overflow(-x|-y)?$/, 'Frames always clip their children. Remove the property.'],
   [/^(transform|rotate|scale|translate|transform-origin)$/, 'Transforms are not supported. Lay out with flex, or use x and y in a free-layout frame.'],
   [/^(filter|backdrop-filter|mix-blend-mode)$/, 'Filters and blend modes are not supported. Use a solid fill, gradient, shadow or opacity.'],
-  [/^(aspect-ratio|object-position)$/, 'Set width and height in px and use object-fit cover or contain.'],
+  [/^aspect-ratio$/, 'Set width and height in px and use object-fit cover or contain.'],
   [/^font$/, 'Use font-family, font-size, font-weight and line-height longhands.'],
   [/^(text-shadow|text-indent|word-spacing|text-align-last)$/, 'Not supported for text. Remove it.'],
 ]
@@ -99,6 +99,7 @@ const valueHints: Record<string, string> = {
   overflow: 'Frames always clip their children. Remove it.',
   margin: 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.',
   'object-fit': 'Use cover or contain.',
+  'object-position': 'Use keywords such as top, center or bottom right, or 0%, 50% and 100% on each axis.',
   'text-decoration': 'Use underline and/or line-through, with an optional solid, double, dotted, dashed or wavy style, color and px thickness.',
   'text-decoration-line': 'Use none, underline or line-through.',
   'text-decoration-style': 'Use solid, double, dotted, dashed or wavy.',
@@ -261,6 +262,24 @@ function values<T>(value: string, max: number, parse: (part: string) => T | unde
   if (!parts.length || parts.length > max || parts.includes(undefined)) return
   const [first, second = first, third = first, fourth = second] = parts as T[]
   return max === 4 ? [first!, second!, third!, fourth!] : parts as T[]
+}
+
+const positive = (value: number | Record<string, number>) => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0)
+
+function focus(value: string): ObjectPosition | undefined {
+  const parts = value.split(/\s+/)
+  if (parts.length > 2) return
+  let x = 'center', y = 'center'
+  for (const [i, part] of parts.entries()) {
+    const percent = ({ '0': 0, '0%': 0, '50%': 1, '100%': 2 } as Record<string, number>)[part]
+    if (part === 'left' || part === 'right') x = part
+    else if (part === 'top' || part === 'bottom') y = part
+    else if (percent !== undefined && i === 0) x = ['left', 'center', 'right'][percent]!
+    else if (percent !== undefined) y = ['top', 'center', 'bottom'][percent]!
+    else if (part !== 'center') return
+  }
+  const spot = x === 'center' ? y : y === 'center' ? x : `${y}-${x}`
+  return objectPositions.find(item => item === spot)
 }
 
 const uniform = <T,>(items: T[] | undefined) => items?.every(item => item === items[0]) ? items[0] : undefined
@@ -481,6 +500,8 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     }
     image = newImage(src)
     image.fit = read('object-fit', v => v === 'cover' || v === 'contain' ? v : undefined) ?? image.fit
+    const spot = read('object-position', focus)
+    if (spot && spot !== 'center') image.objectPosition = spot
     frame.w = image.w
     frame.h = image.h
     frame.width = frame.height = 'fixed'
@@ -746,7 +767,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       const rich = children.length > 1 && children.every(child => typeof child === 'string' || runnable(child))
       const context = styles(item, parent, inlineRow && !rich, warn)
       const { frame, image, name, flex } = context
-      const boxed = !frame.transparent || [frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0))
+      const boxed = !frame.transparent || [frame.radius, frame.stroke, frame.padding].some(positive)
       const [first] = children
       let layer: Layer
       if (tag === 'hr') {
@@ -760,8 +781,10 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
             frame.h = 1
           }
         }
-      } else if (image && !boxed) {
+      } else if (image && frame.transparent && !positive(frame.padding)) {
         layer = image
+        if (positive(frame.radius)) image.radius = frame.radius
+        if (positive(frame.stroke)) Object.assign(image, { stroke: frame.stroke, border: frame.border }, frame.borderStyle && { borderStyle: frame.borderStyle })
       } else if (textTag && !boxed && !flex && children.length === 1 && typeof first === 'string') {
         layer = textLayer(first.replace(/^ +| +$/g, ''), context, warn)
       } else if (rich && !flex && !image) {

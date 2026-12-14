@@ -15,9 +15,11 @@ export const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize'] a
 export const borderStyles = ['solid', 'dashed'] as const
 export const sideKeys = ['top', 'right', 'bottom', 'left'] as const
 export const cornerKeys = ['tl', 'tr', 'br', 'bl'] as const
+export const objectPositions = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'] as const
 const sides = z.object({ top: spacing, right: spacing, bottom: spacing, left: spacing })
 const corners = z.object({ tl: spacing, tr: spacing, br: spacing, bl: spacing })
 export type Sides = z.infer<typeof sides>
+export type ObjectPosition = typeof objectPositions[number]
 export type Corners = z.infer<typeof corners>
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
@@ -56,7 +58,9 @@ const text = box.extend({
 })
 const image = box.extend({
   kind: z.literal('image'), asset: z.union([z.literal('sunset'), z.string().regex(/^[0-9a-f]{64}$/)]),
-  fit: z.enum(['cover', 'contain']),
+  fit: z.enum(['cover', 'contain']), objectPosition: z.enum(objectPositions).optional(),
+  radius: z.union([spacing, corners]).optional(), stroke: z.union([spacing, sides]).optional(),
+  border: color.optional(), borderStyle: z.enum(borderStyles).optional(),
 })
 
 const icon = box.extend({

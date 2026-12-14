@@ -277,3 +277,7 @@ body { margin: 0; }
 .studio .icon-results button:hover, .studio .icon-results button[aria-selected="true"] { background: var(--soft); }
 .studio .icon-results button[aria-selected="true"] { color: var(--blue); }
 .studio .icon-empty { grid-column: 1 / -1; font-size: 12px; color: var(--muted); padding: 6px 2px; }
+.studio .focus { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; border-radius: 7px; background: var(--soft); font-size: 12px; color: var(--muted); }
+.studio .focus-grid { display: grid; grid-template-columns: repeat(3, 14px); gap: 4px; }
+.studio .focus-grid button { width: 14px; height: 14px; padding: 0; border: 1px solid #c9cad3; border-radius: 3px; background: white; }
+.studio .focus-grid button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); }

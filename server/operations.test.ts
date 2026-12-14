@@ -243,6 +243,20 @@ test('italic, textTransform and maxLines build, update and clear', () => {
   }
 })
 
+test('image radius, borders and objectPosition build, update and clear', () => {
+  const [photo] = buildLayers([{ kind: 'image', asset: 'sunset', w: 48, h: 48, radius: 24, stroke: 2, border: '#ffffff', objectPosition: 'top' }])
+  assert(photo?.kind === 'image')
+  assert.partialDeepStrictEqual(photo, { radius: 24, stroke: 2, border: '#ffffff', objectPosition: 'top' })
+  const document: Design = { version: formatVersion, layers: [photo] }
+  const [updated] = edit(document, [{ op: 'update', id: photo.id, props: { radius: { tl: 8, tr: 8, br: 0, bl: 0 }, borderStyle: 'dashed', objectPosition: null } }]).document.layers
+  assert(updated?.kind === 'image')
+  assert.partialDeepStrictEqual(updated, { radius: { tl: 8, tr: 8, br: 0, bl: 0 }, borderStyle: 'dashed' })
+  assert.equal(updated.objectPosition, undefined)
+  for (const props of [{ objectPosition: 'middle' }, { radius: -1 }, { border: 'red' }, { stroke: { top: 1 } }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: photo.id, props }]))
+  }
+})
+
 test('weights clamp to the font range on insert, update and font changes, with warnings', () => {
   const warnings: OperationWarning[] = []
   const [layer] = buildLayers([{ kind: 'text', text: 'Serif', font: 'Lora', weight: 900 }], warnings)

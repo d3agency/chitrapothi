@@ -10,7 +10,7 @@ import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
 import { assetIds, exampleDocument } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
-import { formatVersion, newFrame, newText } from '../src/model'
+import { formatVersion, newFrame, newImage, newText } from '../src/model'
 
 const test = base.extend<{ studio: Page }>({
   studio: async ({ page }, use) => {
@@ -870,6 +870,93 @@ test('per-side padding, per-corner radius and per-side borders edit linked or sp
   await expect(offPlan).toHaveCSS('border-bottom-style', 'dashed')
   await expect(offButton).toHaveCSS('border-bottom-right-radius', '24px')
   expect(await local([...targets(offline), offPlan, offButton], await rect(exported))).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
+test('an image takes a radius, border and focal point from the inspector, renders round on canvas, and matches in the ZIP and PNG', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const avatar = { ...newImage('sunset'), name: 'Avatar', w: 96, h: 96 }
+  const banner = { ...newImage('sunset'), name: 'Banner', w: 240, h: 80 }
+  const sheet = { ...newFrame('Page'), layout: 'column' as const, w: 360, height: 'fit' as const, padding: 24, gap: 16, fill: '#ffffff', children: [avatar, banner] }
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Images', document }) })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator(':scope > div')).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const tree = page.locator('.tree')
+  const node = (root: Page | Locator, layer: { id: string }) => root.locator(`[data-id="${layer.id}"]`)
+  const corner = async (item: Locator) => {
+    const { data, info: size } = await sharp(await item.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const at = (x: number, y: number) => data.subarray((y * size.width + x) * 3, (y * size.width + x) * 3 + 3)
+    return { corner: [...at(1, 1)], center: [...at(size.width >> 1, size.height >> 1)] }
+  }
+  expect((await corner(node(plane, avatar))).corner).not.toEqual([255, 255, 255])
+
+  await tree.getByText('Avatar', { exact: true }).click()
+  await setNumber(page, 'Radius', 48)
+  await setNumber(page, 'Stroke', 3)
+  await page.getByLabel('Border style', { exact: true }).selectOption('dashed')
+  await expect(node(plane, avatar)).toHaveCSS('border-radius', '48px')
+  await expect(node(plane, avatar)).toHaveCSS('border-top-width', '3px')
+  await expect(node(plane, avatar)).toHaveCSS('border-top-style', 'dashed')
+  const round = await corner(node(plane, avatar))
+  expect(round.corner).toEqual([255, 255, 255])
+  expect(round.center).not.toEqual([255, 255, 255])
+
+  await tree.getByText('Banner', { exact: true }).click()
+  const center = page.getByRole('button', { name: 'Image position center', exact: true })
+  await expect(center).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Image position top left', exact: true }).click()
+  await expect(node(plane, banner)).toHaveCSS('object-position', '0% 0%')
+  await expect(center).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Meta+z')
+  await expect(node(plane, banner)).toHaveCSS('object-position', '50% 50%')
+  await page.getByRole('button', { name: 'Image position bottom right', exact: true }).click()
+  await expect(node(plane, banner)).toHaveCSS('object-position', '100% 100%')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const frame = await rect(plane.locator(':scope > div'))
+  const local = async (items: Locator[], at: { x: number; y: number }) => Promise.all(items.map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - at.x), y: Math.round(box.y - at.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  const onCanvas = await local([node(plane, avatar), node(plane, banner)], frame)
+  await tree.getByText('Page', { exact: true }).click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Page', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'page.png' : 'page.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  const exported = offline.locator('body > div')
+  const [offAvatar, offBanner] = await exported.locator('img').all()
+  await expect(offAvatar!).toHaveCSS('border-radius', '48px')
+  await expect(offAvatar!).toHaveCSS('border-top-style', 'dashed')
+  await expect(offBanner!).toHaveCSS('object-position', '100% 100%')
+  expect(await local([offAvatar!, offBanner!], await rect(exported))).toEqual(onCanvas)
+  expect((await corner(offAvatar!)).corner).toEqual([255, 255, 255])
   const reference = await exported.screenshot()
   const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
     sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
