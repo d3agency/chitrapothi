@@ -22,6 +22,7 @@ The app rejects requests that break these rules. Most deployment problems come f
 - **The container port stays on `127.0.0.1:3000`.** Only the tunnel or proxy on the same machine reaches it. `compose.yaml` already binds it this way.
 - **The owner sets the password through an SSH tunnel.** The app accepts the first password only from the machine itself. It refuses setup through the public hostname.
 - **Four paths must reach the app without challenges, login walls, or caching:** `/mcp`, `/oauth/register`, `/oauth/token`, and `/.well-known/*`. AI apps call them from their own servers. Do not put Cloudflare Access or another login in front of the hostname. The app has its own sign-in.
+- **Share links must reach the app without challenges or login walls:** `/share/*` and `/api/share/*`. Clients open them without an account, and the app checks the link itself. A Cloudflare challenge or Access policy on these paths breaks every link you send.
 - **Request bodies of up to 16 MiB must pass through.** Image uploads over MCP send up to 12 MiB of JSON.
 
 ## 1. Prepare the VPS
@@ -235,7 +236,7 @@ Without overrides, the server uses `HOST=127.0.0.1`, `PORT=3000`, and `DATA_DIR=
 
 ## Back up a running instance
 
-Use SQLite's backup API through the included command. Copying `chitra.sqlite` alone while the service runs can omit recent saves in the write-ahead log. The snapshot includes the password hash and private images but removes sessions, edit leases, and MCP connections.
+Use SQLite's backup API through the included command. Copying `chitra.sqlite` alone while the service runs can omit recent saves in the write-ahead log. The snapshot includes the password hash and private images but removes sessions, edit leases, and MCP connections. It keeps share links and comments, including the names and emails clients typed, and the SHA-256 digest of each link. Links keep working after a restore, because the snapshot holds only their digests and a link grants no owner access.
 
 Allow space for a temporary copy in the data volume. Store backups outside the project, on encrypted storage. Run this from the Compose project directory:
 

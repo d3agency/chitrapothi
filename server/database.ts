@@ -65,6 +65,35 @@ export function openDatabase(directory: string) {
       document TEXT NOT NULL,
       PRIMARY KEY (file_id, revision)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS shares (
+      id TEXT PRIMARY KEY,
+      file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+      digest TEXT NOT NULL UNIQUE,
+      label TEXT NOT NULL DEFAULT '',
+      commenting INTEGER NOT NULL DEFAULT 1,
+      created INTEGER NOT NULL,
+      opened INTEGER
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS shares_file ON shares(file_id);
+    CREATE TABLE IF NOT EXISTS comments (
+      id TEXT PRIMARY KEY,
+      file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+      thread TEXT REFERENCES comments(id) ON DELETE CASCADE,
+      share_id TEXT REFERENCES shares(id) ON DELETE SET NULL,
+      role TEXT NOT NULL CHECK (role IN ('owner', 'guest')),
+      author TEXT,
+      name TEXT NOT NULL,
+      email TEXT,
+      body TEXT NOT NULL,
+      layer TEXT,
+      fx REAL,
+      fy REAL,
+      x REAL,
+      y REAL,
+      resolved INTEGER,
+      created INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS comments_file ON comments(file_id, created);
     CREATE TRIGGER IF NOT EXISTS version_design AFTER UPDATE OF document ON files
     WHEN NEW.revision > OLD.revision
     BEGIN
