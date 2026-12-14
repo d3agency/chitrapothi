@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlock } from 'lucide-react'
-import { fontFamilies, fontInfo } from './fonts'
+import { fitWeight, fontFamilies, fontInfo, weightPresets, type FontFamily } from './fonts'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
 import { decorationLines, decorationStyles, layerName, textTransforms, type Layer } from './model'
 import type { Session, Snapshot } from './session'
@@ -226,6 +226,17 @@ function Color({ label, color, change }: { label: string; color: string; change:
 }
 
 type TextLayer = Extract<Layer, { kind: 'text' }>
+
+function WeightName({ font, weight, onChange }: { font: FontFamily; weight: number; onChange: (weight: number) => void }) {
+  const presets = weightPresets(font)
+  const named = presets.some(([value]) => value === weight)
+  return <label className="choice">Weight name
+    <select aria-label="Weight name" value={named ? String(weight) : 'custom'} onChange={e => onChange(Number(e.target.value))}>
+      {!named && <option value="custom" disabled>Custom {weight}</option>}
+      {presets.map(([value, name]) => <option key={value} value={value}>{name} {value}</option>)}
+    </select>
+  </label>
+}
 const lines = [['underline', 'Underline', Underline], ['line-through', 'Strikethrough', Strikethrough]] as const
 
 function TextStyle({ layer, patch }: { layer: TextLayer; patch: (changes: Partial<TextLayer>) => void }) {
@@ -397,11 +408,17 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
               }}/>
-            <Choice label="Font" value={layer.font} options={fontFamilies} onChange={font => patch({ font })}/>
+            <Choice label="Font" value={layer.font} options={fontFamilies} onChange={font => session.modify(item => {
+              if (item.kind !== 'text') return
+              item.font = font
+              item.weight = fitWeight(font, item.weight)
+            }, pending.current)}/>
             <div className="pair">
               <Value label="Size" value={layer.fontSize} min={1} max={1000} onChange={fontSize => patch({ fontSize })}/>
-              <Value label="Weight" value={layer.weight} min={100} max={900} step={50} onChange={weight => patch({ weight })}/>
+              <Value label="Weight" value={layer.weight} min={fontInfo(layer.font).weights[0]} max={fontInfo(layer.font).weights[1]}
+                step={50} onChange={weight => patch({ weight })}/>
             </div>
+            <WeightName font={layer.font} weight={layer.weight} onChange={weight => patch({ weight })}/>
             <Value label="Line height" value={layer.lineHeight} min={.5} max={5} step={.05} onChange={lineHeight => patch({ lineHeight })}/>
             <Value label="Tracking" value={layer.letterSpacing ?? 0} min={-100} max={100} step={.1} onChange={letterSpacing => patch({ letterSpacing })}/>
             <Choice label="Align" value={layer.align} options={['left', 'center', 'right']} onChange={align => patch({ align })}/>
