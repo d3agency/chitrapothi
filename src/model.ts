@@ -35,7 +35,7 @@ const surface = box.extend({
 })
 const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
-  align: z.enum(['start', 'center', 'end']), gap: spacing, padding: z.union([spacing, sides]),
+  align: z.enum(['start', 'center', 'end', 'baseline']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
 })
 const rect = surface.extend({ kind: z.literal('rect') })

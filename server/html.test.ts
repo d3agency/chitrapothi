@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { formatVersion, maxDepth, parseDesign, type Layer } from '../src/model.ts'
 import { importHtml } from './html.ts'
@@ -235,7 +237,11 @@ test('active content and untrusted resources are rejected', () => {
 })
 
 test('empty, deep and oversized fragments fail before producing a partial edit', () => {
-  assert.throws(() => importHtml(' <!-- empty --> '), /no supported content/)
+  assert.throws(() => importHtml(' <!-- empty --> '), /^Error: HTML contains no supported content\.$/)
+  assert.throws(() => importHtml('<svg width="16" height="16"><path d="M0 0h16v16z"/></svg>'),
+    /^Error: HTML contains no supported content\. svg: Skipped unsupported element <svg> and its content\. .*find_icons.*create_icon/)
+  assert.throws(() => importHtml('<svg data-icon="not-an-icon"></svg>'), /svg: Skipped unknown icon not-an-icon\. Use a Lucide name from find_icons/)
+  assert.deepEqual(importHtml('<svg class="lucide lucide-arrow-right" width="16" height="16"><path d="M5 12h14"/></svg>').layers.map(layer => layer.kind), ['icon'])
   assert.throws(() => importHtml('<div>'.repeat(maxDepth + 1)), /nested/)
   assert.throws(() => importHtml('x'.repeat(50001)), /text layer/)
   assert.throws(() => importHtml('<img src="sunset">'.repeat(1001)), /1000 elements/)
@@ -376,6 +382,95 @@ test('characters outside the bundled Latin subset warn with the font and the cha
   editable('<p>Café — “quoted” • 5×3 ½ €10 ↑</p>')
 })
 
+test('the production fixtures import with zero warnings', () => {
+  const dir = resolve(import.meta.dirname, 'fixtures/html')
+  const files = readdirSync(dir).filter(name => name.endsWith('.html'))
+  assert.equal(files.length, 10)
+  for (const file of files) assert.deepEqual(importHtml(readFileSync(resolve(dir, file), 'utf8')).warnings, [], file)
+})
+
+test('links, buttons and labels keep their semantic attributes and resets without warnings', () => {
+  const [nav] = editable(`<nav role="navigation" aria-label="Main" style="display:flex;margin:0;margin-top:0;margin-block:0 0">
+    <a href="/pricing" target="_blank" rel="noopener" title="Pricing" tabindex="0" style="margin:0">Pricing</a>
+    <button type="button" disabled aria-pressed="false">Save</button>
+    <label for="email">Email</label></nav>`)
+  assert.equal(nav?.name, 'Main')
+  const { warnings } = importHtml('<p data-x="1" style="margin-top:8px">Hi</p>')
+  assert.deepEqual(warnings.map(w => w.attribute ?? w.property), ['data-x', 'margin-top'])
+  assert.match(warnings[1]?.suggestion ?? '', /gap and padding/)
+})
+
+test('lists draw disc or decimal markers unless list-style is none', () => {
+  const [plain] = editable('<ul style="list-style:none;padding:0"><li>One</li></ul>')
+  assert(plain?.kind === 'frame' && plain.children[0]?.kind === 'frame')
+  assert.deepEqual(plain.children[0].children.map(child => child.kind === 'text' && child.text), ['One'])
+  const [bullets, steps] = editable('<ul><li>One</li><li>Two</li></ul><ol style="list-style-type:decimal"><li>First</li><li><span>Second</span> <b>step</b></li></ol>')
+  assert(bullets?.kind === 'frame' && steps?.kind === 'frame')
+  const marks = (list: Layer) => list.kind === 'frame' ? list.children.map(item => item.kind === 'frame' && item.layout === 'row' && item.align === 'baseline' && item.children[0]?.kind === 'text' && item.children[0].text) : []
+  assert.deepEqual(marks(bullets), ['\u2022', '\u2022'])
+  assert.deepEqual(marks(steps), ['1.', '2.'])
+  assert.equal(importHtml('<ul style="list-style:square"><li>A</li></ul>').warnings[0]?.suggestion, 'Use none, disc or decimal.')
+})
+
+test('inputs and textareas become frames with value or placeholder text', () => {
+  const [form] = editable(`<form style="display:flex;flex-direction:column;width:300px">
+    <input type="email" placeholder="you@example.com" style="padding:8px 12px;border:1px solid #cccccc;font-size:14px;line-height:20px">
+    <input type="password" value="hunter2" style="padding:8px">
+    <input style="padding:8px;line-height:20px;border:1px solid #cccccc">
+    <textarea rows="3" placeholder="Notes" style="padding:10px;font-size:14px;line-height:20px">
+</textarea></form>`)
+  assert(form?.kind === 'frame')
+  const [email, password, empty, notes] = form.children
+  assert(email?.kind === 'frame' && password?.kind === 'frame' && empty?.kind === 'frame' && notes?.kind === 'frame')
+  assert.partialDeepStrictEqual(email, { width: 'fill', height: 'fit', justify: 'center', children: [{ kind: 'text', name: 'Placeholder', text: 'you@example.com', color: '#757575', width: 'fill', maxLines: 1 }] })
+  assert.partialDeepStrictEqual(password.children, [{ kind: 'text', name: 'Value', text: '\u2022'.repeat(7) }])
+  assert.partialDeepStrictEqual(empty, { height: 'fixed', h: 38, children: [] })
+  assert.partialDeepStrictEqual(notes, { height: 'fixed', h: 80, justify: 'start', children: [{ kind: 'text', text: 'Notes' }] })
+  const { warnings } = importHtml('<p>Remember me</p><input type="checkbox">')
+  assert.equal(warnings[0]?.attribute, 'type')
+})
+
+test('tables become rows of cells that share the first row column widths', () => {
+  const [table] = editable(`<table style="width:600px;border-collapse:collapse;table-layout:fixed">
+    <thead><tr><th style="width:200px">Name</th><th>Total</th></tr></thead>
+    <tbody><tr><td style="vertical-align:top">Ada</td><td style="text-align:right">USD 10</td></tr></tbody></table>`)
+  assert(table?.kind === 'frame' && table.layout === 'column' && table.gap === 0)
+  const [head, body] = table.children
+  assert(head?.kind === 'frame' && body?.kind === 'frame')
+  const [headRow] = head.children
+  const [row] = body.children
+  assert(headRow?.kind === 'frame' && row?.kind === 'frame' && row.layout === 'row')
+  assert.partialDeepStrictEqual(headRow.children, [
+    { width: 'fixed', w: 200, height: 'fill', justify: 'center', children: [{ kind: 'text', weight: 700, align: 'center', width: 'fill' }] },
+    { width: 'fill', children: [{ kind: 'text', weight: 700 }] },
+  ])
+  assert.partialDeepStrictEqual(row.children, [
+    { width: 'fixed', w: 200, justify: 'start', children: [{ kind: 'text', weight: 400 }] },
+    { width: 'fill', justify: 'center', children: [{ kind: 'text', align: 'right', width: 'fill' }] },
+  ])
+  const spaced = editable('<table style="width:300px;table-layout:fixed;border-spacing:4px"><tr><td>A</td></tr></table>')[0]
+  assert.partialDeepStrictEqual(spaced, { gap: 4, padding: 4, children: [{ gap: 4 }] })
+  const auto = importHtml('<table style="width:300px"><tr><td>A</td><td colspan="2">B</td></tr></table>').warnings
+  assert.deepEqual(auto.map(w => w.attribute ?? w.property), ['colspan', 'table-layout'])
+})
+
+test('inline text of another size makes a baseline row that keeps boundary spaces and follows text-align', () => {
+  const [price, centered] = editable(`<p style="font-size:16px">USD 24<span style="font-size:14px"> / month</span></p>
+    <p style="text-align:center;width:300px">Have an account? <a href="https://example.com/login" style="font-weight:600">Sign in</a></p>`)
+  assert.partialDeepStrictEqual(price, { kind: 'frame', layout: 'row', align: 'baseline', children: [{ text: 'USD 24' }, { text: ' / month' }] })
+  assert.partialDeepStrictEqual(centered, { kind: 'text', align: 'center', width: 'fixed', text: 'Have an account? Sign in' })
+  const [centeredRow] = editable('<p style="text-align:center;width:300px">Have an account? <a style="font-size:18px">Sign in</a></p>')
+  assert.partialDeepStrictEqual(centeredRow, { kind: 'frame', justify: 'center', children: [{ text: 'Have an account? ' }, { text: 'Sign in' }] })
+  assert.partialDeepStrictEqual(editable('<div style="display:flex;align-items:baseline"><b>A</b><small>b</small></div>')[0], { align: 'baseline' })
+})
+
+test('a smaller inline element in a block keeps the parent line height, as the CSS strut does', () => {
+  const [item, row] = editable('<li style="list-style:none;font-size:16px;line-height:1.5"><a style="font-size:12px">Docs</a></li><div style="display:flex;font-size:16px"><a style="font-size:12px">Docs</a></div>')
+  assert(item?.kind === 'frame' && row?.kind === 'frame')
+  assert.partialDeepStrictEqual(item.children, [{ kind: 'text', fontSize: 12, lineHeight: 2 }])
+  assert.partialDeepStrictEqual(row.children, [{ kind: 'text', fontSize: 12, lineHeight: 1.3 }])
+})
+
 test('warnings are capped at 100 with a count of the rest', () => {
   const { warnings } = importHtml('<div class="x">a</div>'.repeat(150))
   assert.equal(warnings.length, 101)
@@ -419,9 +514,8 @@ test('a paragraph with inline u, a, strong, em and span imports as one wrapping 
 })
 
 test('range styles a run cannot hold, unsafe links and boxed inline children are reported or keep the row', () => {
-  const sized = importHtml('<p>Price <small>per month</small></p>')
-  assert.equal(sized.layers[0]?.kind, 'text')
-  assert.deepEqual(sized.warnings.map(warning => [warning.property, warning.element]), [['font-size', 'p > small']])
+  const [sized] = editable('<p>Price <small>per month</small></p>')
+  assert.partialDeepStrictEqual(sized, { kind: 'frame', layout: 'row', align: 'baseline', children: [{ kind: 'text', text: 'Price ', fontSize: 16 }, { kind: 'text', text: 'per month', fontSize: 12.8 }] })
   const unsafe = importHtml('<p>Go <a href="javascript:alert(1)">here</a></p>')
   const [link] = unsafe.layers
   assert(link?.kind === 'text')
