@@ -43,13 +43,10 @@ const cssHelp = 'See get_design_guide for the supported CSS.'
 const harmless = new Set(['cursor', 'transition', 'animation', 'outline', 'user-select', 'pointer-events', 'text-rendering', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'will-change', 'content',
   'appearance', '-webkit-appearance', 'box-sizing', 'flex-shrink', 'flex-basis', 'vertical-align', 'resize'])
 const propertyHints: [RegExp, string][] = [
-  [/^(min|max)-(width|height)$/, 'Min and max sizes are not supported. Use width:100% (fill) inside a fixed-width parent, or a fixed px size.'],
   [/^margin/, 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.'],
   [/^(top|left|right|bottom|inset)$/, 'Offsets are not supported in HTML import. Lay out with flex, or place the layer in a free-layout frame with batch_edit x and y.'],
   [/^position$/, 'Positioning is not supported in HTML import. Lay out with flex, or use a free-layout frame with batch_edit x and y.'],
   [/^z-index$/, 'Paint order follows layer order. Reorder with a batch_edit move.'],
-  [/^flex-wrap$/, 'Wrapping rows are not supported. Split the items into several rows.'],
-  [/^(row-gap|column-gap)$/, 'Use gap with one px value.'],
   [/^(grid|grid-.*|place-.*|align-self|align-content|justify-self|justify-items|order)$/, 'Use nested flex rows and columns with align-items and justify-content.'],
   [/^font-variant.*$/, 'Type the text in the case you want, or use text-transform.'],
   [/^(white-space|overflow-wrap|word-break|word-wrap|hyphens)$/, 'Text always wraps to its width. For one truncated line use white-space:nowrap with text-overflow:ellipsis; for more lines use -webkit-line-clamp.'],
@@ -82,7 +79,11 @@ const valueHints: Record<string, string> = {
   'letter-spacing': 'Use px between -100 and 100, or normal.',
   color: 'Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), transparent or a basic color name. CSS variables, color-mix() and other color spaces are not supported.',
   'text-align': 'Use left, center or right.',
-  gap: 'Use one px value between 0 and 2000.',
+  gap: 'Use one or two px values (row column) between 0 and 2000.',
+  'row-gap': 'Use one px value between 0 and 2000.',
+  'column-gap': 'Use one px value between 0 and 2000.',
+  'flex-wrap': 'Use wrap on rows, or nowrap. wrap-reverse and wrapping columns are not supported.',
+  ...Object.fromEntries(['min-width', 'max-width', 'min-height', 'max-height'].map(key => [key, 'Use px between 1 and 16000, or none. Percentages other than 100% are not supported.'])),
   padding: 'Use one to four px values (top right bottom left).',
   'padding-block': 'Use one or two px values.',
   'padding-inline': 'Use one or two px values.',
@@ -271,6 +272,9 @@ function values<T>(value: string, max: number, parse: (part: string) => T | unde
   const [first, second = first, third = first, fourth = second] = parts as T[]
   return max === 4 ? [first!, second!, third!, fourth!] : parts as T[]
 }
+
+const limits = ({ minW, maxW, minH, maxH }: Frame) =>
+  Object.fromEntries(Object.entries({ minW, maxW, minH, maxH }).filter(([, value]) => value !== undefined))
 
 const uniform = <T,>(items: T[] | undefined) => items?.every(item => item === items[0]) ? items[0] : undefined
 
@@ -466,7 +470,19 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   frame.opacity = read('opacity', v => numeric(v, 0, 1)) ?? 1
   const effect = read('box-shadow', shadow)
   if (effect) frame.shadow = effect
-  frame.gap = read('gap', pixels) ?? 0
+  const [rowGap = 0, columnGap = rowGap] = read('gap', v => values(v, 2, part => pixels(part))) ?? []
+  const lines = read('row-gap', v => pixels(v)) ?? rowGap
+  const across = read('column-gap', v => pixels(v)) ?? columnGap
+  frame.gap = frame.layout === 'row' ? across : lines
+  if (read('flex-wrap', v => v === 'nowrap' || v === 'wrap' && frame.layout === 'row' ? v : undefined) === 'wrap') {
+    frame.wrap = true
+    if (lines !== across) frame.rowGap = lines
+  }
+  const bound = (v: string) => ['none', 'auto', '0', '0px', '100%'].includes(v) ? { px: undefined } : (n => n === undefined ? undefined : { px: n })(pixels(v, 1, 16000))
+  for (const [key, field] of [['min-width', 'minW'], ['max-width', 'maxW'], ['min-height', 'minH'], ['max-height', 'maxH']] as const) {
+    const px = read(key, bound)?.px
+    if (px !== undefined) frame[field] = px
+  }
   const padding = { top: 0, right: 0, bottom: 0, left: 0 }
   const [top = 0, right = 0, bottom = 0, left = 0] = read('padding', v => values(v, 4, part => pixels(part))) ?? []
   Object.assign(padding, { top, right, bottom, left })
@@ -831,7 +847,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
         if (width === undefined) warn({ severity: 'dropped', attribute: 'stroke-width', value: vector.attrs.get('stroke-width'), message: 'Unsupported stroke-width; used 2.', suggestion: 'Use a number from 0.25 to 6, in the 24-unit icon box.' })
         layer.strokeWidth = width ?? 2
         layer.name = name || `${vector.name} icon`
-        Object.assign(layer, { width: frame.width, height: frame.height, w: frame.w, h: frame.h, hidden: frame.hidden, opacity: frame.opacity })
+        Object.assign(layer, { width: frame.width, height: frame.height, w: frame.w, h: frame.h, hidden: frame.hidden, opacity: frame.opacity }, limits(frame))
         if (frame.shadow) layer.shadow = frame.shadow
         site.layer = layer
         layers.push(layer)
@@ -907,6 +923,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       layer.hidden = frame.hidden
       layer.opacity = frame.opacity
       if (frame.shadow) layer.shadow = frame.shadow
+      Object.assign(layer, limits(frame))
       site.layer = layer
       layers.push(layer)
     }

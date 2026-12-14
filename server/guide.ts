@@ -25,6 +25,10 @@ export const fieldNotes: Record<FieldName, string> = {
   h: 'Height in px, used when height is fixed.',
   width: 'fixed uses w. fit hugs content (text and row/column frames). fill takes the remaining space in a row or column parent.',
   height: 'Same as width, vertically. Content frames and text should be fit.',
+  minW: 'Min width in px for fit and fill.',
+  maxW: 'Max width in px: 560 to 720 keeps fill text readable.',
+  minH: 'Min height in px.',
+  maxH: 'Max height in px.',
   opacity: 'Applies to the layer and its children. For a see-through fill, border or text alone, use #rrggbbaa.',
   shadow: 'One outer drop shadow, kept subtle: y 1 to 8, blur 2 to 24, opacity up to 0.12, multiplied by any alpha in color.',
   fill: 'Background color; #rrggbbaa adds alpha (#0f172a80 is 50% slate).',
@@ -37,6 +41,8 @@ export const fieldNotes: Record<FieldName, string> = {
   layout: 'free positions children by x/y. row and column use auto layout (flex): order, gap, padding, align and justify.',
   align: 'Frames: cross-axis alignment of children (start, center, end, or baseline to line up text of different sizes). Text: left, center or right.',
   justify: 'Main-axis distribution of children in row and column frames.',
+  wrap: 'Row frames: wrap children onto new lines (chips, tags).',
+  rowGap: 'Space between wrapped lines; omit to use gap.',
   gap: 'Space between children in px, from the 4/8 scale.',
   padding: 'Padding in px inside row and column frames.',
   children: 'Child layers, painted in order (later on top). Frames clip children.',
@@ -178,8 +184,8 @@ const html = {
   elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br', 'svg', 'input', 'textarea'] },
   attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, data-icon on svg (a find_icons name), href on a, placeholder, value.',
   richText: 'Inline tags in text become runs.',
-  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap; list-style, table-layout, border-spacing, margin:0.',
-  notSupported: 'Dotted, double and multi-color borders, elliptical radius, non-zero margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each warns with a suggestion.',
+  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, flex-wrap, row-gap and column-gap, width and height in px, 100% or auto, min- and max-width and height in px, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap; list-style, table-layout, border-spacing, margin:0.',
+  notSupported: 'Dotted, double and multi-color borders, elliptical radius, non-zero margins, absolute positioning, grid, transforms, filters and CSS variables. Each warns with a suggestion.',
 }
 
 export function designGuide(instructions: string, editable: boolean) {
