@@ -5,8 +5,8 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import sharp from 'sharp'
 import { assetIds, examples, exampleDocument } from '../src/examples.ts'
-import { fontPackage, type FontFamily } from '../src/fonts.ts'
 import { indexDesign, parseDesign } from '../src/model.ts'
+import { uncoveredCharacters } from './coverage.ts'
 import { exampleAsset, examplesDir, previewWidth } from './examples.ts'
 
 const files = readdirSync(examplesDir)
@@ -38,26 +38,11 @@ for (const { id, name, description } of examples) {
   })
 }
 
-function bundledRange(font: FontFamily) {
-  const css = readFileSync(resolve(import.meta.dirname, '../node_modules/@fontsource-variable', fontPackage(font), 'index.css'), 'utf8')
-  const block = css.split('@font-face').find(face => /-latin-wght-normal\.woff2/.test(face))
-  const range = block && /unicode-range:\s*([^;]+);/.exec(block)?.[1]
-  if (!range) throw new Error(`No Latin range for ${font}`)
-  return range.split(',').map(part => {
-    const [from = '', to = from] = part.trim().replace(/^U\+/i, '').split('-')
-    return [parseInt(from, 16), parseInt(to, 16)] as const
-  })
-}
-
 test('example text uses only characters its bundled font covers, so no platform fallback font draws it', () => {
-  const ranges = new Map<FontFamily, ReturnType<typeof bundledRange>>()
   for (const { id, document } of examples) {
     for (const { layer } of indexDesign(document).values()) {
       if (layer.kind !== 'text') continue
-      const range = ranges.get(layer.font) ?? bundledRange(layer.font)
-      ranges.set(layer.font, range)
-      const missing = [...layer.text].filter(char => char !== '\n' && !range.some(([from, to]) => char.codePointAt(0)! >= from && char.codePointAt(0)! <= to))
-      assert.deepEqual(missing, [], `${id}: "${layer.name}" uses characters ${layer.font} does not bundle`)
+      assert.deepEqual(uncoveredCharacters(layer.font, layer.text), [], `${id}: "${layer.name}" uses characters ${layer.font} does not bundle`)
     }
   }
 })
