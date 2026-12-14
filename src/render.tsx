@@ -2,6 +2,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import cover from './cover.svg?no-inline'
 import { exportFrame } from './export'
+import { installFonts, loadFaces } from './font-files'
 import { LayerView } from './layers'
 import type { Layer } from './model'
 import './studio.css'
@@ -14,7 +15,7 @@ async function renderLayer(layer: Layer, nodeId?: string) {
   const target = nodeId ? mount.querySelector(`[data-id="${nodeId}"]`) : mount.firstElementChild
   if (!(target instanceof HTMLElement)) throw new Error('Cannot render a hidden layer.')
   await Promise.all([
-    ...Array.from(document.fonts, font => font.load()),
+    loadFaces(target),
     ...Array.from(document.images, image => image.decode()),
   ])
   const frame = target
@@ -50,4 +51,5 @@ declare global {
   }
 }
 
+installFonts()
 window.renderLayer = renderLayer

@@ -1,4 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
+import { findFont, type FontFamily } from '../src/fonts.ts'
 import { maxDepth, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
@@ -15,6 +16,25 @@ const colors = new Map(Object.entries({
   gray: '#808080', grey: '#808080', yellow: '#ffff00', orange: '#ffa500', purple: '#800080',
   pink: '#ffc0cb', navy: '#000080', teal: '#008080', silver: '#c0c0c0', maroon: '#800000',
 }))
+
+const sans = 'Inter', serif = 'Source Serif 4', mono = 'JetBrains Mono'
+const substitutes = new Map<string, FontFamily>([
+  ...['sans-serif', 'system-ui', 'ui-sans-serif', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'roboto',
+    'helvetica', 'helvetica neue', 'arial', 'sf pro text', 'sf pro display'].map(key => [key, sans] as const),
+  ...['serif', 'ui-serif', 'georgia', 'times', 'times new roman'].map(key => [key, serif] as const),
+  ...['monospace', 'ui-monospace', 'sfmono-regular', 'sf mono', 'menlo', 'monaco', 'consolas', 'courier',
+    'courier new'].map(key => [key, mono] as const),
+])
+
+function fontFamily(value: string, warn: Warn) {
+  const names = value.split(',').map(name => name.trim().replace(/^['"]|['"]$/g, ''))
+  const bundled = names.map(findFont).find(Boolean)
+  if (bundled) return bundled
+  const name = names.find(name => substitutes.has(name))
+  const substitute = name === undefined ? undefined : substitutes.get(name)
+  if (substitute) warn(`Font ${name} is not bundled; using ${substitute}.`)
+  return substitute
+}
 
 function numeric(value: string, min: number, max: number) {
   if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(value)) return
@@ -148,13 +168,7 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
   font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 100, 900)) ?? font.weight
-  font.font = read('font-family', v => {
-    for (const family of v.split(',')) {
-      const key = family.trim().replace(/['"]/g, '')
-      if (key === 'lora' || key === 'serif') return 'Lora'
-      if (key === 'inter' || key === 'sans-serif' || key === 'system-ui') return 'Inter'
-    }
-  }) ?? font.font
+  font.font = read('font-family', v => fontFamily(v, warn)) ?? font.font
   font.lineHeight = read('line-height', v => {
     if (v === 'normal') return 1.3
     const divisor = v.endsWith('px') ? font.fontSize : v.endsWith('%') ? 100 : 1

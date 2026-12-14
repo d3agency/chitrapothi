@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { icons } from 'lucide-react'
 import sharp from 'sharp'
 import { z } from 'zod'
+import { fontLibrary } from '../src/fonts.ts'
 import { indexDesign, newFrame, parseDesign, sampleDesign, type Design, type Layer } from '../src/model.ts'
 import { validateAsset } from './assets.ts'
 import { encodeDesign, type fileApi } from './files.ts'
@@ -132,7 +133,9 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     common: 'kind, name, x, y, w, h, width and height (fixed, fit, fill), opacity (0..1), hidden, locked, shadow:{x,y,blur,spread,color,opacity}. Numbers in pixels except opacity, weight and lineHeight. Colors #rrggbb.',
     surfaces: 'frame and rect: fill, border, stroke, radius, transparent, gradient:{angle,from,to}. Set shadow/gradient to null in update to clear.',
     frame: 'layout: free, row or column; align: start, center or end; justify: start, center, end or space-between; padX, padY, gap, children: Layer[].',
-    text: 'text, font: Inter or Lora, weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through.',
+    text: 'text, font (one of fonts below, default Inter), weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through.',
+    fonts: fontLibrary.map(({ family, category, weights, italic }) => ({ family, category, weights: `${weights[0]}-${weights[1]}`, italic })),
+    fontNotes: 'Fonts are bundled and work offline. In HTML, font-family picks the first bundled family in the stack; system stacks (system-ui, Helvetica, Georgia, ui-monospace...) map to Inter, Source Serif 4 or JetBrains Mono with a warning. Use weights inside the family range.',
     image: 'asset: sunset or SHA256 from upload_image or create_icon. fit: contain or cover. Search the bundled icons with find_icons.',
     exampleLayers: [{ kind: 'frame', name: 'Mobile', w: 390, h: 844, layout: 'column', padX: 24, padY: 36, children: [{ kind: 'text', text: 'Hello', fontSize: 38, weight: 700 }] }],
     limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design. HTML accepts a static inline CSS subset and reports translation warnings.',
