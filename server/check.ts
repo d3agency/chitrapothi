@@ -1,5 +1,6 @@
 import { colorAlpha, indexDesign, sidesOf, type Entry, type Frame, type Layer, type Sides } from '../src/model.ts'
 import type { z } from 'zod'
+import { describeCharacters, uncoveredCharacters } from './coverage.ts'
 import type { operationsSchema } from './operations.ts'
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -8,7 +9,7 @@ export type Measured = { bounds: Record<string, Box>; content?: Record<string, C
 type Operation = z.infer<typeof operationsSchema>[number]
 type Props = Extract<Operation, { op: 'update' }>['props']
 export type Rule = 'text-overflow' | 'text-clipped' | 'clipped' | 'fixed-height-overflow' | 'zero-size' | 'hidden'
-  | 'low-contrast' | 'overlap' | 'fractional' | 'default-name'
+  | 'low-contrast' | 'missing-glyphs' | 'overlap' | 'fractional' | 'default-name'
 export type Finding = { rule: Rule; layerId: string; name: string; message: string; fix?: Operation }
 
 const tolerance = .5
@@ -100,6 +101,13 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
       }
       continue
     }
+    if (layer.kind === 'text') {
+      const missing = uncoveredCharacters(layer.font, layer.text)
+      const kept = layer.text.replace(/[^\n]/gu, char => missing.includes(char) ? '' : char).replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+|[ \t]+$/gm, '')
+      if (missing.length) report(entry, 'missing-glyphs', `${layer.font} does not bundle ${describeCharacters(missing)}, so each machine draws them with its own fallback font and the text changes width. Use an icon (create_icon) or a character the font covers.`,
+        kept.trim() ? update(layer.id, { text: kept }) : undefined)
+    }
+
     const b = box(layer.id)
     if (!b) continue
     const content = measured.content?.[layer.id]
