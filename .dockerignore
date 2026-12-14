@@ -11,6 +11,8 @@
 !public/**
 !server/
 !server/**
+!examples/
+!examples/**
 **/node_modules
 **/.env*
 **/*.sqlite*

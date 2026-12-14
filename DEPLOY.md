@@ -203,6 +203,10 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:3000/api/session
 ```
 
+If the build fails, `docker compose up` stops before it replaces the container, and the previous version keeps serving. Check that the update actually went live with `docker compose ps`: the container's creation time must be after the rebuild.
+
+The image is built from an allowlist. `.dockerignore` excludes everything, then lets in only the files the build needs, and the `Dockerfile` copies only listed folders into the final image. When a change adds a top-level folder that the build imports or the server reads at runtime, such as `examples/`, add it to both files in the same PR. CI builds the image on every push, so a missing entry fails the PR instead of the next deploy.
+
 The `designs` volume keeps files, images, the password, and AI app connections. Keep the directory name `/opt/chitrapothi`, because Compose names the volume after it. Never run `docker compose down -v`, which deletes the volume.
 
 ## Run locally
@@ -296,6 +300,8 @@ A backup on the same VPS does not survive losing the VPS. Copy snapshots elsewhe
 | Symptom | Cause and fix |
 | --- | --- |
 | `{"error":"Host not allowed."}` | `APP_ORIGIN` does not match the hostname, or the proxy rewrote `Host`. Fix `.env` and run `docker compose up -d`. In the tunnel, leave **HTTP Host Header** empty. |
+| Build fails with `Cannot find module '../<folder>/...'` | The folder is missing from the allowlist in `.dockerignore`. Add it there and copy it in the `Dockerfile` if the server reads it at runtime. The old container keeps serving until a build succeeds. |
+| Port 3000 is already in use on the VPS | Map another loopback port in a `compose.override.yaml` that stays on the server, with `ports: !override ["127.0.0.1:3010:3000"]`, and point the proxy at it. For the SSH tunnel, forward a port the app accepts to it, such as `-L 127.0.0.1:4173:127.0.0.1:3010`, and open `http://127.0.0.1:4173`. |
 | `{"error":"Origin not allowed."}` | The proxy removed or changed `Origin`, or the browser is using a different hostname than `APP_ORIGIN`. |
 | Public URL says **Set the password on localhost** | This is expected before step 4. Set the password through the SSH tunnel. |
 | Cloudflare error 502 or 1033 | The container or cloudflared is not running. Check `docker compose ps`, `docker compose logs app`, and `systemctl status cloudflared`. |
