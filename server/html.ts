@@ -65,7 +65,6 @@ const valueHints: Record<string, string> = {
   'border-collapse': 'Use collapse or separate.',
   'border-spacing': 'Use one px value.',
   'vertical-align': 'Use top, middle or bottom on table cells.',
-  ...Object.fromEntries(['top', 'right', 'bottom', 'left', 'block', 'inline'].map(side => [`margin-${side}`, 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.'])),
   display: 'Use display:flex (with flex-direction) or block. Grid, table and inline-grid are not supported; nest flex rows and columns.',
   'flex-direction': 'Use row or column. Reverse directions are not supported; reorder the elements.',
   'align-items': 'Use start, center, end or stretch.',
@@ -594,10 +593,9 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   frame.radius = compact(radius)
   read('box-sizing', v => v === 'border-box' ? v : undefined)
   read('overflow', v => v === 'hidden' ? v : undefined)
-  for (const key of ['margin', ...['top', 'right', 'bottom', 'left', 'block', 'inline'].map(side => `margin-${side}`)]) {
-    read(key, v => v.split(/\s+/).every(part => pixels(part) === 0) ? 0 : undefined)
-  }
+  read('margin', v => pixels(v) === 0 ? 0 : undefined)
   for (const [key, value] of style) {
+    if (/^margin-(?:top|right|bottom|left|block|inline)$/.test(key) && value.split(/\s+/).every(part => pixels(part) === 0)) continue
     const property = key.slice(0, 40)
     const quiet = harmless.has(key) || (key === 'position' && (value === 'relative' || value === 'static'))
     warn({ severity: quiet ? 'ignored' : 'dropped', property, value: value.slice(0, 80), message: `Ignored CSS property ${property}.`,
