@@ -15,6 +15,7 @@ import { z } from 'zod'
 import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
+import { assetIds, examples } from '../src/examples'
 import { formatVersion, indexDesign, newFrame, parseDesign } from '../src/model'
 
 const design = `<div layer-name="Report" style="width:640px;background:linear-gradient(120deg,#141f3b,#233560);padding:36px;display:flex;flex-direction:column;gap:16px;color:#ffffff;border-radius:20px">
@@ -235,6 +236,70 @@ test('connect over OAuth from the server URL, build and revise real layers, undo
     expect((await fetch(`${url}/mcp`, { method: 'POST', headers: { Authorization, 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(401)
     await expect(client.listTools()).rejects.toThrow(InvalidGrantError)
     expect(errors).toEqual([])
+  } finally {
+    await client.close()
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test('agents list every example, create a file from each one with its images, and copy a section into another file', async ({ page }) => {
+  test.setTimeout(40_000)
+  await using home = await mkdtempDisposable(join(tmpdir(), 'chitra-examples-'))
+  const server = createApp({ dataDir: home.path, distDir: resolve('dist') })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No server')
+  const url = `http://127.0.0.1:${address.port}`
+  let client = new Client({ name: 'unused', version: '1.0' })
+  try {
+    client = (await authorize(page, new URL('/mcp', url), 'edit', randomUUID())).client
+    const size = z.object({ id, name: z.string(), w: z.number(), h: z.number() })
+    const listed = z.array(z.object({ id: z.string(), name: z.string(), description: z.string(), artboards: z.array(size.extend({ sections: size.array() })) }))
+      .parse(await read(client, 'list_examples'))
+    expect(listed.map(({ id, name, artboards }) => ({ id, name, artboards: artboards.map(({ name, w, h }) => ({ name, w, h })) })))
+      .toEqual(examples.map(({ id, name, document }) => ({ id, name, artboards: document.layers.map(({ name, w, h }) => ({ name, w, h })) })))
+    const images = async () => z.object({ images: z.array(z.object({ id: z.string() })) }).parse(await read(client, 'list_images')).images.map(image => image.id)
+
+    for (const example of examples) {
+      const file = z.object({ fileId: id, layers: item.array(), warnings: z.array(z.unknown()) })
+        .parse(await read(client, 'create_file', { name: example.name, example: example.id }))
+      expect(file.warnings).toEqual([])
+      expect(file.layers.map(layer => layer.name)).toEqual(example.document.layers.map(layer => layer.name))
+      expect(file.layers.map(layer => layer.id)).not.toEqual(example.document.layers.map(layer => layer.id))
+      expect(await images()).toEqual(expect.arrayContaining(assetIds(example.document)))
+      const shot = await call(client, 'get_screenshot', { fileId: file.fileId, nodeId: file.layers[0]?.id })
+      expect(shot.isError).toBeFalsy()
+    }
+
+    const target = z.object({ fileId: id }).parse(await read(client, 'create_file', { name: 'Billing settings' }))
+    const [board] = z.object({ created: item.array() }).parse(await read(client, 'create_artboard', {
+      fileId: target.fileId, revision: 1, name: 'Billing / Desktop 1440', w: 1440, h: 900,
+    })).created
+    const toast = listed.find(entry => entry.id === 'design-system')?.artboards[0]?.sections.find(section => section.name === 'Toast')
+    const inserted = z.object({ revision: z.number(), created: item.array() }).parse(await read(client, 'insert_example', {
+      fileId: target.fileId, revision: 2, example: 'design-system', sectionId: toast?.id, parentId: board?.id,
+    }))
+    expect(inserted.created[0]?.name).toBe('Toast')
+    expect(inserted.created.map(layer => layer.name)).toEqual(expect.arrayContaining(['Toast / Panel', 'Message', 'Undo']))
+    expect(inserted.created[0]?.id).not.toBe(toast?.id)
+    const node = z.object({ parentId: id, layer: z.object({ children: z.array(z.unknown()) }) })
+      .parse(await read(client, 'get_node', { fileId: target.fileId, nodeId: inserted.created[0]?.id }))
+    expect(node.parentId).toBe(board?.id)
+    expect(node.layer.children.length).toBeGreaterThan(0)
+    const html = (await call(client, 'get_html', { fileId: target.fileId, nodeId: inserted.created[0]?.id })).content[1]
+    expect(html?.type === 'text' && html.text).toContain('Reminder sent to Lumen Health')
+
+    const card = z.object({ created: item.array() }).parse(await read(client, 'insert_example', { fileId: target.fileId, revision: 3, example: 'pricing-card' })).created[0]
+    const placed = z.object({ parentId: z.string(), layer: z.object({ x: z.number(), y: z.number() }) })
+      .parse(await read(client, 'get_node', { fileId: target.fileId, nodeId: card?.id }))
+    expect(placed).toMatchObject({ parentId: 'root', layer: { x: 1440 + 64, y: 0 } })
+
+    const unknown = await call(client, 'insert_example', { fileId: target.fileId, revision: 4, example: 'design-system', sectionId: randomUUID() })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.content[0]?.type === 'text' && unknown.content[0].text).toContain('Unknown section')
+    expect((await call(client, 'create_file', { name: 'Both', example: 'pricing-card', html: '<p>Hi</p>' })).isError).toBe(true)
   } finally {
     await client.close()
     server.closeAllConnections()

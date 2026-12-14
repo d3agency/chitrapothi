@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { examples } from '../src/examples.ts'
 import { fontLibrary } from '../src/fonts.ts'
 import { frame, image, rect, text, type Layer } from '../src/model.ts'
 import { checkLayers } from './check.ts'
@@ -29,6 +30,11 @@ test('the guide fits an agent context budget and asks for check_design before do
   const size = JSON.stringify(guide).length
   assert(size < 16_000, `get_design_guide is ${size} characters; keep it under 16000`)
   assert(guide.workflow.some(step => step.includes('check_design')))
+})
+
+test('the guide names every registered example by ID and points to list_examples', () => {
+  assert.deepEqual(guide.examples.map(({ id }) => id), examples.map(({ id }) => id))
+  assert(guide.workflow.some(step => step.includes('list_examples') && step.includes('insert_example')))
 })
 
 for (const recipe of recipes) {
