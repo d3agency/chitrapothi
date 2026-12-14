@@ -11,18 +11,33 @@ body { margin: 0; font-family: Inter, sans-serif; }
 
 const tags = new Set([
   'div', 'span', 'br', 'img', 'section', 'article', 'main', 'header', 'footer',
-  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'b', 'i',
+  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'b', 'i', 'a',
 ])
+
+const svgTags = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'rect'])
+const svgAttributes = new Set(['viewBox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'points', 'aria-hidden'])
 
 function snapshot(frame: HTMLElement) {
   const doc = document.implementation.createHTMLDocument()
   const images = new Map<string, HTMLImageElement[]>()
+
+  function vector(element: SVGElement): SVGElement {
+    if (!svgTags.has(element.localName)) throw new Error('Unsupported vector element in this layer.')
+    const node = doc.createElementNS('http://www.w3.org/2000/svg', element.localName)
+    for (const { name, value } of element.attributes) if (svgAttributes.has(name) && !/url\s*\(/i.test(value)) node.setAttribute(name, value)
+    if (element.style.cssText && !/url\s*\(/i.test(element.style.cssText)) node.setAttribute('style', element.style.cssText)
+    for (const child of element.children) if (child instanceof SVGElement) node.append(vector(child))
+    return node
+  }
 
   function copy(element: HTMLElement): HTMLElement {
     if (!tags.has(element.localName)) throw new Error('Unsupported element in this layer.')
     const node = doc.createElement(element.localName)
     const id = element.getAttribute('data-id')
     if (id !== null) node.setAttribute('data-id', id)
+    const href = element.getAttribute('href')
+    if (node instanceof HTMLAnchorElement && href && /^(?:https?:|mailto:)/i.test(href)) node.setAttribute('href', href)
     const css = element.style.cssText
     if (/(?:url|image|image-set|src)\s*\(|\\/i.test(css)) {
       throw new Error('Use image layers instead of CSS image URLs to export this layer.')
@@ -38,6 +53,7 @@ function snapshot(frame: HTMLElement) {
     for (const child of element.childNodes) {
       if (child instanceof Text) node.append(child.data)
       else if (child instanceof HTMLElement) node.append(copy(child))
+      else if (child instanceof SVGElement) node.append(vector(child))
     }
     return node
   }

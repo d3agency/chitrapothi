@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { formatVersion, indexDesign, migrate, migrations, NewerFormatError, newFrame, parseDesign, previewDesign, type Layer, type Migration } from '../src/model.ts'
+import { formatVersion, indexDesign, migrate, migrations, NewerFormatError, newFrame, newText, parseDesign, previewDesign, type Layer, type Migration } from '../src/model.ts'
 
 const fixtureDir = new URL('./fixtures/format-v1/', import.meta.url)
 const fixtures = readdirSync(fixtureDir).filter(name => name.endsWith('.json'))
@@ -93,4 +93,18 @@ test('v1 fixtures from the examples and from MCP parse at the current format wit
     assert.deepEqual([...indexDesign(design).keys()].map(id => `"id":"${id}"`), ids(json), name)
     assert.deepEqual(parseDesign(design), design, name)
   }
+})
+
+test('format 3 adds optional text runs: fixtures migrate from format 2 unchanged, with every text layer plain', () => {
+  for (const { name, json } of fixtures) {
+    freeze(json)
+    const v2 = freeze({ ...migrations[0]!(json as Record<string, unknown>), version: 2 })
+    assert.deepEqual(migrations[1]!(v2), v2, name)
+    assert.deepEqual(migrate(v2), { ...v2, version: 3 }, name)
+    const texts = [...indexDesign(parseDesign(json)).values()].flatMap(({ layer }) => layer.kind === 'text' ? [layer] : [])
+    assert(texts.length > 0, name)
+    for (const layer of texts) assert.equal(layer.runs, undefined, name)
+  }
+  const styled = { version: formatVersion, layers: [{ ...newText('Hi', 16), runs: [{ text: 'H', weight: 700 }, { text: 'i' }] }] }
+  assert.deepEqual(parseDesign(styled), styled)
 })

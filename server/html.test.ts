@@ -167,13 +167,34 @@ test('border-radius imports one to four values, 50% and per-corner longhands', (
   assert.equal(importHtml('<div style="border-radius:8px / 4px">A</div>').warnings[0]?.property, 'border-radius')
 })
 
+test('Lucide svg, data-icon and data-lucide import as icon layers with color, size and stroke width', () => {
+  const [button, bell, edit, link] = editable(`
+    <button layer-name="Next" style="display:flex;gap:8px;align-items:center;color:#2f5bea"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Next</button>
+    <svg layer-name="Alerts" data-icon="bell" style="color:rgb(0 0 0 / 50%);opacity:.8"></svg>
+    <i data-lucide="edit" stroke="#e5484d"></i>
+    <p>Read more <svg data-icon="chevron-right" width="12" height="12"></svg></p>`)
+  assert(button?.kind === 'frame' && link?.kind === 'frame')
+  assert.partialDeepStrictEqual(button.children[0], { kind: 'icon', icon: 'ArrowRight', name: 'ArrowRight icon', color: '#2f5bea', strokeWidth: 1.5, w: 16, h: 16, width: 'fixed', height: 'fixed' })
+  assert.partialDeepStrictEqual(bell, { kind: 'icon', icon: 'Bell', name: 'Alerts', color: '#00000080', strokeWidth: 2, w: 24, h: 24, opacity: .8 })
+  assert.partialDeepStrictEqual(edit, { kind: 'icon', icon: 'SquarePen', color: '#e5484d' })
+  assert.equal(link.layout, 'row')
+  assert.partialDeepStrictEqual(link.children[1], { kind: 'icon', icon: 'ChevronRight', w: 12, h: 12 })
+})
+
+test('unknown icons and plain inline svg warn instead of failing the import', () => {
+  const { layers, warnings } = importHtml('<div style="display:flex"><svg data-icon="not-an-icon"></svg><svg viewBox="0 0 10 10"><path d="M0 0h10"/></svg><span>Label</span></div>')
+  assert(layers[0]?.kind === 'frame')
+  assert.deepEqual(layers[0].children.map(layer => layer.kind), ['text'])
+  assert.deepEqual(warnings.map(w => w.message), ['Skipped unknown icon not-an-icon.', 'Skipped unsupported element <svg> and its content.'])
+  assert.match(warnings[1]?.suggestion ?? '', /data-icon/)
+  assert.partialDeepStrictEqual(importHtml('<svg data-icon="house"></svg>').layers[0], { kind: 'icon', icon: 'House' })
+})
+
 test('inline text runs retain spacing, inheritance, and literal markup', () => {
   const [line, rule, text] = editable('<p style="font-size:18px">Hello <strong>world</strong>!</p><hr>&lt;script&gt;')
-  assert(line?.kind === 'frame')
-  assert.equal(line.layout, 'row')
-  assert.deepEqual(line.children.map(layer => layer.kind === 'text' && [layer.text, layer.fontSize, layer.weight]), [
-    ['Hello ', 18, 400], ['world', 18, 700], ['!', 18, 400],
-  ])
+  assert(line?.kind === 'text')
+  assert.partialDeepStrictEqual(line, { text: 'Hello world!', fontSize: 18, weight: 400 })
+  assert.deepEqual(line.runs, [{ text: 'Hello ' }, { text: 'world', weight: 700 }, { text: '!' }])
   assert.partialDeepStrictEqual(rule, { kind: 'rect', h: 1 })
   assert.partialDeepStrictEqual(text, { kind: 'text', text: '<script>' })
 })
@@ -251,8 +272,9 @@ test('text-decoration shorthand and longhands import every decoration field', ()
 test('nested u and s combine, and unsupported decoration values warn', () => {
   const [line] = editable('<p><s>Old <u>price</u></s></p>')
   const strike = line?.kind === 'frame' ? line.children[0] : undefined
-  assert(strike?.kind === 'frame')
-  assert.deepEqual(strike.children.map(layer => layer.kind === 'text' && layer.decoration), ['line-through', 'underline line-through'])
+  assert(strike?.kind === 'text')
+  assert.partialDeepStrictEqual(strike, { text: 'Old price', decoration: 'line-through' })
+  assert.deepEqual(strike.runs, [{ text: 'Old ' }, { text: 'price', decoration: 'underline line-through' }])
   for (const style of ['text-decoration:overline', 'text-decoration:underline blink', 'text-decoration-style:groovy',
     'text-decoration-color:var(--x)', 'text-decoration-thickness:500px', 'text-underline-offset:1em']) {
     const { warnings } = importHtml(`<p style="${style}">A</p>`)
@@ -287,11 +309,14 @@ test('line clamps and one-line ellipsis import as maxLines on that element only'
   assert.partialDeepStrictEqual(editable('<p style="line-clamp:3">Long text</p>')[0], { kind: 'text', maxLines: 3 })
   assert.partialDeepStrictEqual(editable('<p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">One line</p>')[0], { kind: 'text', maxLines: 1 })
   assert.partialDeepStrictEqual(editable('<div style="-webkit-line-clamp:2">Card intro</div>')[0], { kind: 'frame', children: [{ kind: 'text', maxLines: 2 }] })
-  const mixed = importHtml('<div style="-webkit-line-clamp:2">Intro <strong>bold</strong></div>')
-  const [card] = mixed.layers
+  const [card] = editable('<div style="-webkit-line-clamp:2">Intro <strong>bold</strong></div>')
   assert(card?.kind === 'frame')
-  assert.deepEqual(card.children.map(layer => layer.kind === 'text' && layer.maxLines), [undefined, undefined])
-  assert.deepEqual(mixed.warnings.map(warning => [warning.message, warning.layerId]), [['Line clamp applies only to an element with plain text; ignored on mixed inline content.', card.id]])
+  assert.partialDeepStrictEqual(card.children, [{ kind: 'text', text: 'Intro bold', maxLines: 2 }])
+  const mixed = importHtml('<div style="-webkit-line-clamp:2">Intro <span style="background:#eeeeee">badge</span></div>')
+  const [boxed] = mixed.layers
+  assert(boxed?.kind === 'frame')
+  assert.deepEqual(boxed.children.map(layer => layer.kind === 'text' ? layer.maxLines : layer.kind), [undefined, 'frame'])
+  assert.deepEqual(mixed.warnings.map(warning => [warning.message, warning.layerId]), [['Line clamp applies only to an element with plain text; ignored on mixed inline content.', boxed.id]])
   assert(importHtml('<p style="-webkit-line-clamp:500">X</p>').warnings.some(warning => warning.property === '-webkit-line-clamp'))
 })
 
@@ -411,11 +436,13 @@ test('tables become rows of cells that share the first row column widths', () =>
   assert.deepEqual(auto.map(w => w.attribute ?? w.property), ['colspan', 'table-layout'])
 })
 
-test('inline runs align on their baseline, keep boundary spaces and follow text-align', () => {
+test('inline text of another size makes a baseline row that keeps boundary spaces and follows text-align', () => {
   const [price, centered] = editable(`<p style="font-size:16px">USD 24<span style="font-size:14px"> / month</span></p>
-    <p style="text-align:center;width:300px">Have an account? <a href="/login">Sign in</a></p>`)
+    <p style="text-align:center;width:300px">Have an account? <a href="https://example.com/login" style="font-weight:600">Sign in</a></p>`)
   assert.partialDeepStrictEqual(price, { kind: 'frame', layout: 'row', align: 'baseline', children: [{ text: 'USD 24' }, { text: ' / month' }] })
-  assert.partialDeepStrictEqual(centered, { kind: 'frame', justify: 'center', children: [{ text: 'Have an account? ' }, { text: 'Sign in' }] })
+  assert.partialDeepStrictEqual(centered, { kind: 'text', align: 'center', width: 'fixed', text: 'Have an account? Sign in' })
+  const [centeredRow] = editable('<p style="text-align:center;width:300px">Have an account? <a style="font-size:18px">Sign in</a></p>')
+  assert.partialDeepStrictEqual(centeredRow, { kind: 'frame', justify: 'center', children: [{ text: 'Have an account? ' }, { text: 'Sign in' }] })
   assert.partialDeepStrictEqual(editable('<div style="display:flex;align-items:baseline"><b>A</b><small>b</small></div>')[0], { align: 'baseline' })
 })
 
@@ -446,4 +473,37 @@ test('font-weight outside the family range clamps with a warning', () => {
   assert.deepEqual(weight('font-family:Space Grotesk;font-weight:bold'), [700, []])
   assert.equal(weight('font-weight:1100')[0], 400)
   assert.equal(weight('font-weight:1100')[1]?.length, 1)
+})
+
+test('a paragraph with inline u, a, strong, em and span imports as one wrapping text layer with runs', () => {
+  const [terms] = editable('<p style="width:300px">By continuing you agree to our <u>Terms of Service</u> and <a>Privacy Policy</a>, which explain how we use data.</p>')
+  assert(terms?.kind === 'text')
+  assert.partialDeepStrictEqual(terms, { width: 'fixed', w: 300, height: 'fit', decoration: undefined })
+  assert.deepEqual(terms.runs, [
+    { text: 'By continuing you agree to our ' }, { text: 'Terms of Service', decoration: 'underline' },
+    { text: ' and Privacy Policy, which explain how we use data.' },
+  ])
+  const [mixed] = editable('<p style="color:#202025">Read <a href="https://example.com/terms" style="color:#1f4fd1;text-decoration:underline">the <strong>terms</strong></a>, <em>now</em> or <span style="font-family:Lora;color:#8a2be2">later</span> with <code>npm i</code>.</p>')
+  assert(mixed?.kind === 'text')
+  assert.equal(mixed.text, 'Read the terms, now or later with npm i.')
+  assert.deepEqual(mixed.runs, [
+    { text: 'Read ' },
+    { text: 'the ', color: '#1f4fd1', decoration: 'underline', href: 'https://example.com/terms' },
+    { text: 'terms', weight: 700, color: '#1f4fd1', decoration: 'underline', href: 'https://example.com/terms' },
+    { text: ', ' }, { text: 'now', italic: true }, { text: ' or ' },
+    { text: 'later', font: 'Lora', color: '#8a2be2' }, { text: ' with ' }, { text: 'npm i', font: 'JetBrains Mono' }, { text: '.' },
+  ])
+})
+
+test('range styles a run cannot hold, unsafe links and boxed inline children are reported or keep the row', () => {
+  const [sized] = editable('<p>Price <small>per month</small></p>')
+  assert.partialDeepStrictEqual(sized, { kind: 'frame', layout: 'row', align: 'baseline', children: [{ kind: 'text', text: 'Price ', fontSize: 16 }, { kind: 'text', text: 'per month', fontSize: 12.8 }] })
+  const unsafe = importHtml('<p>Go <a href="javascript:alert(1)">here</a></p>')
+  const [link] = unsafe.layers
+  assert(link?.kind === 'text')
+  assert.equal(link.runs, undefined)
+  assert.deepEqual(unsafe.warnings.map(warning => warning.attribute), ['href'])
+  const [row] = editable('<p>Status <span style="padding:2px 8px;background:#fdf0d9">Overdue</span></p>')
+  assert(row?.kind === 'frame')
+  assert.equal(row.layout, 'row')
 })
