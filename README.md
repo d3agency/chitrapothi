@@ -45,12 +45,12 @@ After you sign in, Chitrapothi names the app and asks for **View and edit design
 
 The server uses OAuth 2.1 with dynamic client registration, S256 PKCE, and resource-bound tokens. Access tokens last one hour. Refresh tokens rotate on each use and expire after 30 days without use. The database stores only SHA-256 digests of codes, tokens, and client secrets. Backups drop all connections, so connect again after a restore.
 
-The server has 22 tools:
+The server has 23 tools:
 
 | Group | Tools |
 | --- | --- |
 | Read | `get_design_guide`, `list_files`, `get_selection`, `get_tree`, `find_layers`, `get_node`, `list_versions`, `list_images`, `find_icons` |
-| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds), `get_html`, `export_frame` (offline ZIP) |
+| Look | `get_screenshot` (PNG of a layer or artboard), `inspect_layout` (rendered bounds), `get_html`, `export_layer` (one or more layers of any kind as offline ZIP, PNG at 1x or 2x, or HTML, named after each layer), `export_frame` (deprecated alias of `export_layer` for one ZIP; removed in the next release) |
 | Edit | `create_file`, `manage_file` (rename, duplicate, trash, restore), `create_artboard`, `write_html` (HTML and inline CSS to layers), `batch_edit` (insert, update, move, delete, align, and distribute in one undoable step), `create_icon` (Lucide), `upload_image`, `restore_revision`, `set_selection` |
 
 A read-only client sees only the read and look tools. A failed batch changes nothing. Screenshots and exports use headless Chrome on the server. The Docker image includes Chromium.

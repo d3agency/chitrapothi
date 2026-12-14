@@ -137,6 +137,10 @@ export function layerName(layer: Layer) {
   return layer.kind === 'text' && layer.name === 'Text' && layer.text ? layer.text : layer.name
 }
 
+export function fileBase(name: string) {
+  return name.slice(0, 100).replace(/[^\p{L}\p{N}\p{M} _.-]/gu, '-').trim().replace(/^[.\s-]+|[.\s-]+$/g, '') || 'Layer'
+}
+
 export type Entry = {
   layer: Layer
   parent: Frame | undefined
