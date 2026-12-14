@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { bounds, free, origin, planeBox, resize, size, type Box, type Camera, type Point } from './geometry'
 import { newFrame, newIcon, newRect, newText } from './model'
 import { Session } from './session'
@@ -58,9 +58,11 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     }
     measure()
     const observer = new ResizeObserver(measure)
-    root.querySelectorAll('[data-id]').forEach(el => {
-      if (selection.includes(el.getAttribute('data-id') ?? '') || el.parentElement === root) observer.observe(el)
-    })
+    for (const el of root.children) observer.observe(el)
+    for (const id of selection) {
+      const node: Element | null = root.querySelector(`[data-id="${id}"]`)
+      if (node && node.parentElement !== root) observer.observe(node)
+    }
     return () => observer.disconnect()
   }, [plane, selection, design, zoom, editing])
 
@@ -261,6 +263,10 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
     action?.end(cancel)
   }
 
+  const finishing = useRef(finish)
+  finishing.current = finish
+  const onFinish = useCallback((value: Content) => finishing.current(value), [])
+
   function finish({ text, runs }: Content) {
     const active = editing ? session.entries.get(editing)?.layer : undefined
     if (editing && active?.kind === 'text' && (text !== active.text || JSON.stringify(runs) !== JSON.stringify(active.runs))) session.change(entries => {
@@ -304,7 +310,7 @@ export function Stage({ session, plane, camera, setCamera, tool, setTool, space,
       if (layer && layer.kind === 'frame') session.select(layer.children.find(child => !child.hidden)?.id ?? layer.id)
     }}>
     <div className="plane" ref={plane} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}>
-      {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editing} finish={finish}/>)}
+      {design.layers.map(layer => <LayerView key={layer.id} layer={layer} editing={editing} finish={onFinish}/>)}
     </div>
     <div className="ghosts" ref={ghosts} style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${zoom})` }}/>
     {!design.layers.length && <div className="empty">Draw a frame with <kbd>F</kbd> to get started</div>}

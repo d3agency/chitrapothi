@@ -224,6 +224,32 @@ export function indexDesign(design: Pick<Design, 'layers'>) {
   return result
 }
 
+export function reuse(next: Design, previous: Design): Design {
+  const layers = reuseLayers(next.layers, previous.layers)
+  return layers === previous.layers ? previous : { ...next, layers }
+}
+
+function reuseLayers(next: Layer[], previous: Layer[]): Layer[] {
+  let before: Map<string, Layer> | undefined
+  const layers = next.map((layer, i) => {
+    const old = previous[i]?.id === layer.id ? previous[i] : (before ??= new Map(previous.map(item => [item.id, item]))).get(layer.id)
+    return old ? reuseLayer(layer, old) : layer
+  })
+  return layers.length === previous.length && layers.every((layer, i) => layer === previous[i]) ? previous : layers
+}
+
+function reuseLayer(next: Layer, previous: Layer): Layer {
+  if (next.kind === 'frame' && previous.kind === 'frame') next.children = reuseLayers(next.children, previous.children)
+  const a: Record<string, unknown> = next
+  const b: Record<string, unknown> = previous
+  for (const key in a) {
+    const value = a[key]
+    if (value !== b[key] && (key === 'children' || typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(b[key]))) return next
+  }
+  for (const key in b) if (!(key in a) && b[key] !== undefined) return next
+  return previous
+}
+
 export function duplicate(source: Layer) {
   const copy = structuredClone(source)
   for (const { layer } of indexDesign({ layers: [copy] }).values()) layer.id = crypto.randomUUID()
