@@ -903,6 +903,108 @@ test('per-side padding, per-corner radius and per-side borders edit linked or sp
   await offline.close()
 })
 
+test('a max-width paragraph and a wrapping chip row match on canvas, in the ZIP and PNG, and the inspector and resize respect limits', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const letters = 'ABCDEFGHIJKL'.split('')
+  const chip = (letter: string) => ({ ...newFrame(`Chip ${letter}`), layout: 'row' as const, width: 'fit' as const, height: 'fit' as const,
+    padding: { top: 4, right: 12, bottom: 4, left: 12 }, radius: 12, fill: '#e8edff', children: [{ ...newText(letter, 13), name: 'Label' }] })
+  const paragraph = { ...newText('Max width keeps a long line of body copy readable on a wide page, so it stops growing at 560 pixels while the page keeps going.', 16),
+    name: 'Paragraph', width: 'fill' as const, maxW: 560 }
+  const chips = { ...newFrame('Chips'), layout: 'row' as const, w: 360, height: 'fit' as const, wrap: true, gap: 8, transparent: true, children: letters.map(chip) }
+  const sheet = { ...newFrame('Page'), layout: 'column' as const, w: 800, height: 'fit' as const, padding: 24, gap: 24, fill: '#ffffff', children: [paragraph, chips] }
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Limits', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const plane = page.locator('.plane')
+  await expect(plane.locator(':scope > div')).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const tree = page.locator('.tree')
+  const text = plane.getByText('Max width keeps', { exact: false })
+  const labels = (root: Page | Locator) => letters.map(letter => root.getByText(letter, { exact: true }))
+  const lines = async (root: Page | Locator) => [...new Set(await Promise.all(labels(root).map(async label => Math.round((await rect(label)).y))))].sort((a, b) => a - b)
+
+  expect(Math.round((await rect(text)).width)).toBe(560)
+  expect(await lines(plane)).toHaveLength(2)
+
+  await tree.getByText('Chips', { exact: true }).click()
+  await expect(page.getByLabel('Wrap', { exact: true })).toHaveValue('wrap')
+  await expect(page.getByRole('spinbutton', { name: 'Row gap', exact: true })).toHaveAttribute('placeholder', 'Gap')
+  await setNumber(page, 'Row gap', 4)
+  const [top, bottom] = await lines(plane)
+  const chipHeight = Math.round((await rect(plane.getByText('A', { exact: true }).locator('..'))).height)
+  expect(bottom! - top!).toBe(chipHeight + 4)
+  await page.getByLabel('Wrap', { exact: true }).selectOption('none')
+  await expect.poll(() => lines(plane)).toHaveLength(1)
+  await expect(page.getByRole('spinbutton', { name: 'Row gap', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Meta+z')
+  await expect.poll(() => lines(plane)).toHaveLength(2)
+
+  await tree.getByText('Paragraph', { exact: true }).click()
+  const maxW = page.getByRole('spinbutton', { name: 'Max W', exact: true })
+  await expect(maxW).toHaveValue('560')
+  await expect(maxW).toHaveAttribute('placeholder', 'None')
+  await maxW.fill('')
+  await maxW.press('Enter')
+  await expect.poll(async () => Math.round((await rect(text)).width)).toBe(752)
+  await page.keyboard.press('Meta+z')
+  await expect.poll(async () => Math.round((await rect(text)).width)).toBe(560)
+  await expect(maxW).toHaveValue('560')
+
+  await tree.getByText('Page', { exact: true }).click()
+  await setNumber(page, 'Min W', 700)
+  const corner = await rect(page.locator('[data-handle="se"]'))
+  await drag(page, corner.x + 4, corner.y + 4, -200, 0)
+  await expect(page.getByRole('spinbutton', { name: 'W', exact: true })).toHaveValue('700')
+  expect(Math.round((await rect(plane.locator(':scope > div'))).width)).toBe(700)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const card = await rect(plane.locator(':scope > div'))
+  const local = async (items: Locator[], origin: { x: number; y: number }) => Promise.all(items.map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - origin.x), y: Math.round(box.y - origin.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  const onCanvas = await local([text, ...labels(plane)], card)
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Page', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'page.png' : 'page.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  const offText = offline.getByText('Max width keeps', { exact: false })
+  await expect(offText).toHaveCSS('max-width', '560px')
+  await expect(offline.getByText('A', { exact: true }).locator('../..')).toHaveCSS('flex-wrap', 'wrap')
+  expect(await lines(offline)).toHaveLength(2)
+  expect(await local([offText, ...labels(offline)], await rect(exported))).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('an absolute badge keeps its corner as the row reflows, drags without reordering, and a frame with clip off shows a shadow, matching the ZIP and PNG', async ({ studio: page }, info) => {
   const origin = new URL(page.url()).origin
   const avatar = (letter: string) => ({ ...newFrame(`Avatar ${letter}`), layout: 'column' as const, w: 40, h: 40, radius: 20, fill: '#dfe7fd',

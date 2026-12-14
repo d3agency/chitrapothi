@@ -612,6 +612,14 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               <Choice label="Width" value={layer.width} options={modes} onChange={width => patch({ width, w: measured?.w || layer.w })}/>
               <Choice label="Height" value={layer.height} options={modes} onChange={height => patch({ height, h: measured?.h || layer.h })}/>
             </div>}
+            <div className="pair">
+              <Value label="Min W" min={1} value={layer.minW} auto={{ from: 1, label: 'None', clear: () => patch({ minW: undefined }) }} onChange={minW => patch({ minW })}/>
+              <Value label="Max W" min={1} value={layer.maxW} auto={{ from: Math.round(measured?.w ?? layer.w), label: 'None', clear: () => patch({ maxW: undefined }) }} onChange={maxW => patch({ maxW })}/>
+            </div>
+            <div className="pair">
+              <Value label="Min H" min={1} value={layer.minH} auto={{ from: 1, label: 'None', clear: () => patch({ minH: undefined }) }} onChange={minH => patch({ minH })}/>
+              <Value label="Max H" min={1} value={layer.maxH} auto={{ from: Math.round(measured?.h ?? layer.h), label: 'None', clear: () => patch({ maxH: undefined }) }} onChange={maxH => patch({ maxH })}/>
+            </div>
           </section>
           {layer.kind === 'frame' && <section>
             <h3>Auto layout</h3>
@@ -646,6 +654,10 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
                 value={layer.padding} onChange={padding => patch({ padding })}/>
               <Choice label="Justify" value={layer.justify} options={['start', 'center', 'end', 'space-between']} onChange={justify => patch({ justify })}/>
+              {layer.layout === 'row' && <div className="pair">
+                <Choice label="Wrap" value={layer.wrap ? 'wrap' : 'none'} options={['none', 'wrap']} onChange={wrap => patch({ wrap: wrap === 'wrap' || undefined })}/>
+                {layer.wrap && <Value label="Row gap" max={2000} value={layer.rowGap} auto={{ from: layer.gap, label: 'Gap', clear: () => patch({ rowGap: undefined }) }} onChange={rowGap => patch({ rowGap })}/>}
+              </div>}
             </>}
           </section>}
           {layer.kind === 'text' && <section>

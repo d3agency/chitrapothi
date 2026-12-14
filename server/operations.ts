@@ -89,10 +89,10 @@ export function buildLayers(input: unknown, warnings: OperationWarning[] = []): 
 
 const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Each layer requires kind: frame, rect, text, image or icon. IDs are generated. Other fields are optional, as in update.props. ' +
-  'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
+  'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), minW, maxW, minH, maxH (px limits; null clears), opacity (0–1), shadow. ' +
   'Children of row/column frames: position (flow/absolute); absolute ones use x, y from the parent\'s padding box. Absolute and free-layout children: right, bottom (px, replace x or y; null clears). ' +
   'Frames and rects: fill, border, stroke (px, or {top,right,bottom,left}), borderStyle (solid/dashed), radius (px, or {tl,tr,br,bl}), transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
-  'Frames: layout (free/row/column), clip (default true; false shows overflow such as shadows and badges), gap, padding (px, or {top,right,bottom,left}), align (start/center/end/baseline), justify, children (same layer array). ' +
+  'Frames: layout (free/row/column), clip (default true; false shows overflow such as shadows and badges), gap, wrap (rows only: children flow onto new lines), rowGap (space between wrapped lines; default gap), padding (px, or {top,right,bottom,left}), align (start/center/end/baseline), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
   'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis), ' +
@@ -108,9 +108,11 @@ const props = z.strictObject({
   decorationStyle: text.shape.decorationStyle.nullable(), decorationColor: text.shape.decorationColor.nullable(),
   decorationThickness: text.shape.decorationThickness.nullable(), underlineOffset: text.shape.underlineOffset.nullable(),
   maxLines: text.shape.maxLines.nullable(), borderStyle: frame.shape.borderStyle.nullable(), runs: text.shape.runs.nullable(),
+  minW: frame.shape.minW.nullable(), maxW: frame.shape.maxW.nullable(), minH: frame.shape.minH.nullable(), maxH: frame.shape.maxH.nullable(),
+  rowGap: frame.shape.rowGap.nullable(),
   position: frame.shape.position.nullable(), right: frame.shape.right.nullable(), bottom: frame.shape.bottom.nullable(),
 }).refine(value => Object.keys(value).length > 0, 'Supply at least one property')
-  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs, position, right, bottom or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
+  .describe('Only properties of the target kind. Set shadow, gradient, maxLines, borderStyle, runs, position, right, bottom, a min/max size, rowGap or a decoration style field to null to clear it. Setting text alone keeps runs on unchanged text. Unlock with {"locked":false} alone.')
 const id = z.uuid()
 const position = {
   parentId: z.union([id, z.literal('root')]).optional().describe('Frame ID or "root". Defaults to the current parent, or root for insert.'),

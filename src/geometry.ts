@@ -73,16 +73,21 @@ export function size(value: number) {
   return Math.max(1, Math.min(16000, Math.round(value)))
 }
 
+export function limit(layer: Layer, axis: 'w' | 'h', value: number) {
+  const [min, max] = axis === 'w' ? [layer.minW, layer.maxW] : [layer.minH, layer.maxH]
+  return Math.max(min ?? 0, Math.min(max ?? Infinity, value))
+}
+
 export function resize(layer: Layer, initial: Box, from: Box, to: Box, canMove: boolean) {
   const sx = from.w ? to.w / from.w : 1
   const sy = from.h ? to.h / from.h : 1
   if (sx !== 1) {
     layer.width = 'fixed'
-    layer.w = size(initial.w * sx)
+    layer.w = size(limit(layer, 'w', initial.w * sx))
   }
   if (sy !== 1) {
     layer.height = 'fixed'
-    layer.h = size(initial.h * sy)
+    layer.h = size(limit(layer, 'h', initial.h * sy))
   }
   if (canMove) {
     const dx = Math.round(to.x - from.x + (initial.x - from.x) * (sx - 1))

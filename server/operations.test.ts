@@ -243,6 +243,22 @@ test('italic, textTransform and maxLines build, update and clear', () => {
   }
 })
 
+test('min and max sizes, wrap and rowGap build, update and clear with null', () => {
+  const [row] = buildLayers([{ kind: 'frame', layout: 'row', wrap: true, gap: 8, rowGap: 12, maxW: 320, children: [{ kind: 'text', text: 'Tag', minW: 40, maxW: 120 }] }])
+  assert(row?.kind === 'frame')
+  assert.partialDeepStrictEqual(row, { wrap: true, gap: 8, rowGap: 12, maxW: 320 })
+  assert.partialDeepStrictEqual(row.children[0], { minW: 40, maxW: 120 })
+  const document: Design = { version: formatVersion, layers: [row] }
+  const [updated] = edit(document, [{ op: 'update', id: row.id, props: { wrap: false, rowGap: null, maxW: null, minH: 48 } }]).document.layers
+  assert(updated?.kind === 'frame')
+  assert.partialDeepStrictEqual(updated, { wrap: false, minH: 48 })
+  assert.equal(updated.rowGap, undefined)
+  assert.equal(updated.maxW, undefined)
+  for (const props of [{ minW: 0 }, { maxH: 16001 }, { rowGap: -1 }, { wrap: 'yes' }]) {
+    assert.throws(() => edit(document, [{ op: 'update', id: row.id, props }]))
+  }
+})
+
 test('position, right, bottom and clip build, update and clear with null, and anchored layers refuse align', () => {
   const [row] = buildLayers([{ kind: 'frame', layout: 'row', clip: false, children: [
     { kind: 'rect', name: 'Badge', position: 'absolute', right: -4, y: -4, w: 12, h: 12 },
