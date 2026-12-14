@@ -2,14 +2,16 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { z } from 'zod'
+import { formatVersion, parseDesign } from '../src/model.ts'
 import { createApp } from './app.ts'
 
 const document = { version: 1, layers: [] }
@@ -64,7 +66,20 @@ async function fixture(t: TestContext, snapshot?: Buffer) {
     assert.deepEqual(await api('/setup', { password }), {})
   }
 
-  return { api, setup, origin, backup, cookie: () => cookie, advance(ms: number) { clock += ms } }
+  function store(name: string, stored: unknown) {
+    using db = new DatabaseSync(join(dataDir, 'chitra.sqlite'))
+    const id = randomUUID()
+    db.prepare('INSERT INTO files(id, name, updated, document) VALUES (?, ?, ?, ?)').run(id, name, clock, JSON.stringify(stored))
+    return id
+  }
+
+  function stored(id: string) {
+    using db = new DatabaseSync(join(dataDir, 'chitra.sqlite'))
+    const rows = db.prepare('SELECT document FROM file_history WHERE file_id = ? UNION ALL SELECT document FROM files WHERE id = ?').all(id, id)
+    return rows.map(row => JSON.parse(String(row.document)) as unknown)
+  }
+
+  return { api, setup, store, stored, origin, backup, cookie: () => cookie, advance(ms: number) { clock += ms } }
 }
 
 test('a live snapshot preserves designs and passwords without restoring old sessions or locks', async t => {
@@ -214,4 +229,43 @@ test('image IDs address exact bytes, and uploads enforce type, size, decoding an
   assert.equal((await upload(Buffer.alloc(8 * 1024 * 1024 + 1), 'image/png')).status, 413)
   const large = await image(4001, 4000).png().toBuffer()
   assert.equal((await upload(large, 'image/png')).status, 400)
+})
+
+const v1 = ['pricing-card', 'mcp-report'].map(name =>
+  JSON.parse(readFileSync(new URL(`./fixtures/format-v1/${name}.json`, import.meta.url), 'utf8')) as unknown)
+
+test('stored v1 files open as stored, the next save writes the current format, and history keeps the original', async t => {
+  const { api, setup, store, stored } = await fixture(t)
+  await setup()
+  for (const original of v1) {
+    const path = `/files/${store('Old', original)}`
+    const writer = randomUUID()
+    const opened = z.object({ file: fileInfo, document: z.unknown(), writable: z.literal(true) }).parse(await api(path + '/open', { writer }))
+    assert.deepEqual(opened.document, original)
+    const migrated = parseDesign(opened.document)
+    await api(path, { writer, revision: opened.file.revision, document: migrated }, 200, 'PUT')
+    assert.deepEqual(stored(path.slice(7)), [original, migrated])
+    assert.equal(migrated.version, formatVersion)
+    await api(path + '/close', { writer })
+  }
+})
+
+test('a file from a newer format opens read-only and nothing writes its document', async t => {
+  const { api, setup, store, stored } = await fixture(t)
+  await setup()
+  const newer = { ...parseDesign(v1[0]), version: formatVersion + 1 }
+  const id = store('From the future', newer)
+  const path = `/files/${id}`
+  const writer = randomUUID()
+  const opened = z.object({ file: fileInfo, document: z.unknown(), writable: z.boolean() }).parse(await api(path + '/open', { writer }))
+  assert.deepEqual({ document: opened.document, writable: opened.writable }, { document: newer, writable: false })
+  await api(path + '/renew', { writer }, 409)
+  await api(path, { writer, revision: opened.file.revision, document: newer }, 400, 'PUT')
+  await api(path, { writer, revision: opened.file.revision, document: parseDesign(v1[0]) }, 409, 'PUT')
+  const rejected = z.object({ error: z.string() }).parse(await api('/files', { name: 'Copy', document: newer }, 400))
+  assert.match(rejected.error, new RegExp(`format ${formatVersion + 1}.*format ${formatVersion}\\)`))
+  assert.equal(fileInfo.parse(await api(path, { name: 'Renamed' }, 200, 'PATCH')).name, 'Renamed')
+  const copy = fileInfo.parse(await api(path + '/copy', { name: 'Copy' }))
+  assert.deepEqual(stored(id), [newer])
+  assert.deepEqual(stored(copy.id), [newer])
 })

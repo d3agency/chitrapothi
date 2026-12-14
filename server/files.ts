@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SQLOutputValue, SQLTagStore } from 'node:sqlite'
 import { z } from 'zod'
-import { parseDesign, type Design } from '../src/model.ts'
+import { formatVersion, NewerFormatError, parseDesign, type Design } from '../src/model.ts'
 import { HttpError } from './http.ts'
 
 const name = z.string().trim().min(1).max(255).refine(value => !value.includes('\0'))
@@ -22,8 +22,8 @@ export function encodeDesign(sql: SQLTagStore, input: unknown) {
   let design: Design
   try {
     design = parseDesign(input)
-  } catch {
-    throw new HttpError(400, 'Invalid design.')
+  } catch (e) {
+    throw new HttpError(400, e instanceof NewerFormatError ? e.message : 'Invalid design.')
   }
   const assets = new Set<string>()
   function visit(layers: Design['layers']) {
@@ -85,7 +85,7 @@ export function fileApi(sql: SQLTagStore, now: () => number) {
       const time = now()
       const row = sql.get`
         UPDATE files SET document = ${data}, revision = revision + 1, updated = ${time}
-        WHERE id = ${id} AND revision = ${body.revision} AND trashed = 0 AND json_extract(document, '$.version') = 1
+        WHERE id = ${id} AND revision = ${body.revision} AND trashed = 0 AND json_extract(document, '$.version') <= ${formatVersion}
           AND session = ${session} AND writer = ${body.writer} AND deadline > ${time}
         RETURNING id, name, updated, trashed, revision
       `
@@ -108,7 +108,7 @@ export function fileApi(sql: SQLTagStore, now: () => number) {
     if (action === 'open') {
       const owned = sql.get`
         UPDATE files SET session = ${session}, writer = ${writer}, deadline = ${time + leaseTime}
-        WHERE id = ${id} AND trashed = 0 AND json_extract(document, '$.version') = 1 AND
+        WHERE id = ${id} AND trashed = 0 AND json_extract(document, '$.version') <= ${formatVersion} AND
           (session IS NULL OR deadline <= ${time} OR (session = ${session} AND writer = ${writer}))
         RETURNING id, name, updated, trashed, revision, document
       `
@@ -116,7 +116,6 @@ export function fileApi(sql: SQLTagStore, now: () => number) {
       const file = info(row)
       if (file.trashed) throw conflict
       if (typeof row?.document !== 'string') throw new Error('Invalid stored design')
-      if (!owned && JSON.parse(row.document).version !== 1) throw new HttpError(409, 'This file needs a different version of Chitrapothi.')
       return { file, document: JSON.parse(row.document), writable: Boolean(owned) }
     }
     if (action === 'renew') {

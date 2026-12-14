@@ -6,14 +6,16 @@ import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprot
 import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { once } from 'node:events'
-import { mkdtempDisposable } from 'node:fs/promises'
+import { mkdtempDisposable, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import sharp from 'sharp'
 import { unzipSync } from 'fflate'
 import { createApp } from '../server/app'
+import { formatVersion, indexDesign, newFrame, parseDesign } from '../src/model'
 
 const design = `<div layer-name="Report" style="width:640px;background:linear-gradient(120deg,#141f3b,#233560);padding:36px;display:flex;flex-direction:column;gap:16px;color:#ffffff;border-radius:20px">
   <span style="font-size:14px;letter-spacing:1px;color:#9ddace">MARCH   /   STUDIO REPORT</span>
@@ -290,6 +292,67 @@ test('OAuth discovery, read-only grants, refresh, untrusted origins and invalid 
     const stale = await form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token })
     expect(await stale.json()).toEqual({ error: 'invalid_grant' })
   } finally {
+    await client.close()
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test('MCP reads stored v1 files at the current format, and a newer file is read-only for agents and the editor', async ({ page }, info) => {
+  await using home = await mkdtempDisposable(join(tmpdir(), 'chitra-format-'))
+  const server = createApp({ dataDir: home.path, distDir: resolve('dist') })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No server')
+  const url = `http://127.0.0.1:${address.port}`
+  const db = new DatabaseSync(join(home.path, 'chitra.sqlite'))
+  const store = (name: string, document: unknown) => {
+    const fileId = randomUUID()
+    db.prepare('INSERT INTO files(id, name, updated, document) VALUES (?, ?, ?, ?)').run(fileId, name, Date.now(), JSON.stringify(document))
+    return fileId
+  }
+  const storedVersion = (fileId: string) => JSON.parse(String(db.prepare('SELECT document FROM files WHERE id = ?').get(fileId)?.document)).version
+  let client = new Client({ name: 'unused', version: '1.0' })
+  try {
+    client = (await authorize(page, new URL('/mcp', url), 'edit', randomUUID())).client
+    for (const name of ['pricing-card', 'mcp-report']) {
+      const original: unknown = JSON.parse(await readFile(resolve('server/fixtures/format-v1', `${name}.json`), 'utf8'))
+      const fileId = store(name, original)
+      const tree = z.object({ revision: z.number(), layers: z.record(z.string(), z.unknown()).array() })
+        .parse(await read(client, 'get_tree', { fileId, detail: 'full', limit: 500 }))
+      const expected = [...indexDesign(parseDesign(original)).values()].map(({ layer }) => ({ ...layer, children: undefined }))
+      expect(tree.layers.map(({ depth, parentId, children, ...layer }) => ({ ...layer, children: undefined }))).toEqual(expected)
+      const first = expected.find(layer => layer.kind === 'text')
+      await read(client, 'batch_edit', { fileId, revision: tree.revision, operations: [{ op: 'update', id: first?.id, props: { name: 'Edited' } }] })
+      expect(storedVersion(fileId)).toBe(formatVersion)
+    }
+
+    const readable = store('Readable newer file', { version: formatVersion + 1, layers: [{ ...newFrame('Future card'), future: { ok: true } }] })
+    const unreadable = store('Unreadable newer file', { version: formatVersion + 1, layers: [{ kind: 'future' }] })
+    const refusal = `format ${formatVersion + 1}, which is newer than this version of Chitrapothi (format ${formatVersion})`
+    for (const [name, args] of [['get_tree', {}], ['batch_edit', { revision: 1, operations: [{ op: 'update', id: randomUUID(), props: { name: 'Edited' } }] }], ['write_html', { revision: 1, html: '<p>Hi</p>' }]] as const) {
+      const res = await call(client, name, { fileId: readable, ...args })
+      expect(res.isError).toBe(true)
+      expect(res.content[0]?.type === 'text' && res.content[0].text).toContain(refusal)
+    }
+    expect(storedVersion(readable)).toBe(formatVersion + 1)
+
+    let saves = 0
+    page.on('request', request => { if (request.method() === 'PUT') saves++ })
+    await page.goto(`${url}/#file/${readable}`)
+    await expect(page.getByRole('status')).toHaveText('Read only: newer format')
+    await expect(page.getByRole('status')).toHaveAttribute('title', new RegExp(refusal.replace(/[()]/g, '\\$&')))
+    await expect(page.getByRole('status').getByRole('button')).toHaveCount(0)
+    await expect(page.locator('.layer-name', { hasText: 'Future card' })).toBeVisible()
+    await page.screenshot({ path: info.outputPath('newer-format.png') })
+    await page.goto(`${url}/#file/${unreadable}`)
+    await expect(page.getByText(refusal)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Back to files' })).toBeVisible()
+    expect(saves).toBe(0)
+    expect(storedVersion(readable)).toBe(formatVersion + 1)
+  } finally {
+    db.close()
     await client.close()
     server.closeAllConnections()
     server.close()

@@ -47,15 +47,43 @@ export { frame, rect, text, image }
 
 export type Frame = z.infer<typeof frame> & { children: Layer[] }
 export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image>
-export type Design = { version: 1; layers: Layer[] }
+export type Migration = (design: Record<string, unknown>) => Record<string, unknown>
+export const migrations: readonly Migration[] = []
+export const formatVersion = 1
+
+export class NewerFormatError extends Error {
+  readonly version: number
+  constructor(version: number) {
+    super(`This file uses document format ${version}, which is newer than this version of Chitrapothi (format ${formatVersion}). Update Chitrapothi to edit it.`)
+    this.version = version
+  }
+}
+
+const stored = z.looseObject({ version: z.int().min(1) })
+
+export function migrate(input: unknown, steps: readonly Migration[] = migrations) {
+  const original = stored.parse(input)
+  if (original.version > steps.length + 1) throw new NewerFormatError(original.version)
+  let design: Record<string, unknown> = original
+  for (let version = original.version; version <= steps.length; version++) {
+    design = { ...steps[version - 1]!(design), version: version + 1 }
+  }
+  return design
+}
+
+export function previewDesign(input: unknown): Design {
+  return parseDesign({ ...stored.parse(input), version: formatVersion })
+}
+
+export type Design = { version: typeof formatVersion; layers: Layer[] }
 const layerSchema: z.ZodType<Layer> = z.lazy(() => z.discriminatedUnion('kind', [
   frame.extend({ children: z.array(layerSchema) }), rect, text, image,
 ]))
-const schema = z.object({ version: z.literal(1), layers: z.array(layerSchema) })
+const schema = z.object({ version: z.literal(formatVersion), layers: z.array(layerSchema) })
 export const maxDepth = 32
 
 export function parseDesign(input: unknown): Design {
-  const design = schema.parse(input)
+  const design = schema.parse(migrate(input))
   const ids = new Set<string>()
   function check(layers: Layer[], depth: number) {
     if (depth > maxDepth) throw new Error('Too many nested frames')

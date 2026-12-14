@@ -1,4 +1,4 @@
-import { parseDesign, type Design } from './model'
+import { NewerFormatError, parseDesign, previewDesign, type Design } from './model'
 import { artboards, exampleDocument, examples, type Example } from './examples'
 import './workspace.css'
 import { agentDialog, consentScreen } from './connections'
@@ -24,7 +24,7 @@ export type EditorOptions = {
 
 type Editor = (mount: HTMLElement, options: EditorOptions) => () => void
 type FileInfo = { id: string; name: string; updated: number; trashed: boolean; revision: number }
-type OpenFile = { file: FileInfo; document: Design; writable: boolean }
+type OpenFile = { file: FileInfo; document: Design; writable: boolean; newer?: string }
 
 class ApiError extends Error {
   readonly status: number
@@ -75,7 +75,18 @@ export async function request(path: string, method = 'GET', data?: object) {
 async function openFile(path: string, writer: string): Promise<OpenFile> {
   const { file, document, writable } = await request(`${path}/open`, 'POST', { writer })
   if (typeof writable !== 'boolean') invalid()
-  return { file: fileInfo(file), document: parseDesign(document), writable }
+  try {
+    return { file: fileInfo(file), document: parseDesign(document), writable }
+  } catch (e) {
+    if (!(e instanceof NewerFormatError)) throw e
+    let preview: Design
+    try {
+      preview = previewDesign(document)
+    } catch {
+      throw e
+    }
+    return { file: fileInfo(file), document: preview, writable: false, newer: e.message }
+  }
 }
 
 async function upload(file: File) {
@@ -353,13 +364,14 @@ function release(path: string, writer: string) {
   }
 }
 
-type Problem = { kind: 'busy' | 'conflict' | 'offline' | 'session' | 'error'; reason: string }
+type Problem = { kind: 'busy' | 'newer' | 'conflict' | 'offline' | 'session' | 'error'; reason: string }
 
 function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string, writer: string) {
   let { file, writable } = opened
   let saved = { document: opened.document }
   let latest = saved
-  let problem: Problem | null = writable ? null : { kind: 'busy', reason: 'This file is open in another tab.' }
+  let problem: Problem | null = writable ? null
+    : opened.newer ? { kind: 'newer', reason: opened.newer } : { kind: 'busy', reason: 'This file is open in another tab.' }
   let active = true
   let running: Promise<void> | undefined
   let debounce: number | undefined
@@ -434,11 +446,12 @@ function edit(root: HTMLElement, editor: Editor, opened: OpenFile, path: string,
       return
     }
     const dirty = latest !== saved
-    const label = dirty ? 'Save failed' : problem.kind === 'offline' ? 'Disconnected' : 'Read only'
+    const label = dirty ? 'Save failed' : problem.kind === 'offline' ? 'Disconnected'
+      : problem.kind === 'newer' ? 'Read only: newer format' : 'Read only'
     status.append(el('span', dirty ? 'ws-warning' : '', label))
     if (problem.kind === 'session') status.append(button('Sign in', signIn))
     else {
-      if (problem.kind !== 'conflict') status.append(button('Retry', () => sync('retry')))
+      if (problem.kind !== 'conflict' && problem.kind !== 'newer') status.append(button('Retry', () => sync('retry')))
       if (dirty) status.append(button('Save as copy', () => sync('copy')))
     }
     status.querySelectorAll('button').forEach(control => { control.disabled = !!running })
