@@ -1,0 +1,5 @@
+services:
+  app:
+    image: chitrapothi-smoke
+    ports: !override
+      - "127.0.0.1:${SMOKE_PORT:-3099}:3000"
