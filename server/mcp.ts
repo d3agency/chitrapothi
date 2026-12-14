@@ -135,6 +135,7 @@ function serverFor({ sql, now, distDir, files, live, origin, editable, authorize
     text: 'text, font: Inter or Lora, weight, fontSize, color, align: left/center/right, lineHeight multiplier, letterSpacing, decoration: none/underline/line-through.',
     image: 'asset: sunset or SHA256 from upload_image or create_icon. fit: contain or cover. Search the bundled icons with find_icons.',
     exampleLayers: [{ kind: 'frame', name: 'Mobile', w: 390, h: 844, layout: 'column', padX: 24, padY: 36, children: [{ kind: 'text', text: 'Hello', fontSize: 38, weight: 700 }] }],
+    quality: 'Production quality, the bar the bundled examples meet: spacing from the 4/8 scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128); at most 2 font families and one type scale of up to 7 sizes, body 14 to 16 px in apps; one neutral ramp plus one brand color; text contrast at least 4.5:1 (3:1 at 24 px and up); real, specific copy and consistent data, never placeholders; every layer named for its role, never Frame or Text; row and column frames with fill and fit everywhere except decorative art; text height fit; artboards 1440, 1280 or 390 wide.',
     limits: '100 operations per batch, 1000 new layers, 32 nesting levels, 8 MiB per design. HTML accepts a static inline CSS subset and reports translation warnings.',
   }))
 
