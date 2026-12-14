@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { z } from 'zod'
 import { indexDesign, maxDepth, newFrame, newRect, newText, parseDesign, type Design } from '../src/model.ts'
 import { fontFamilies } from '../src/fonts.ts'
-import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
+import { applyOperations, buildLayers, operationsSchema, type OperationWarning } from './operations.ts'
 
 const shadow = { x: 0, y: 4, blur: 16, spread: -2, color: '#111111', opacity: .3 }
 const gradient = { from: '#ffcc99', to: '#ffffff', angle: 90 }
@@ -241,4 +241,19 @@ test('italic, textTransform and maxLines build, update and clear', () => {
   for (const props of [{ maxLines: 0 }, { maxLines: 1.5 }, { textTransform: 'small-caps' }, { italic: 'yes' }]) {
     assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
   }
+})
+
+test('weights clamp to the font range on insert, update and font changes, with warnings', () => {
+  const warnings: OperationWarning[] = []
+  const [layer] = buildLayers([{ kind: 'text', text: 'Serif', font: 'Lora', weight: 900 }], warnings)
+  assert(layer?.kind === 'text')
+  assert.equal(layer.weight, 700)
+  assert.deepEqual(warnings.map(warning => [warning.layerId, warning.value, warning.message]), [[layer.id, 900, "Weight 900 is outside Lora's 400-700 range; using 700."]])
+  const document: Design = { version: 1, layers: [{ ...layer, font: 'Inter', weight: 300 }] }
+  const changed = edit(document, [{ op: 'update', id: layer.id, props: { font: 'Playfair Display' } }])
+  assert.equal(changed.document.layers[0]?.kind === 'text' && changed.document.layers[0].weight, 400)
+  assert.deepEqual(changed.warnings.map(warning => warning.message), ["Weight 300 is outside Playfair Display's 400-900 range; using 400."])
+  const fine = edit(document, [{ op: 'update', id: layer.id, props: { weight: 800 } }, { op: 'insert', layers: [{ kind: 'text', font: 'DM Sans', weight: 1000 }] }])
+  assert.deepEqual(fine.warnings, [])
+  assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props: { weight: 1001 } }]))
 })
