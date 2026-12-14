@@ -65,6 +65,8 @@ A read-only client sees only the read and look tools. A failed batch changes not
 
 On 14 December 2026, all 36 tests passed on macOS 26.6.2, Apple M5, Chrome 159.0.8154.58.
 
+The tests use desktop Chrome. To run them, and the server's screenshots, with another Chrome or Chromium binary, set `CHROME_PATH` to its executable. GitHub Actions runs `npm test` on every push and pull request with Playwright's Chromium, and uploads `test-results/` with traces when a test fails.
+
 ## Step 1 layout experiment
 
 `lab/` holds the step 1 prototype. Run it with `npm run lab` at [http://127.0.0.1:4173](http://127.0.0.1:4173). In the experiment, the canvas, the preview, and the offline download had the same line breaks and layer bounds in all 18 combinations of width, zoom, and sample size. Letting Chrome skip offscreen frames in a 20-frame, 1,000-layer sample made no measurable difference to drag event spacing: a median 95th-percentile gap of 17.4 ms with all frames and 16.9 ms with deferral, over five alternating runs each. The editor renders frames directly in the browser.
