@@ -69,7 +69,7 @@ const layers = z.array(z.unknown()).min(1).max(maxCreated).describe(
   'Each layer requires kind: frame, rect, text or image. IDs are generated. Other fields are optional, as in update.props. ' +
   'All: name, hidden, locked, x, y, w, h (px), width, height (fixed/fit/fill), opacity (0–1), shadow. ' +
   'Frames and rects: fill, border, stroke (px, or {top,right,bottom,left}), borderStyle (solid/dashed), radius (px, or {tl,tr,br,bl}), transparent, gradient. Colors: #rrggbb or #rrggbbaa (alpha). ' +
-  'Frames: layout (free/row/column), gap, padding (px, or {top,right,bottom,left}), align (start/center/end), justify, children (same layer array). ' +
+  'Frames: layout (free/row/column), gap, padding (px, or {top,right,bottom,left}), align (start/center/end/baseline), justify, children (same layer array). ' +
   'Text: text, color, font (bundled family name, see get_design_guide), fontSize, weight, lineHeight, letterSpacing, align (left/center/right), decoration (none/underline/line-through/"underline line-through"), ' +
   'decorationStyle (solid/dotted/dashed/wavy/double), decorationColor, decorationThickness and underlineOffset (px; omit for auto), ' +
   'italic (boolean; only fonts with italic in get_design_guide slant), textTransform (none/uppercase/lowercase/capitalize), maxLines (1-100, clamps with an ellipsis). ' +

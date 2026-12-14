@@ -35,7 +35,7 @@ export const fieldNotes: Record<FieldName, string> = {
   transparent: 'true skips the fill so the parent shows through.',
   gradient: 'Linear gradient with two stops, painted instead of fill. Stops take alpha, so a fade shows what is behind. Decorative only, never behind body text.',
   layout: 'free positions children by x/y. row and column use auto layout (flex): order, gap, padding, align and justify.',
-  align: 'Frames: cross-axis alignment of children (start, center, end). Text: left, center or right.',
+  align: 'Frames: cross-axis alignment of children (start, center, end, or baseline to line up text of different sizes). Text: left, center or right.',
   justify: 'Main-axis distribution of children in row and column frames.',
   gap: 'Space between children in px, from the 4/8 scale.',
   padding: 'Padding in px inside row and column frames, one number or per side.',
@@ -166,10 +166,10 @@ const workflow = [
 ]
 
 const html = {
-  elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br'] },
-  attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt.',
-  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap.',
-  notSupported: 'Dotted, double and multi-color borders, elliptical radius, margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each one returns a warning with a suggestion.',
+  elements: { containers: [...containers], text: [...paragraphs, ...inline], other: ['img', 'hr', 'br', 'input', 'textarea'] },
+  attributes: 'style, layer-name (layer name), hidden, width and height, src on img (sunset or an asset hash), alt, placeholder and value on inputs.',
+  css: 'display:flex or block, flex-direction row/column, gap, padding (1 to 4 values) and its longhands, align-items, justify-content, flex:1, width and height in px, 100% or auto, background or background-color, linear-gradient with two stops, border, border-<side> and their longhands (solid or dashed, one color per layer), border-radius (1 to 4 values or 50%) and corner longhands, box-shadow (one outer), colors as hex, rgb(a), hsl(a), transparent or a basic name, opacity, object-fit; text: color, font-family, font-size, font-weight, line-height, letter-spacing, text-align, text-decoration and its longhands, text-underline-offset, font-style, text-transform, -webkit-line-clamp, text-overflow:ellipsis with white-space:nowrap; list-style, table-layout:fixed, border-collapse, border-spacing, margin:0.',
+  notSupported: 'Dotted, double and multi-color borders, elliptical radius, non-zero margins, absolute positioning, grid, flex-wrap, min/max sizes, transforms, filters and CSS variables. Each one returns a warning with a suggestion.',
 }
 
 export function designGuide(instructions: string, editable: boolean) {

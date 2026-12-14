@@ -263,6 +263,27 @@ test('free layers become a flex row, reorder by drag and return to free layout',
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 
+test('baseline align lines up text of different sizes in a row, and undo restores center', async ({ studio: page }) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  const baseline = (text: string) => plane.getByText(text, { exact: true }).evaluate(node => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const box = range.getBoundingClientRect()
+    return box.bottom - parseFloat(getComputedStyle(node).fontSize) * 0.2421875
+  })
+  await page.locator('.tree').getByText('Price', { exact: true }).click()
+  const align = page.getByLabel('Align', { exact: true })
+  await expect(align).toHaveValue('center')
+  expect(Math.abs(await baseline('$24') - await baseline('per month, billed yearly'))).toBeGreaterThan(3)
+  await align.selectOption('baseline')
+  await expect.poll(async () => Math.abs(await baseline('$24') - await baseline('per month, billed yearly'))).toBeLessThan(.5)
+  await page.getByTitle('Undo', { exact: true }).click()
+  await expect(align).toHaveValue('center')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+
 test('export a sample to PNG and an offline ZIP with matching layout', async ({ studio: page }, info) => {
   await open(page, true)
   const frame = page.locator('.plane > div')
