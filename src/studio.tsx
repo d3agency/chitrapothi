@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Link2, Maximize, Minus, MousePointer2, Play, Plug, Plus, Redo2, Square, Type, Undo2, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Link2, Maximize, MessageCircle, Minus, MousePointer2, Play, Plug, Plus, Redo2, Square, Type, Undo2, X } from 'lucide-react'
 import { Stage, type Tool } from './stage'
 import { Tree, Inspector } from './panels'
 import { LayerView } from './layers'
@@ -10,6 +10,8 @@ import { createRoot } from 'react-dom/client'
 import { free, measured, origin, pixels, type Point } from './geometry'
 import { useCamera } from './camera'
 import { shareDialog } from './share'
+import { CommentOverlay, CommentsPanel, useComments } from './comments'
+import { ownerChannel } from './threads'
 import { copyMarkup } from './markup'
 import { layerName, newImage, type Layer } from './model'
 import { request, type EditorOptions } from './workspace'
@@ -21,6 +23,7 @@ const tools: { id: Tool; key: string; name: string; icon: typeof Frame }[] = [
   { id: 'frame', key: 'F', name: 'Frame', icon: Frame },
   { id: 'rect', key: 'R', name: 'Rectangle', icon: Square },
   { id: 'text', key: 'T', name: 'Text', icon: Type },
+  { id: 'comment', key: 'C', name: 'Comment', icon: MessageCircle },
 ]
 
 function Status({ node }: { node: HTMLElement }) {
@@ -38,6 +41,9 @@ export function Studio(options: EditorOptions) {
   const imageInput = useRef<HTMLInputElement>(null)
   const replacing = useRef<string | undefined>(undefined)
   const [tool, setTool] = useState<Tool>('select')
+  const channel = useMemo(() => ownerChannel(options.fileId), [options.fileId])
+  const comments = useComments(channel)
+  const commenting = tool === 'comment'
   const [space, setSpace] = useState(false)
   const { camera, setCamera, zoomAt, fit: fitTo } = useCamera(plane)
   const [preview, setPreview] = useState<Layer>()
@@ -80,6 +86,10 @@ export function Studio(options: EditorOptions) {
     })
   }, [session, options.attach])
   useEffect(() => {
+    if (commenting) session.select()
+    else comments.close()
+  }, [commenting])
+  useEffect(() => {
     if (!message) return
     const timer = setTimeout(() => setMessage(''), 4500)
     return () => clearTimeout(timer)
@@ -105,7 +115,8 @@ export function Studio(options: EditorOptions) {
         if (key === 'escape') { setMenu(false); setPreview(undefined) }
         return
       }
-      if (key === 'escape') {
+      if (key === 'escape' && commenting && (comments.open || comments.draft)) comments.close()
+      else if (key === 'escape') {
         setTool('select')
         session.select(session.selected[0]?.parent?.id)
       } else if (cmd && event.altKey && event.code === 'KeyC') copyHtml(chosen)
@@ -126,7 +137,7 @@ export function Studio(options: EditorOptions) {
         else session.reorder(selected.layer.id, delta)
       } else {
         const match = tools.find(t => t.key.toLowerCase() === key)
-        if (!match || cmd || readOnly) return
+        if (!match || cmd || (readOnly && match.id !== 'comment')) return
         setTool(match.id)
       }
       event.preventDefault()
@@ -248,8 +259,10 @@ export function Studio(options: EditorOptions) {
       <div className="toolbar">
         {tools.map(({ id, key, name, icon: Icon }) =>
           <button key={id} title={`${name} (${key})`} aria-label={name} aria-pressed={tool === id}
-            disabled={readOnly && !['select', 'pan'].includes(id)}
-            onClick={() => setTool(id)}><Icon/></button>)}
+            disabled={readOnly && !['select', 'pan', 'comment'].includes(id)}
+            onClick={() => setTool(id)}><Icon/>
+            {id === 'comment' && comments.openCount > 0 && <span className="tool-count" aria-label={`${comments.openCount} open`}>{comments.openCount}</span>}
+          </button>)}
         <button title="Image" aria-label="Image" disabled={readOnly || busy}
           onClick={() => { replacing.current = undefined; imageInput.current?.click() }}><ImagePlus/></button>
         <input type="file" hidden ref={imageInput} accept="image/png,image/jpeg,image/webp" onChange={e => {
@@ -275,7 +288,10 @@ export function Studio(options: EditorOptions) {
       <Tree {...panel} menu={openMenu}/>
       <div className="viewport">
         <Stage {...panel} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
-          space={space} zoomAt={zoomAt} upload={upload} menu={openMenu}/>
+          space={space} zoomAt={zoomAt} upload={upload} menu={openMenu} onComment={comments.start}>
+          {commenting && <CommentOverlay comments={comments} plane={plane} camera={camera} setCamera={setCamera}
+            design={session.current.document}/>}
+        </Stage>
         <div className="zoom-bar">
           <button title="Zoom out" onClick={() => zoomAt(zoom / 1.25)}><Minus/></button>
           <button title="Actual size" onClick={() => zoomAt(1)}>{Math.round(zoom * 100)}%</button>
@@ -284,10 +300,10 @@ export function Studio(options: EditorOptions) {
           <button title="Fit selection (Shift+2)" disabled={!selected} onClick={() => fit(true)}>Selection</button>
         </div>
       </div>
-      <Inspector {...panel} replaceImage={() => {
+      {commenting ? <CommentsPanel comments={comments}/> : <Inspector {...panel} replaceImage={() => {
         replacing.current = selected?.layer.id
         imageInput.current?.click()
-      }}/>
+      }}/>}
     </main>
     {exported.length > 0 && <>
       <div className="dismiss" onClick={() => setMenu(false)} onContextMenu={e => { e.preventDefault(); setMenu(false) }}/>

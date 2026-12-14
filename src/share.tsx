@@ -36,15 +36,13 @@ function ShareLinks({ api, file, name, close }: { api: typeof request; file: str
   async function run(action: () => Promise<void>) {
     setPending(true)
     setError('')
+    const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
+    await action().catch(fail)
     try {
-      await action()
       const { shares } = await api(`files/${file}/shares`)
       setLinks(link.array().parse(shares))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
-    } finally {
-      setPending(false)
-    }
+    } catch (e) { fail(e) }
+    setPending(false)
   }
 
   function remember(next: Record<string, string>) {
@@ -94,9 +92,10 @@ function ShareLinks({ api, file, name, close }: { api: typeof request; file: str
           {url ? <div className="ws-command"><code>{url}</code><Clipboard value={url} label="Copy link"/></div>
             : <p>Created on another device. Create a new link to share again.</p>}
           <label className="ws-check">
-            <input type="checkbox" checked={item.commenting} disabled={pending} onChange={() => void run(async () => {
-              await api(`shares/${item.id}`, 'PATCH', { commenting: !item.commenting })
-            })}/>
+            <input type="checkbox" checked={item.commenting} disabled={pending} onChange={() => {
+              setLinks(links.map(other => other.id === item.id ? { ...other, commenting: !item.commenting } : other))
+              void run(async () => { await api(`shares/${item.id}`, 'PATCH', { commenting: !item.commenting }) })
+            }}/>
             Allow comments
           </label>
         </div>

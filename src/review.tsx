@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Hand, Maximize, Minus, Plus } from 'lucide-react'
+import { Hand, Maximize, MessageCircle, MessagesSquare, Minus, Plus } from 'lucide-react'
 import { useCamera } from './camera'
 import { AssetBase } from './layers'
 import { Session } from './session'
 import { Stage, type Tool } from './stage'
-import { guestChannel, RequestError, sharedDesign, useFeed } from './threads'
+import { CommentOverlay, CommentsPanel, useComments } from './comments'
+import { guestChannel, identity, RequestError, sharedDesign } from './threads'
 import type { Design } from './model'
 import './studio.css'
 
@@ -50,20 +51,41 @@ function Guest({ token, shared }: { token: string; shared: Shared }) {
   const plane = useRef<HTMLDivElement>(null)
   const { camera, setCamera, zoomAt, fit } = useCamera(plane)
   const { zoom } = camera
-  const [tool, setTool] = useState<Tool>('pan')
+  const [tool, setTool] = useState<Tool>(shared.commenting ? 'comment' : 'pan')
+  const [commenting, setCommenting] = useState(shared.commenting)
+  const [panel, setPanel] = useState(false)
   const [space, setSpace] = useState(false)
   const [name, setName] = useState(shared.name)
   const revision = useRef(shared.revision)
   const channel = useMemo(() => guestChannel(token), [token])
-  const { connection, setConnection } = useFeed(channel, next => {
+  const loading = useRef(false)
+  const wanted = useRef(shared.revision)
+  async function refresh() {
+    if (loading.current) return
+    loading.current = true
+    try {
+      while (revision.current < wanted.current) {
+        const latest = await sharedDesign(token)
+        revision.current = latest.revision
+        session.receive([latest.document])
+      }
+    } catch (e) {
+      if (!(e instanceof RequestError && e.status === 404)) setTimeout(() => void refresh(), 3000)
+    } finally {
+      loading.current = false
+    }
+  }
+  const comments = useComments(channel, next => {
     setName(next.name)
-    if (next.revision === revision.current) return
-    revision.current = next.revision
-    sharedDesign(token).then(latest => {
-      revision.current = latest.revision
-      session.receive([latest.document])
-    }, (e: unknown) => { if (e instanceof RequestError && e.status === 404) setConnection('gone') })
+    setCommenting(next.commenting)
+    if (!next.commenting) {
+      setTool('pan')
+      comments.close()
+    }
+    wanted.current = next.revision
+    void refresh()
   })
+  const { connection } = comments
   const fitAll = () => fit(session.current.document.layers.map(layer => layer.id))
 
   useLayoutEffect(() => { fitAll() }, [])
@@ -75,6 +97,8 @@ function Guest({ token, shared }: { token: string; shared: Shared }) {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (key === ' ') setSpace(true)
       else if (key === 'h') setTool('pan')
+      else if (key === 'c' && commenting) setTool('comment')
+      else if (key === 'escape') comments.close()
       else if (key === '=' || key === '+') zoomAt(zoom * 1.25)
       else if (key === '-') zoomAt(zoom / 1.25)
       else if (event.shiftKey && (key === '1' || key === '!')) fitAll()
@@ -94,7 +118,7 @@ function Guest({ token, shared }: { token: string; shared: Shared }) {
   })
 
   if (connection === 'gone') return <Unavailable/>
-  return <div className="studio review">
+  return <div className={`studio review${commenting ? ' with-comments' : ''}`}>
     <header>
       <div className="studio-file">
         <Mark/>
@@ -102,15 +126,26 @@ function Guest({ token, shared }: { token: string; shared: Shared }) {
         {connection === 'reconnecting' && <span className="review-status" role="status">Reconnecting…</span>}
       </div>
       <div className="toolbar">
-        <button title="Move (H)" aria-label="Move" aria-pressed={tool === 'pan'} onClick={() => setTool('pan')}><Hand/></button>
+        <button title="Move (H)" aria-label="Move" aria-pressed={tool === 'pan'} onClick={() => {
+          setTool('pan')
+          comments.close()
+        }}><Hand/></button>
+        {commenting && <button title="Comment (C)" aria-label="Comment" aria-pressed={tool === 'comment'} onClick={() => setTool('comment')}><MessageCircle/></button>}
       </div>
-      <div className="end"/>
+      <div className="end">
+        {commenting && identity().name && <span className="review-name">{identity().name}</span>}
+        {commenting && <button className="review-panel-toggle" aria-label="Show comments" aria-pressed={panel} onClick={() => setPanel(!panel)}>
+          <MessagesSquare/>{comments.openCount || ''}</button>}
+      </div>
     </header>
     <main>
       <div className="viewport">
         <AssetBase.Provider value={`/api/share/${token}/assets/`}>
           <Stage session={session} plane={plane} camera={camera} setCamera={setCamera} tool={tool} setTool={setTool}
-            space={space} zoomAt={zoomAt} upload={() => {}} menu={() => {}}/>
+            space={space} zoomAt={zoomAt} upload={() => {}} menu={() => {}} onComment={comments.start}>
+            {commenting && <CommentOverlay comments={comments} plane={plane} camera={camera} setCamera={setCamera}
+              design={session.current.document}/>}
+          </Stage>
         </AssetBase.Provider>
         <div className="zoom-bar">
           <button title="Zoom out" onClick={() => zoomAt(zoom / 1.25)}><Minus/></button>
@@ -119,6 +154,7 @@ function Guest({ token, shared }: { token: string; shared: Shared }) {
           <button title="Fit all (Shift+1)" onClick={fitAll}><Maximize/></button>
         </div>
       </div>
+      {commenting && <CommentsPanel comments={comments} className={panel ? 'shown' : ''}/>}
     </main>
   </div>
 }
