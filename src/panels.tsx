@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Layers, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { fontFamilies } from './fonts'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
 import { layerName, type Layer } from './model'
 import type { Session, Snapshot } from './session'
@@ -350,7 +351,7 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
               }}/>
-            <Choice label="Font" value={layer.font} options={['Inter', 'Lora']} onChange={font => patch({ font })}/>
+            <Choice label="Font" value={layer.font} options={fontFamilies} onChange={font => patch({ font })}/>
             <div className="pair">
               <Value label="Size" value={layer.fontSize} min={1} max={1000} onChange={fontSize => patch({ fontSize })}/>
               <Value label="Weight" value={layer.weight} min={100} max={900} step={50} onChange={weight => patch({ weight })}/>

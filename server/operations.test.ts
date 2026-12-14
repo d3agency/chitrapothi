@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { z } from 'zod'
 import { indexDesign, maxDepth, newFrame, newRect, newText, parseDesign, type Design } from '../src/model.ts'
+import { fontFamilies } from '../src/fonts.ts'
 import { applyOperations, buildLayers, operationsSchema } from './operations.ts'
 
 const shadow = { x: 0, y: 4, blur: 16, spread: -2, color: '#111111', opacity: .3 }
@@ -197,4 +198,15 @@ test('nesting, cyclic inputs, operation counts and total new layers are bounded'
   ]), /new layers/)
   const text = 'x'.repeat(50000)
   assert.throws(() => buildLayers(Array(200).fill({ kind: 'text', text })), /8 MiB/)
+})
+
+test('text accepts every bundled font family and nothing else', () => {
+  for (const font of fontFamilies) {
+    const [layer] = buildLayers([{ kind: 'text', text: font, font }])
+    assert(layer?.kind === 'text')
+    assert.equal(layer.font, font)
+  }
+  for (const font of ['Comic Sans MS', 'inter', 'Inter, sans-serif']) {
+    assert.throws(() => buildLayers([{ kind: 'text', font }]))
+  }
 })

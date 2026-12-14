@@ -1,13 +1,3 @@
-@font-face {
-  font-family: Inter;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: Lora;
-  font-weight: 400 700;
-  src: url('@fontsource-variable/lora/files/lora-latin-wght-normal.woff2') format('woff2');
-}
 body { margin: 0; }
 .studio {
   --line: #e7e7eb;
