@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { formatVersion, indexDesign, migrate, migrations, newText, NewerFormatError, parseDesign, previewDesign, type Migration } from '../src/model.ts'
+import { formatVersion, indexDesign, migrate, migrations, NewerFormatError, newFrame, newText, parseDesign, previewDesign, type Layer, type Migration } from '../src/model.ts'
 
 const fixtureDir = new URL('./fixtures/format-v1/', import.meta.url)
 const fixtures = readdirSync(fixtureDir).filter(name => name.endsWith('.json'))
@@ -60,6 +60,28 @@ test('a newer file previews with the fields this build knows, and fails when its
   assert.throws(() => previewDesign({ version: formatVersion + 1, layers: [{ kind: 'future' }] }))
 })
 
+test('format 2 replaces padX and padY with padding, a number when both match and per side otherwise', () => {
+  type Stored = { kind: string; name: string; padX?: number; padY?: number; children?: Stored[] }
+  for (const { name, json } of fixtures) {
+    freeze(json)
+    const stored = new Map<string, Stored>()
+    const walk = (layers: Stored[]) => { for (const layer of layers) { stored.set(layer.name, layer); walk(layer.children ?? []) } }
+    walk((json as { layers: Stored[] }).layers)
+    const migrated = migrations[0]!(json as Record<string, unknown>) as { layers: Layer[] }
+    const frames = [...indexDesign(migrated).values()].map(entry => entry.layer).filter(layer => layer.kind === 'frame')
+    assert(frames.length > 0, name)
+    for (const frame of frames) {
+      assert(!('padX' in frame) && !('padY' in frame), `${name}: ${frame.name}`)
+      const { padX, padY } = stored.get(frame.name) ?? assert.fail(`${name}: ${frame.name} missing`)
+      assert.deepEqual(frame.padding, padX === padY ? padX : { top: padY, right: padX, bottom: padY, left: padX }, `${name}: ${frame.name}`)
+    }
+    const kinds = (layers: { kind: string; children?: unknown[] }[]): string[] => layers.flatMap(layer => [layer.kind, ...kinds((layer.children ?? []) as never)])
+    assert.deepEqual(kinds(migrated.layers), kinds((json as { layers: Stored[] }).layers), name)
+  }
+  const mixed = parseDesign({ version: 1, layers: [{ ...newFrame('Row'), padding: undefined, padX: 24, padY: 8 }] }).layers[0]
+  assert.deepEqual(mixed?.kind === 'frame' && mixed.padding, { top: 8, right: 24, bottom: 8, left: 24 })
+})
+
 test('v1 fixtures from the examples and from MCP parse at the current format without changing them', () => {
   assert.deepEqual(fixtures.map(f => f.name).sort(), ['mcp-report.json', 'pricing-card.json'])
   for (const { name, json } of fixtures) {
@@ -73,16 +95,16 @@ test('v1 fixtures from the examples and from MCP parse at the current format wit
   }
 })
 
-test('format 2 adds optional text runs: v1 fixtures migrate with every text layer plain and unchanged', () => {
+test('format 3 adds optional text runs: fixtures migrate from format 2 unchanged, with every text layer plain', () => {
   for (const { name, json } of fixtures) {
     freeze(json)
-    const migrated = migrate(json) as { version: number, layers: unknown[] }
-    assert.equal(migrated.version, 2, name)
-    assert.deepEqual(migrated.layers, (json as { layers: unknown[] }).layers, name)
+    const v2 = freeze({ ...migrations[0]!(json as Record<string, unknown>), version: 2 })
+    assert.deepEqual(migrations[1]!(v2), v2, name)
+    assert.deepEqual(migrate(v2), { ...v2, version: 3 }, name)
     const texts = [...indexDesign(parseDesign(json)).values()].flatMap(({ layer }) => layer.kind === 'text' ? [layer] : [])
     assert(texts.length > 0, name)
     for (const layer of texts) assert.equal(layer.runs, undefined, name)
   }
-  const styled = { version: 2, layers: [{ ...newText('Hi', 16), runs: [{ text: 'H', weight: 700 }, { text: 'i' }] }] }
+  const styled = { version: formatVersion, layers: [{ ...newText('Hi', 16), runs: [{ text: 'H', weight: 700 }, { text: 'i' }] }] }
   assert.deepEqual(parseDesign(styled), styled)
 })

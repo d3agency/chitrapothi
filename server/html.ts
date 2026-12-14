@@ -1,6 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
-import { colorAlpha, decorationStyles, maxDepth, runKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, runKeys, sideKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
 import { setRuns, type Run } from '../src/rich-text.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
@@ -46,9 +46,6 @@ const propertyHints: [RegExp, string][] = [
   [/^flex-wrap$/, 'Wrapping rows are not supported. Split the items into several rows.'],
   [/^(row-gap|column-gap)$/, 'Use gap with one px value.'],
   [/^(grid|grid-.*|place-.*|align-self|align-content|justify-self|justify-items|order)$/, 'Use nested flex rows and columns with align-items and justify-content.'],
-  [/^padding-(top|right|bottom|left)$/, 'Per-side padding is not supported. Use padding with one or two values, or padding-block and padding-inline.'],
-  [/^border-(top|right|bottom|left)/, 'Per-side borders are not supported. Use a full border, or an <hr> or 1px-high div as a divider.'],
-  [/^border-.*radius$/, 'Per-corner radius is not supported. Use border-radius with one value.'],
   [/^font-variant.*$/, 'Type the text in the case you want, or use text-transform.'],
   [/^(white-space|overflow-wrap|word-break|word-wrap|hyphens)$/, 'Text always wraps to its width. For one truncated line use white-space:nowrap with text-overflow:ellipsis; for more lines use -webkit-line-clamp.'],
   [/^overflow(-x|-y)?$/, 'Frames always clip their children. Remove the property.'],
@@ -75,19 +72,27 @@ const valueHints: Record<string, string> = {
   color: 'Use #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), transparent or a basic color name. CSS variables, color-mix() and other color spaces are not supported.',
   'text-align': 'Use left, center or right.',
   gap: 'Use one px value between 0 and 2000.',
-  padding: 'Use one or two px values (vertical horizontal). Per-side padding is not supported.',
-  'padding-block': 'Use one px value.',
-  'padding-inline': 'Use one px value.',
+  padding: 'Use one to four px values (top right bottom left).',
+  'padding-block': 'Use one or two px values.',
+  'padding-inline': 'Use one or two px values.',
+  ...Object.fromEntries(sideKeys.map(side => [`padding-${side}`, 'Use one px value.'])),
   opacity: 'Use a number from 0 to 1.',
   'box-shadow': 'Use one outer shadow: x y blur spread color, in px. Inset and multiple shadows are not supported.',
   background: 'Use a hex, rgb(), rgba(), hsl() or hsla() color, transparent, or linear-gradient(angle, color, color) with two stops.',
   'background-color': 'Use a hex, rgb(), rgba(), hsl() or hsla() color, or transparent. CSS variables are not supported.',
   'background-image': 'Use linear-gradient(angle, color, color) with two stops. Images must be <img> elements.',
-  border: 'Use border:<px> solid <color>. Dashed and dotted borders are not supported.',
-  'border-width': 'Use one px value.',
-  'border-color': 'Use one hex, rgb(), rgba(), hsl() or hsla() color.',
-  'border-style': 'Only solid borders are supported.',
-  'border-radius': 'Use one px value or 50%.',
+  border: 'Use border:<px> solid|dashed <color>, or none. Dotted and double borders are not supported.',
+  'border-width': 'Use one to four px values.',
+  'border-color': 'Use one hex, rgb(), rgba(), hsl() or hsla() color. All sides share one border color.',
+  'border-style': 'Use solid, dashed or none. All sides share one style.',
+  'border-radius': 'Use one to four px values, or 50%. Elliptical corners (with /) are not supported.',
+  ...Object.fromEntries(sideKeys.flatMap(side => [
+    [`border-${side}`, `Use border-${side}:<px> solid|dashed <color>, or none.`],
+    [`border-${side}-width`, 'Use one px value.'],
+    [`border-${side}-color`, 'Use one color. All sides share one border color.'],
+    [`border-${side}-style`, 'Use solid, dashed or none.'],
+  ])),
+  ...Object.fromEntries(['top-left', 'top-right', 'bottom-right', 'bottom-left'].map(corner => [`border-${corner}-radius`, 'Use one px value or 50%.'])),
   'box-sizing': 'Layers are always border-box. Remove it.',
   overflow: 'Frames always clip their children. Remove it.',
   margin: 'Margins are not supported. Space siblings with the parent\'s gap and padding instead.',
@@ -247,6 +252,38 @@ function hexColor(value: string) {
   if (!result) return
   const alpha = Math.round(result.opacity * 255)
   return alpha === 255 ? result.color : result.color + alpha.toString(16).padStart(2, '0')
+}
+
+function values<T>(value: string, max: number, parse: (part: string) => T | undefined): T[] | undefined {
+  const parts = value.split(/\s+(?![^()]*\))/).map(parse)
+  if (!parts.length || parts.length > max || parts.includes(undefined)) return
+  const [first, second = first, third = first, fourth = second] = parts as T[]
+  return max === 4 ? [first!, second!, third!, fourth!] : parts as T[]
+}
+
+const uniform = <T,>(items: T[] | undefined) => items?.every(item => item === items[0]) ? items[0] : undefined
+
+type Side = typeof sideKeys[number]
+type Edge = { width: number; color?: string; style?: typeof borderStyles[number] }
+const edgeWidths: Record<string, number> = { thin: 1, medium: 3, thick: 5 }
+const edgeWidth = (value: string) => edgeWidths[value] ?? pixels(value)
+const edgeStyle = (value: string) => value === 'none' || value === 'hidden' ? 'none' : borderStyles.find(style => style === value)
+
+function edge(value: string, currentColor: string): Edge | undefined {
+  if (value === 'none' || value === '0') return { width: 0 }
+  const result: Partial<Edge> & { none?: boolean } = {}
+  for (const token of value.split(/\s+(?![^()]*\))/)) {
+    const width = edgeWidth(token)
+    const style = edgeStyle(token)
+    const color = hexColor(token)
+    if (width !== undefined && result.width === undefined) result.width = width
+    else if (style && result.style === undefined && !result.none) style === 'none' ? result.none = true : result.style = style
+    else if (color && result.color === undefined) result.color = color
+    else return
+  }
+  if (result.none) return { width: 0 }
+  if (!result.style) return
+  return { width: result.width ?? 3, style: result.style, color: result.color ?? currentColor }
 }
 
 function gradient(value: string) {
@@ -414,14 +451,15 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
   const effect = read('box-shadow', shadow)
   if (effect) frame.shadow = effect
   frame.gap = read('gap', pixels) ?? 0
-  const padding = read('padding', v => {
-    const parts = v.split(/\s+/).map(part => pixels(part))
-    const [y, x = y, bottom = y, left = x] = parts
-    if (parts.length > 4 || parts.includes(undefined)) return
-    if (x !== undefined && y !== undefined && bottom === y && left === x) return { x, y }
-  })
-  frame.padX = read('padding-inline', pixels) ?? padding?.x ?? 0
-  frame.padY = read('padding-block', pixels) ?? padding?.y ?? 0
+  const padding = { top: 0, right: 0, bottom: 0, left: 0 }
+  const [top = 0, right = 0, bottom = 0, left = 0] = read('padding', v => values(v, 4, part => pixels(part))) ?? []
+  Object.assign(padding, { top, right, bottom, left })
+  const block = read('padding-block', v => values(v, 2, part => pixels(part)))
+  if (block) Object.assign(padding, { top: block[0], bottom: block[1] ?? block[0] })
+  const inlinePad = read('padding-inline', v => values(v, 2, part => pixels(part)))
+  if (inlinePad) Object.assign(padding, { left: inlinePad[0], right: inlinePad[1] ?? inlinePad[0] })
+  for (const side of sideKeys) padding[side] = read(`padding-${side}`, v => pixels(v)) ?? padding[side]
+  frame.padding = compact(padding)
   function alignment(value: string) {
     const key = value.replace(/^flex-/, '')
     if (key === 'start' || key === 'center' || key === 'end') return key
@@ -477,21 +515,44 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
       return true
     })
   }
-  const border = read('border', v => {
-    if (v === 'none' || v === '0') return { stroke: 0, color: font.color }
-    const parts = /^(\S+)\s+solid(?:\s+(.+))?$/.exec(v)
-    const stroke = pixels(parts?.[1] ?? '')
-    const color = parts?.[2] ? hexColor(parts[2]) : font.color
-    if (stroke !== undefined && color) return { stroke, color }
-  })
-  frame.stroke = read('border-width', pixels) ?? border?.stroke ?? 0
-  frame.border = read('border-color', hexColor) ?? border?.color ?? frame.border
-  read('border-style', v => v === 'solid' ? v : undefined)
-  frame.radius = read('border-radius', v => {
+  const edges = Object.fromEntries(sideKeys.map(side => [side, { width: 0 } as Edge])) as Record<Side, Edge>
+  const setEdge = (side: Side, edge: Partial<Edge> | undefined) => { if (edge) edges[side] = { ...edges[side], ...edge } }
+  const whole = read('border', v => edge(v, font.color))
+  for (const side of sideKeys) setEdge(side, whole)
+  for (const side of sideKeys) setEdge(side, read(`border-${side}`, v => edge(v, font.color)))
+  const widths = read('border-width', v => values(v, 4, edgeWidth))
+  const shared = read('border-color', v => uniform(values(v, 4, hexColor)))
+  const styled = read('border-style', v => uniform(values(v, 4, edgeStyle)))
+  for (const [i, side] of sideKeys.entries()) {
+    if (widths) edges[side].width = widths[i] ?? widths[0]!
+    if (shared) edges[side].color = shared
+    if (styled) setEdge(side, styled === 'none' ? { width: 0 } : { style: styled })
+    const width = read(`border-${side}-width`, edgeWidth)
+    if (width !== undefined) edges[side].width = width
+    const color = read(`border-${side}-color`, hexColor)
+    if (color) edges[side].color = color
+    const style = read(`border-${side}-style`, edgeStyle)
+    if (style) setEdge(side, style === 'none' ? { width: 0 } : { style })
+  }
+  const drawn = sideKeys.map(side => edges[side]).filter(item => item.width > 0)
+  const colors = [...new Set(drawn.map(item => item.color ?? font.color))]
+  const styles = [...new Set(drawn.map(item => item.style ?? 'solid'))]
+  if (colors.length > 1) warn({ severity: 'dropped', property: 'border-color', value: colors.join(' '), message: `Sides use different border colors; used ${colors[0]} on every side.`, suggestion: 'Use one border color, or draw the odd side as a 1px rect inside a free-layout frame.' })
+  if (styles.length > 1) warn({ severity: 'dropped', property: 'border-style', value: styles.join(' '), message: `Sides use different border styles; used ${styles[0]} on every side.`, suggestion: 'Use one border style for all sides.' })
+  frame.stroke = compact({ top: edges.top.width, right: edges.right.width, bottom: edges.bottom.width, left: edges.left.width })
+  frame.border = colors[0] ?? sideKeys.map(side => edges[side].color).find(Boolean) ?? frame.border
+  if (styles[0] === 'dashed') frame.borderStyle = 'dashed'
+  const corner = (v: string) => {
     if (v === '50%') return Math.min(frame.w / 2, frame.h / 2, 2000)
     const n = pixels(v, 0, 16000)
     if (n !== undefined) return Math.min(n, 2000)
-  }) ?? 0
+  }
+  const [tl = 0, tr = tl, br = tl, bl = tr] = read('border-radius', v => values(v, 4, corner)) ?? []
+  const radius = { tl, tr, br, bl }
+  for (const [i, key] of cornerKeys.entries()) {
+    radius[key] = read(`border-${['top-left', 'top-right', 'bottom-right', 'bottom-left'][i]}-radius`, corner) ?? radius[key]
+  }
+  frame.radius = compact(radius)
   read('box-sizing', v => v === 'border-box' ? v : undefined)
   read('overflow', v => v === 'hidden' ? v : undefined)
   read('margin', v => pixels(v) === 0 ? 0 : undefined)
@@ -507,7 +568,7 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
 function runnable(element: Element): boolean {
   if (!inline.has(element.tagName)) return false
   const { frame, flex, display } = styles(element, undefined, false, () => {})
-  const plain = !!frame.transparent && !frame.radius && !frame.stroke && !frame.padX && !frame.padY && !frame.shadow &&
+  const plain = !!frame.transparent && ![frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0)) && !frame.shadow &&
     frame.opacity === 1 && !frame.hidden && frame.width === 'fit' && frame.height === 'fit' && !flex && display !== 'block' && display !== 'inline-block'
   return plain && content(element.childNodes).every(child => typeof child === 'string' || runnable(child))
 }
@@ -646,7 +707,7 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       const rich = children.length > 1 && children.every(child => typeof child === 'string' || runnable(child))
       const context = styles(item, parent, inlineRow && !rich, warn)
       const { frame, image, name, flex } = context
-      const boxed = !frame.transparent || frame.radius || frame.stroke || frame.padX || frame.padY
+      const boxed = !frame.transparent || [frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0))
       const [first] = children
       let layer: Layer
       if (tag === 'hr') {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { fontInfo, fontStack } from './fonts'
-import { withAlpha, type Frame, type Layer } from './model'
+import { withAlpha, type Corners, type Frame, type Layer, type Sides } from './model'
 import { look, replace, runsOf, setRuns, type Run, type RunStyle, type Text } from './rich-text'
 import { getRange, paintRuns, readRuns, setRange } from './text-editor'
 import { markRange, textShortcut } from './text-shortcuts'
@@ -9,6 +9,8 @@ import cover from './cover.svg?raw'
 const artwork = `data:image/svg+xml,${encodeURIComponent(cover)}`
 
 const px = (value: number | undefined) => value === undefined ? undefined : `${value}px`
+const edges = (value: number | Sides) => typeof value === 'number' ? `${value}px` : `${value.top}px ${value.right}px ${value.bottom}px ${value.left}px`
+const rounding = (value: number | Corners) => typeof value === 'number' ? value : `${value.tl}px ${value.tr}px ${value.br}px ${value.bl}px`
 
 function decoration(layer: Text, line: Text['decoration']): CSSProperties {
   return {
@@ -53,14 +55,15 @@ function style(layer: Layer, parent: Frame | undefined, root: boolean): CSSPrope
     maxWidth: flexParent && layer.width === 'fit' ? '100%' : undefined,
   }
   const surface: CSSProperties = {
-    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: layer.radius, overflow: 'hidden',
+    ...base, backgroundColor: layer.transparent || layer.gradient ? 'transparent' : layer.fill, borderRadius: rounding(layer.radius), overflow: 'hidden',
     backgroundImage: layer.gradient ? `linear-gradient(${layer.gradient.angle}deg, ${layer.gradient.from}, ${layer.gradient.to})` : undefined,
-    border: `${layer.stroke}px solid ${layer.border}`,
+    ...typeof layer.stroke === 'number' ? { border: `${layer.stroke}px ${layer.borderStyle ?? 'solid'} ${layer.border}` }
+      : { borderWidth: edges(layer.stroke), borderStyle: layer.borderStyle ?? 'solid', borderColor: layer.border },
   }
   if (layer.kind === 'rect' || layer.layout === 'free') return surface
   return {
     ...surface, display: 'flex', flexDirection: layer.layout, gap: layer.gap,
-    alignItems: layer.align, justifyContent: layer.justify, padding: `${layer.padY}px ${layer.padX}px`,
+    alignItems: layer.align, justifyContent: layer.justify, padding: edges(layer.padding),
   }
 }
 

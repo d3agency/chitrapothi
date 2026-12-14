@@ -10,7 +10,7 @@ import { createApp } from '../server/app'
 import { importHtml } from '../server/html'
 import { assetIds, exampleDocument } from '../src/examples'
 import { fontFamilies } from '../src/fonts'
-import { newFrame, newText } from '../src/model'
+import { formatVersion, newFrame, newText } from '../src/model'
 
 const test = base.extend<{ studio: Page }>({
   studio: async ({ page }, use) => {
@@ -400,7 +400,7 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
     const url = request.url()
     if (!url.startsWith(origin + '/') && !/^(data|blob):/.test(url)) remote.push(url)
   })
-  const sheet = { ...newFrame('Type sheet'), layout: 'column' as const, w: 640, h: 640, padX: 24, padY: 24, gap: 8 }
+  const sheet = { ...newFrame('Type sheet'), layout: 'column' as const, w: 640, h: 640, padding: 24, gap: 8 }
   sheet.children = fontFamilies.map(font => ({ ...newText(`${font} quick brown fox 0123`, 26), name: font, font }))
   const id = await page.evaluate(async document => {
     const response = await fetch('/api/files', {
@@ -408,7 +408,7 @@ test('every bundled font renders offline on canvas, in PNG and in the ZIP', asyn
       body: JSON.stringify({ name: 'Type sheet', document }),
     })
     return (await response.json()).id
-  }, { version: 1, layers: [sheet] })
+  }, { version: formatVersion, layers: [sheet] })
   await page.goto(`${origin}/#file/${id}`)
   const frame = page.locator('.plane > div')
   await expect(frame).toBeVisible()
@@ -796,6 +796,91 @@ test('alpha fills, gradient stops and text colors preview on canvas and match in
   await offline.close()
 })
 
+test('per-side padding, per-corner radius and per-side borders edit linked or split, and match in the ZIP and PNG', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const plane = page.locator('.plane')
+  const content = plane.locator(':scope > div > div')
+  const plan = plane.getByText('Studio Pro', { exact: true }).locator('..')
+  const button = plane.getByText('Start free trial', { exact: true }).locator('..')
+  const tree = page.locator('.tree')
+
+  await tree.getByText('Content', { exact: true }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Pad X', exact: true })).toHaveValue('32')
+  const paddingSplit = page.getByRole('button', { name: 'Padding per side', exact: true })
+  await paddingSplit.click()
+  await expect(paddingSplit).toHaveAttribute('aria-pressed', 'true')
+  await setNumber(page, 'Pad top', 8)
+  await setNumber(page, 'Pad left', 48)
+  await expect(content).toHaveCSS('padding', '8px 32px 32px 48px')
+  await paddingSplit.click()
+  await expect(content).toHaveCSS('padding', '8px 48px')
+  await expect(page.getByRole('spinbutton', { name: 'Pad X', exact: true })).toHaveValue('48')
+  await page.keyboard.press('Meta+z')
+  await expect(content).toHaveCSS('padding', '8px 32px 32px 48px')
+  await expect(page.getByRole('spinbutton', { name: 'Pad bottom', exact: true })).toHaveValue('32')
+
+  await tree.getByText('Primary button', { exact: true }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Pad Y', exact: true })).toHaveValue('12')
+  await page.getByRole('button', { name: 'Radius per corner', exact: true }).click()
+  await setNumber(page, 'Radius top left', 0)
+  await setNumber(page, 'Radius bottom right', 24)
+  await expect(button).toHaveCSS('border-top-left-radius', '0px')
+  await expect(button).toHaveCSS('border-top-right-radius', '12px')
+  await expect(button).toHaveCSS('border-bottom-right-radius', '24px')
+
+  await tree.getByText('Plan', { exact: true }).click()
+  await page.getByRole('button', { name: 'Stroke per side', exact: true }).click()
+  await setNumber(page, 'Stroke bottom', 2)
+  await page.getByLabel('Border style', { exact: true }).selectOption('dashed')
+  await expect(plan).toHaveCSS('border-bottom-width', '2px')
+  await expect(plan).toHaveCSS('border-top-width', '0px')
+  await expect(plan).toHaveCSS('border-bottom-style', 'dashed')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  const card = await rect(plane.locator(':scope > div'))
+  const targets = (root: Page | Locator) => [root.getByText('Studio Pro', { exact: true }), root.getByText('$24', { exact: true }), root.getByText('Start free trial', { exact: true })]
+  const local = async (items: Locator[], origin: { x: number; y: number }) => Promise.all(items.map(async item => {
+    const box = await rect(item)
+    return { x: Math.round(box.x - origin.x), y: Math.round(box.y - origin.y), w: Math.round(box.width), h: Math.round(box.height) }
+  }))
+  const onCanvas = await local([...targets(plane), plan, button], card)
+  await tree.getByText('Pricing card').click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Pricing card', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'PNG 1×' ? 'card.png' : 'card.zip')
+    await (await download).saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  const offPlan = offline.getByText('Studio Pro', { exact: true }).locator('..')
+  const offButton = offline.getByText('Start free trial', { exact: true }).locator('..')
+  await expect(offPlan).toHaveCSS('border-bottom-style', 'dashed')
+  await expect(offButton).toHaveCSS('border-bottom-right-radius', '24px')
+  expect(await local([...targets(offline), offPlan, offButton], await rect(exported))).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, shot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect([png!.info.width, png!.info.height]).toEqual([shot!.info.width, shot!.info.height])
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - shot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('the weight range and presets follow the font, and a font switch clamps in one undo step', async ({ studio: page }) => {
   await open(page, true)
   const price = page.locator('.plane').getByText('$24')
@@ -1008,7 +1093,7 @@ test('dragging an auto layout child follows the pointer and can leave its frame'
 
 test('rich text runs wrap identically on canvas, in the offline ZIP and in the PNG', async ({ studio: page }, info) => {
   const origin = new URL(page.url()).origin
-  const sheet = { ...newFrame('Rich text'), layout: 'column' as const, w: 360, h: 320, padX: 24, padY: 24, gap: 16 }
+  const sheet = { ...newFrame('Rich text'), layout: 'column' as const, w: 360, h: 320, padding: 24, gap: 16 }
   const { layers, warnings } = importHtml('<p style="width:300px">By continuing you agree to our <u>Terms of Service</u> and <a href="https://example.com/privacy" style="color:#1f4fd1">Privacy Policy</a>, which explain how we use data.</p>' +
     '<p style="width:300px;font-size:18px">Set in <span style="font-family:Lora;font-style:italic">Lora italic</span> with <strong>bold</strong>, <s>struck</s> and <code>mono code</code> runs that wrap.</p>')
   expect(warnings).toEqual([])
@@ -1019,7 +1104,7 @@ test('rich text runs wrap identically on canvas, in the offline ZIP and in the P
       body: JSON.stringify({ name: 'Rich text', document }),
     })
     return (await response.json()).id
-  }, { version: 2, layers: [sheet] })
+  }, { version: formatVersion, layers: [sheet] })
   await page.goto(`${origin}/#file/${id}`)
   const frame = page.locator('.plane > div')
   await expect(frame).toBeVisible()

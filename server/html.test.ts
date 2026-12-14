@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { maxDepth, parseDesign } from '../src/model.ts'
+import { formatVersion, maxDepth, parseDesign, type Layer } from '../src/model.ts'
 import { importHtml } from './html.ts'
 
 function editable(html: string) {
   const { layers, warnings } = importHtml(html)
   assert.deepEqual(warnings, [])
-  assert.deepEqual(parseDesign({ version: 1, layers }).layers, layers)
+  assert.deepEqual(parseDesign({ version: formatVersion, layers }).layers, layers)
   return layers
 }
 
@@ -24,7 +24,7 @@ test('a card imports as named, editable auto layout with styled children', () =>
     </section>`)
   assert(card?.kind === 'frame')
   assert.partialDeepStrictEqual(card, {
-    name: 'Plan', layout: 'column', w: 360, width: 'fixed', height: 'fit', gap: 12, padX: 24, padY: 20,
+    name: 'Plan', layout: 'column', w: 360, width: 'fixed', height: 'fit', gap: 12, padding: { top: 20, right: 24, bottom: 20, left: 24 },
     fill: '#ffffff', stroke: 1, border: '#aabbcc', radius: 16,
   })
   assert.equal(card.children.length, 3)
@@ -43,7 +43,7 @@ test('a card imports as named, editable auto layout with styled children', () =>
   assert.partialDeepStrictEqual(row.children[0], { kind: 'text', text: 'Pro', weight: 600, width: 'fill' })
   const button = row.children[1]
   assert(button?.kind === 'frame')
-  assert.partialDeepStrictEqual(button, { fill: '#123456', padX: 12, padY: 8, align: 'center' })
+  assert.partialDeepStrictEqual(button, { fill: '#123456', padding: { top: 8, right: 12, bottom: 8, left: 12 }, align: 'center' })
   assert.partialDeepStrictEqual(button.children[0], { kind: 'text', text: 'Buy', color: '#ffffff' })
 })
 
@@ -96,6 +96,75 @@ test('fully transparent backgrounds skip the fill, and malformed alpha colors wa
   assert(warnings.every(w => w.suggestion.includes('rgba()')))
 })
 
+test('padding imports one to four values, logical pairs and per-side longhands', () => {
+  const frames = editable(`
+    <div layer-name="One" style="display:flex;padding:12px"><span>A</span></div>
+    <div layer-name="Two" style="display:flex;padding:8px 16px"><span>A</span></div>
+    <div layer-name="Three" style="display:flex;padding:4px 8px 12px"><span>A</span></div>
+    <div layer-name="Four" style="display:flex;padding:4px 8px 12px 16px"><span>A</span></div>
+    <div layer-name="Logical" style="display:flex;padding-block:2px 6px;padding-inline:10px"><span>A</span></div>
+    <div layer-name="Longhand" style="display:flex;padding:8px;padding-top:0;padding-left:24px"><span>A</span></div>`)
+  assert.deepEqual(frames.map(layer => layer.kind === 'frame' && [layer.name, layer.padding]), [
+    ['One', 12],
+    ['Two', { top: 8, right: 16, bottom: 8, left: 16 }],
+    ['Three', { top: 4, right: 8, bottom: 12, left: 8 }],
+    ['Four', { top: 4, right: 8, bottom: 12, left: 16 }],
+    ['Logical', { top: 2, right: 10, bottom: 6, left: 10 }],
+    ['Longhand', { top: 0, right: 8, bottom: 8, left: 24 }],
+  ])
+})
+
+test('borders import per side from shorthands, side shorthands and longhands, with one color and style', () => {
+  const frames = editable(`
+    <div layer-name="Divider" style="display:flex;border-bottom:1px solid #e3e6ec"><span>A</span></div>
+    <div layer-name="Card" style="display:flex;border:1px solid rgba(0,0,0,.1);border-top:none"><span>A</span></div>
+    <div layer-name="Widths" style="display:flex;border-style:dashed;border-color:#ccc;border-width:1px 2px 3px 4px"><span>A</span></div>
+    <div layer-name="Longhand" style="display:flex;border:2px solid #333;border-left-width:6px;border-right-style:none"><span>A</span></div>
+    <div layer-name="Tab" style="display:flex;border-top:thick dashed #2f5bea"><span>A</span></div>
+    <div layer-name="Plain" style="display:flex;border:1px solid;color:#123456"><span>A</span></div>
+    <div layer-name="None" style="display:flex;border:none"><span>A</span></div>`)
+  const pick = (layer: Layer | undefined) => layer?.kind === 'frame' && { name: layer.name, stroke: layer.stroke, border: layer.border, borderStyle: layer.borderStyle }
+  assert.deepEqual(frames.map(pick), [
+    { name: 'Divider', stroke: { top: 0, right: 0, bottom: 1, left: 0 }, border: '#e3e6ec', borderStyle: undefined },
+    { name: 'Card', stroke: { top: 0, right: 1, bottom: 1, left: 1 }, border: '#0000001a', borderStyle: undefined },
+    { name: 'Widths', stroke: { top: 1, right: 2, bottom: 3, left: 4 }, border: '#cccccc', borderStyle: 'dashed' },
+    { name: 'Longhand', stroke: { top: 2, right: 0, bottom: 2, left: 6 }, border: '#333333', borderStyle: undefined },
+    { name: 'Tab', stroke: { top: 5, right: 0, bottom: 0, left: 0 }, border: '#2f5bea', borderStyle: 'dashed' },
+    { name: 'Plain', stroke: 1, border: '#123456', borderStyle: undefined },
+    { name: 'None', stroke: 0, border: '#c9cad3', borderStyle: undefined },
+  ])
+})
+
+test('sides with different border colors or styles keep one with a warning, and dotted borders warn', () => {
+  const { layers, warnings } = importHtml(`<div layer-name="Mixed" style="display:flex;border-top:1px solid #ff0000;border-bottom:2px dashed #0000ff"><span>A</span></div>
+    <div layer-name="Dotted" style="display:flex;border:1px dotted #000"><span>A</span></div>`)
+  assert.partialDeepStrictEqual(layers[0], { stroke: { top: 1, right: 0, bottom: 2, left: 0 }, border: '#ff0000' })
+  assert.partialDeepStrictEqual(layers[1], { stroke: 0 })
+  assert.deepEqual(warnings.map(w => [w.property, w.value]), [
+    ['border-color', '#ff0000 #0000ff'], ['border-style', 'solid dashed'], ['border', '1px dotted #000'],
+  ])
+  assert.match(warnings[2]?.suggestion ?? '', /solid\|dashed/)
+})
+
+test('border-radius imports one to four values, 50% and per-corner longhands', () => {
+  const frames = editable(`
+    <div layer-name="One" style="display:flex;border-radius:8px"><span>A</span></div>
+    <div layer-name="Two" style="display:flex;border-radius:8px 0"><span>A</span></div>
+    <div layer-name="Three" style="display:flex;border-radius:12px 4px 0"><span>A</span></div>
+    <div layer-name="Four" style="display:flex;border-radius:1px 2px 3px 4px"><span>A</span></div>
+    <div layer-name="Tab" style="display:flex;border-top-left-radius:8px;border-top-right-radius:8px"><span>A</span></div>
+    <div layer-name="Pill" style="display:flex;width:80px;height:32px;border-radius:50% 50% 0 0"><span>A</span></div>`)
+  assert.deepEqual(frames.map(layer => layer.kind === 'frame' && [layer.name, layer.radius]), [
+    ['One', 8],
+    ['Two', { tl: 8, tr: 0, br: 8, bl: 0 }],
+    ['Three', { tl: 12, tr: 4, br: 0, bl: 4 }],
+    ['Four', { tl: 1, tr: 2, br: 3, bl: 4 }],
+    ['Tab', { tl: 8, tr: 8, br: 0, bl: 0 }],
+    ['Pill', { tl: 16, tr: 16, br: 0, bl: 0 }],
+  ])
+  assert.equal(importHtml('<div style="border-radius:8px / 4px">A</div>').warnings[0]?.property, 'border-radius')
+})
+
 test('inline text runs retain spacing, inheritance, and literal markup', () => {
   const [line, rule, text] = editable('<p style="font-size:18px">Hello <strong>world</strong>!</p><hr>&lt;script&gt;')
   assert(line?.kind === 'text')
@@ -114,7 +183,7 @@ test('unsupported markup and style values are reported and cannot leak into laye
   for (const key of ['style', 'custom-element', 'class', 'position', 'color', 'font-size']) {
     assert(warnings.some(({ attribute, property, message }) => [attribute, property, message].join(' ').includes(key)), key)
   }
-  assert.deepEqual(parseDesign({ version: 1, layers }).layers, layers)
+  assert.deepEqual(parseDesign({ version: formatVersion, layers }).layers, layers)
 })
 
 test('active content and untrusted resources are rejected', () => {
@@ -228,7 +297,7 @@ test('line clamps and one-line ellipsis import as maxLines on that element only'
 
 test('every warning names its element, what was dropped or ignored, a suggestion and the layer it landed on', () => {
   const { layers, warnings } = importHtml(`
-    <section layer-name="Pricing" class="card" data-x="1" style="display:flex;flex-direction:column;max-width:600px;cursor:pointer;padding:1px 2px 3px">
+    <section layer-name="Pricing" class="card" data-x="1" style="display:flex;flex-direction:column;max-width:600px;cursor:pointer;padding:1px 2px 3px 4px 5px">
       <div style="margin:8px;font-family:Georgia">A</div>
       <div><em style="font-family:Manrope">B</em></div>
       <svg></svg>
@@ -244,7 +313,7 @@ test('every warning names its element, what was dropped or ignored, a suggestion
   assert.deepEqual(warnings.map(pick), [
     { severity: 'dropped', element: root, attribute: 'class', layerId: card.id },
     { severity: 'ignored', element: root, attribute: 'data-x', layerId: card.id },
-    { severity: 'dropped', element: root, property: 'padding', value: '1px 2px 3px', layerId: card.id },
+    { severity: 'dropped', element: root, property: 'padding', value: '1px 2px 3px 4px 5px', layerId: card.id },
     { severity: 'dropped', element: root, property: 'max-width', value: '600px', layerId: card.id },
     { severity: 'ignored', element: root, property: 'cursor', value: 'pointer', layerId: card.id },
     { severity: 'dropped', element: `${root} > div:nth-of-type(1)`, property: 'font-family', value: 'georgia', layerId: first.id },

@@ -38,7 +38,7 @@ test('compact layers use editor defaults, typed styles and fresh IDs throughout'
   assert.deepEqual(box.shadow, shadow)
   assert.deepEqual(box.gradient, gradient)
   assert.equal(photo.asset, 'sunset')
-  const document = parseDesign({ version: 1, layers: [...layers, ...buildLayers(input)] })
+  const document = parseDesign({ version: formatVersion, layers: [...layers, ...buildLayers(input)] })
   assert.equal(indexDesign(document).size, 8)
 })
 
@@ -222,7 +222,7 @@ test('decoration fields build, update and clear with null', () => {
   assert(cleared?.kind === 'text')
   assert.equal(cleared.decoration, 'underline line-through')
   for (const key of Object.keys(props)) assert.equal(key in cleared && cleared[key as keyof typeof cleared] !== undefined, false, key)
-  assert.deepEqual(parseDesign(JSON.parse(JSON.stringify({ version: 1, layers: [cleared] }))).layers[0], JSON.parse(JSON.stringify(cleared)))
+  assert.deepEqual(parseDesign(JSON.parse(JSON.stringify({ version: formatVersion, layers: [cleared] }))).layers[0], JSON.parse(JSON.stringify(cleared)))
   for (const props of [{ decorationStyle: 'groovy' }, { decorationThickness: 0 }, { underlineOffset: 500 }, { decoration: 'overline' }]) {
     assert.throws(() => edit(document, [{ op: 'update', id: layer.id, props }]))
   }

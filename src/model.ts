@@ -12,6 +12,13 @@ const sizing = z.enum(['fixed', 'fit', 'fill'])
 export const decorationLines = ['none', 'underline', 'line-through', 'underline line-through'] as const
 export const decorationStyles = ['solid', 'dotted', 'dashed', 'wavy', 'double'] as const
 export const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize'] as const
+export const borderStyles = ['solid', 'dashed'] as const
+export const sideKeys = ['top', 'right', 'bottom', 'left'] as const
+export const cornerKeys = ['tl', 'tr', 'br', 'bl'] as const
+const sides = z.object({ top: spacing, right: spacing, bottom: spacing, left: spacing })
+const corners = z.object({ tl: spacing, tr: spacing, br: spacing, bl: spacing })
+export type Sides = z.infer<typeof sides>
+export type Corners = z.infer<typeof corners>
 const box = z.object({
   id: z.uuid(), name: z.string().min(1).max(150), hidden: z.boolean(), locked: z.boolean(),
   x: number, y: number, w: size, h: size, width: sizing, height: sizing,
@@ -19,13 +26,14 @@ const box = z.object({
   shadow: z.object({ x: number, y: number, blur: spacing, spread: number, color, opacity: z.number().min(0).max(1) }).optional(),
 })
 const surface = box.extend({
-  fill: color, border: color, stroke: spacing, radius: spacing,
+  fill: color, border: color, stroke: z.union([spacing, sides]), radius: z.union([spacing, corners]),
+  borderStyle: z.enum(borderStyles).optional(),
   transparent: z.boolean().optional(),
   gradient: z.object({ angle: number, from: color, to: color }).optional(),
 })
 const frame = surface.extend({
   kind: z.literal('frame'), layout: z.enum(['free', 'row', 'column']),
-  align: z.enum(['start', 'center', 'end']), gap: spacing, padX: spacing, padY: spacing,
+  align: z.enum(['start', 'center', 'end']), gap: spacing, padding: z.union([spacing, sides]),
   justify: z.enum(['start', 'center', 'end', 'space-between']),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
@@ -53,6 +61,19 @@ const image = box.extend({
 
 export { frame, rect, text, image }
 
+export function sidesOf(value: number | Sides): Sides {
+  return typeof value === 'number' ? { top: value, right: value, bottom: value, left: value } : value
+}
+
+export function cornersOf(value: number | Corners): Corners {
+  return typeof value === 'number' ? { tl: value, tr: value, br: value, bl: value } : value
+}
+
+export function compact<T extends Sides | Corners>(value: T): number | T {
+  const values = Object.values(value)
+  return values.every(v => v === values[0]) ? values[0]! : value
+}
+
 export function colorAlpha(color: string) {
   return color.length === 9 ? parseInt(color.slice(7), 16) / 255 : 1
 }
@@ -64,9 +85,23 @@ export function withAlpha(color: string, alpha: number) {
 export type Frame = z.infer<typeof frame> & { children: Layer[] }
 export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image>
 export type Migration = (design: Record<string, unknown>) => Record<string, unknown>
+type Stored = Record<string, unknown>
+
+function paddingToSides(layer: Stored): Stored {
+  if (layer.kind !== 'frame') return layer
+  const { padX, padY, ...rest } = layer
+  const children = Array.isArray(rest.children) ? rest.children.map(child => paddingToSides(child as Stored)) : rest.children
+  if (typeof padX !== 'number' || typeof padY !== 'number') return { ...rest, children }
+  return { ...rest, padding: padX === padY ? padX : { top: padY, right: padX, bottom: padY, left: padX }, children }
+}
+
 const richText: Migration = design => design
-export const migrations: readonly Migration[] = [richText]
-export const formatVersion = 2
+
+export const migrations: readonly Migration[] = [
+  design => ({ ...design, layers: Array.isArray(design.layers) ? design.layers.map(layer => paddingToSides(layer as Stored)) : design.layers }),
+  richText,
+]
+export const formatVersion = 3
 
 export class NewerFormatError extends Error {
   readonly version: number
@@ -125,7 +160,7 @@ const paint = { fill: '#ffffff', stroke: 0, border: '#c9cad3', radius: 0 }
 
 export function newFrame(name = 'Frame'): Frame {
   return { ...base(name, 420, 540), ...paint, kind: 'frame', layout: 'free',
-    align: 'start', justify: 'start', gap: 12, padX: 0, padY: 0, children: [] }
+    align: 'start', justify: 'start', gap: 12, padding: 0, children: [] }
 }
 
 export function newText(value = 'Text', fontSize = 20, weight = 400, color = '#202025'): Extract<Layer, { kind: 'text' }> {
