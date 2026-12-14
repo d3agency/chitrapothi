@@ -1,6 +1,9 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { findFont, fitWeight, fontInfo, fontLibrary, type FontFamily } from '../src/fonts.ts'
-import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, sideKeys, textTransforms, newFrame, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { iconName } from '../src/icons.ts'
+import { describeCharacters, uncoveredCharacters } from './coverage.ts'
+import { borderStyles, colorAlpha, compact, cornerKeys, decorationStyles, maxDepth, runKeys, sideKeys, textTransforms, newFrame, newIcon, newImage, newRect, newText, type Frame, type Layer } from '../src/model.ts'
+import { setRuns, type Run } from '../src/rich-text.ts'
 
 type Element = DefaultTreeAdapterTypes.Element
 type Node = DefaultTreeAdapterTypes.ChildNode
@@ -21,7 +24,7 @@ type Warn = (note: Note) => void
 type Site = { path: string; parent?: Site; layer?: Layer }
 
 export const containers = new Set('div section article header footer main nav aside figure ul ol li button form'.split(' '))
-export const inline = new Set('span strong b a small label u s del em i'.split(' '))
+export const inline = new Set('span strong b a small label u s del em i code'.split(' '))
 export const paragraphs = new Set('h1 h2 h3 h4 h5 h6 p blockquote figcaption'.split(' '))
 const forbidden = new Set('script iframe object embed link base audio video source'.split(' '))
 const colors = new Map(Object.entries({
@@ -111,12 +114,12 @@ const valueHints: Record<string, string> = {
   'white-space': 'Only nowrap together with text-overflow:ellipsis is supported.',
 }
 const elementHints: [RegExp, string][] = [
-  [/^svg$/, 'Use find_icons and create_icon, then <img src="<hash>">.'],
+  [/^svg$/, 'Inline SVG paths are not imported. Use a Lucide icon from find_icons: <svg data-icon="arrow-right">, or a create_icon layer.'],
   [/^(input|textarea|select|option)$/, 'Draw the field as a div with a border, padding and placeholder text.'],
   [/^(table|thead|tbody|tfoot|tr|td|th|dl|dt|dd)$/, 'Use flex rows and columns of divs.'],
   [/^style$/, 'Stylesheets are not read. Put every style in the element\'s style attribute.'],
   [/^(picture|canvas)$/, 'Use <img src="sunset"> or an uploaded image hash from upload_image.'],
-  [/^(code|pre|kbd|samp)$/, 'Use a <span> or <p> with font-family "JetBrains Mono" or "Geist Mono".'],
+  [/^(pre|kbd|samp)$/, 'Use <code>, or a <span> or <p> with font-family "JetBrains Mono" or "Geist Mono".'],
   [/^(blockquote|q|cite|mark|sup|sub|abbr|time)$/, 'Use <p> or <span> with inline styles.'],
 ]
 
@@ -341,7 +344,7 @@ function declarations(element: Element, warn: Warn) {
   const attrs = new Map(element.attrs.map(({ name, value }) => [name, value]))
   for (const key of attrs.keys()) {
     if (key === 'width' || key === 'height') style.set(key, attrs.get(key) ?? '')
-    else if (!['style', 'id', 'layer-name', 'data-name', 'data-layer-name', 'aria-label', 'alt', 'src', 'hidden'].includes(key)) {
+    else if (!['style', 'id', 'layer-name', 'data-name', 'data-layer-name', 'aria-label', 'alt', 'src', 'hidden'].includes(key) && !(key === 'href' && element.tagName === 'a')) {
       const attribute = key.slice(0, 40)
       warn(key === 'class'
         ? { severity: 'dropped', attribute, message: 'Ignored the class attribute; stylesheets and class names are not read.', suggestion: 'Put every style in the style attribute.' }
@@ -388,6 +391,7 @@ function typography(tag: string, parent: Context | undefined, read: ReadStyle, w
   if (tag === 's' || tag === 'del') font.decoration = addLine(font.decoration, 'line-through')
   delete font.maxLines
   if (tag === 'em' || tag === 'i') font.italic = true
+  if (tag === 'code') font.font = mono
 
   font.fontSize = read('font-size', v => pixels(v, 1, 1000)) ?? font.fontSize
   font.weight = read('font-weight', v => v === 'bold' ? 700 : v === 'normal' ? 400 : numeric(v, 1, 1000)) ?? font.weight
@@ -560,7 +564,28 @@ function styles(element: Element, parent: Context | undefined, inlineRow: boolea
     warn({ severity: quiet ? 'ignored' : 'dropped', property, value: value.slice(0, 80), message: `Ignored CSS property ${property}.`,
       suggestion: quiet ? 'It has no effect on the design. Remove it.' : hint(propertyHints, key, `Remove it. ${cssHelp}`) })
   }
-  return { frame, font, stretch, name, image, flex }
+  return { frame, font, stretch, name, image, flex, display }
+}
+
+function runnable(element: Element): boolean {
+  if (!inline.has(element.tagName)) return false
+  const { frame, flex, display } = styles(element, undefined, false, () => {})
+  const plain = !!frame.transparent && ![frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0)) && !frame.shadow &&
+    frame.opacity === 1 && !frame.hidden && frame.width === 'fit' && frame.height === 'fit' && !flex && display !== 'block' && display !== 'inline-block'
+  return plain && content(element.childNodes).every(child => typeof child === 'string' || runnable(child))
+}
+
+const wholeLayer: [keyof Font, string][] = [
+  ['fontSize', 'font-size'], ['lineHeight', 'line-height'], ['letterSpacing', 'letter-spacing'], ['textTransform', 'text-transform'],
+  ['decorationStyle', 'text-decoration-style'], ['decorationColor', 'text-decoration-color'],
+  ['decorationThickness', 'text-decoration-thickness'], ['underlineOffset', 'text-underline-offset'],
+]
+
+function safeHref(value: string | undefined, warn: Warn) {
+  if (value === undefined) return
+  const href = value.trim()
+  if (href.length <= 2000 && /^(?:https?:\/\/\S+|mailto:\S+)$/i.test(href)) return href
+  warn({ severity: 'dropped', attribute: 'href', value: href.slice(0, 80), message: 'Kept the link text but not its href; only http, https and mailto links are kept.', suggestion: 'Use an absolute https:// or mailto: link.' })
 }
 
 function content(nodes: Node[]) {
@@ -581,7 +606,12 @@ function content(nodes: Node[]) {
   return items
 }
 
+export const missingGlyphs = 'Use an icon (create_icon) or a character the font covers.'
 const weightHint = 'Use a weight inside the family range listed under fonts in get_design_guide.'
+
+function look(font: Font): Omit<Run, 'text' | 'href'> {
+  return { weight: font.weight, italic: !!font.italic, color: font.color, decoration: font.decoration ?? 'none', font: font.font }
+}
 
 function textLayer(value: string, parent: Context | undefined, warn: Warn) {
   if (value.length > 50000) throw new Error('A text layer cannot exceed 50000 characters.')
@@ -589,11 +619,24 @@ function textLayer(value: string, parent: Context | undefined, warn: Warn) {
   const weight = layer.weight
   layer.weight = fitWeight(layer.font, weight, message => warn({ severity: 'ignored', property: 'font-weight', value: String(weight), message, suggestion: weightHint }))
   layer.name = value.trim().slice(0, 60) || 'Text'
+  const missing = uncoveredCharacters(layer.font, value)
+  if (missing.length) warn({ severity: 'dropped', value: missing.join(''), suggestion: missingGlyphs,
+    message: `${layer.font} does not bundle ${describeCharacters(missing)}, so each machine draws them with its own fallback font.` })
   if (parent?.stretch && parent.frame.layout === 'column' && parent.frame.width !== 'fit') layer.width = 'fill'
   return layer
 }
 
 const maxWarnings = 100
+
+const vectorAttributes = new Set(['xmlns', 'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'aria-hidden', 'focusable', 'role', 'class', 'data-icon', 'data-lucide'])
+
+function iconOf(element: Element) {
+  const attrs = new Map(element.attrs.map(({ name, value }) => [name, value.trim()]))
+  const requested = attrs.get('data-icon') ?? attrs.get('data-lucide') ??
+    (element.tagName === 'svg' ? attrs.get('class')?.split(/\s+/).find(name => name.startsWith('lucide-'))?.slice(7) : undefined)
+  return requested === undefined ? undefined : { requested: requested.slice(0, 100), name: iconName(requested), attrs }
+}
 
 function selector(element: Element) {
   const tag = element.tagName.slice(0, 40)
@@ -614,6 +657,40 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
     else omitted++
   }
   const fragmentSite: Site = { path: 'fragment' }
+  function richText(items: (Element | string)[], context: Context, site: Site) {
+    const runs: Run[] = []
+    const base = look(context.font)
+    function walk(nodes: (Element | string)[], parent: Context, parentSite: Site, href?: string) {
+      for (const node of nodes) {
+        if (typeof node === 'string') {
+          const style = look(parent.font)
+          const run: Run = { text: node, ...href && { href } }
+          for (const key of runKeys) if (key !== 'href' && style[key] !== base[key]) Object.assign(run, { [key]: style[key] })
+          if (run.weight !== undefined) run.weight = fitWeight(run.font ?? context.font.font, run.weight)
+          runs.push(run)
+          continue
+        }
+        const childSite: Site = { path: `${parentSite.path} > ${selector(node)}`, parent: parentSite }
+        const warn = warner(childSite)
+        const child = styles(node, parent, false, warn)
+        for (const [key, property] of wholeLayer) {
+          if (child.font[key] !== context.font[key]) warn({ severity: 'dropped', property, message: `${property} applies to the whole text layer; this range uses the paragraph's value.`, suggestion: 'Set it on the paragraph, or put the text in its own <p>.' })
+        }
+        const link = node.tagName === 'a' ? safeHref(node.attrs.find(attr => attr.name === 'href')?.value, warn) : undefined
+        walk(content(node.childNodes), child, childSite, link ?? href)
+      }
+    }
+    walk(items, context, site)
+    for (const [i, run] of runs.entries()) {
+      const before = runs[i - 1]?.text
+      if (i === 0 || before?.endsWith(' ') || before?.endsWith('\n')) run.text = run.text.replace(/^ +/, '')
+    }
+    const last = runs.findLast(run => run.text)
+    if (last) last.text = last.text.replace(/ +$/, '')
+    const text = textLayer(runs.map(run => run.text).join(''), context, warner(site))
+    setRuns(text, runs)
+    return text
+  }
   function convert(items: (Element | string)[], parent?: Context, inlineFlow = false, parentSite?: Site): Layer[] {
 
     const layers: Layer[] = []
@@ -636,14 +713,38 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
       const site: Site = { path: parentSite ? `${parentSite.path} > ${selector(item)}` : selector(item), parent: parentSite }
       const warn = warner(site)
       const textTag = paragraphs.has(tag) || inline.has(tag)
+      const vector = iconOf(item)
+      if (vector) {
+        if (!vector.name) {
+          warn({ severity: 'dropped', value: vector.requested, message: `Skipped unknown icon ${vector.requested}.`, suggestion: 'Use a Lucide name from find_icons, such as arrow-right or ArrowRight.' })
+          continue
+        }
+        const attrs = item.attrs.filter(({ name }) => !vectorAttributes.has(name.toLowerCase()))
+        for (const key of ['width', 'height']) {
+          if (!vector.attrs.has(key) && !/(^|;)\s*(width|height)\s*:/i.test(vector.attrs.get('style') ?? '')) attrs.push({ name: key, value: '24' })
+        }
+        const { frame, font, name } = styles({ ...item, attrs }, parent, false, warn)
+        const stroke = vector.attrs.get('stroke')?.toLowerCase()
+        const layer = newIcon(vector.name, stroke && stroke !== 'currentcolor' ? hexColor(stroke) ?? font.color : font.color)
+        const width = numeric(vector.attrs.get('stroke-width') ?? '2', .25, 6)
+        if (width === undefined) warn({ severity: 'dropped', attribute: 'stroke-width', value: vector.attrs.get('stroke-width'), message: 'Unsupported stroke-width; used 2.', suggestion: 'Use a number from 0.25 to 6, in the 24-unit icon box.' })
+        layer.strokeWidth = width ?? 2
+        layer.name = name || `${vector.name} icon`
+        Object.assign(layer, { width: frame.width, height: frame.height, w: frame.w, h: frame.h, hidden: frame.hidden, opacity: frame.opacity })
+        if (frame.shadow) layer.shadow = frame.shadow
+        site.layer = layer
+        layers.push(layer)
+        continue
+      }
       if (!textTag && !containers.has(tag) && tag !== 'img' && tag !== 'hr') {
         warn({ severity: 'dropped', message: `Skipped unsupported element <${tag.slice(0, 40)}> and its content.`,
           suggestion: hint(elementHints, tag, 'Use div, section, p, span, h1-h6, button, img or hr with inline styles.') })
         continue
       }
       const children = content(item.childNodes)
-      const inlineRow = children.length > 1 && children.every(child => typeof child === 'string' || inline.has(child.tagName))
-      const context = styles(item, parent, inlineRow, warn)
+      const inlineRow = children.length > 1 && children.every(child => typeof child === 'string' || inline.has(child.tagName) || iconOf(child) !== undefined)
+      const rich = children.length > 1 && children.every(child => typeof child === 'string' || runnable(child))
+      const context = styles(item, parent, inlineRow && !rich, warn)
       const { frame, image, name, flex } = context
       const boxed = !frame.transparent || [frame.radius, frame.stroke, frame.padding].some(value => typeof value === 'number' ? value > 0 : Object.values(value).some(n => n > 0))
       const [first] = children
@@ -663,6 +764,15 @@ export function importHtml(html: string): { layers: Layer[], warnings: ImportWar
         layer = image
       } else if (textTag && !boxed && !flex && children.length === 1 && typeof first === 'string') {
         layer = textLayer(first.replace(/^ +| +$/g, ''), context, warn)
+      } else if (rich && !flex && !image) {
+        const text = richText(children, context, site)
+        if (textTag && !boxed) layer = text
+        else {
+          frame.children = [text]
+          site.layer = frame
+          layers.push(frame)
+          continue
+        }
       } else {
         if (image) {
           image.width = image.height = 'fill'

@@ -53,7 +53,7 @@ function classes(roots: HTMLElement[], name: (id: string) => string) {
     for (const element of [root, ...Array.from(root.querySelectorAll<HTMLElement>('[style]'))]) {
       const css = element.getAttribute('style')
       if (!css) continue
-      const base = slug(name(element.getAttribute('data-id') ?? ''))
+      const base = slug(name(element.closest('[data-id]')?.getAttribute('data-id') ?? ''))
       let unique = base
       for (let n = 2; taken.has(unique); n++) unique = `${base}-${n}`
       taken.add(unique)

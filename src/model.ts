@@ -37,9 +37,16 @@ const frame = surface.extend({
   justify: z.enum(['start', 'center', 'end', 'space-between']),
 })
 const rect = surface.extend({ kind: z.literal('rect') })
+const weight = z.number().min(100).max(1000)
+export const runKeys = ['weight', 'italic', 'color', 'decoration', 'font', 'href'] as const
+const run = z.object({
+  text: z.string().min(1).max(50000), weight: weight.optional(), italic: z.boolean().optional(), color: color.optional(),
+  decoration: z.enum(decorationLines).optional(), font: z.enum(fontFamilies).optional(),
+  href: z.string().max(2000).regex(/^(?:https?:\/\/[^\s]+|mailto:[^\s]+)$/i).optional(),
+})
 const text = box.extend({
-  kind: z.literal('text'), text: z.string().max(50000),
-  font: z.enum(fontFamilies), weight: z.number().min(100).max(1000),
+  kind: z.literal('text'), text: z.string().max(50000), runs: z.array(run).min(1).max(5000).optional(),
+  font: z.enum(fontFamilies), weight,
   fontSize: z.number().min(1).max(1000), lineHeight: z.number().min(.5).max(5),
   color, align: z.enum(['left', 'center', 'right']),
   letterSpacing: number.optional(), decoration: z.enum(decorationLines).optional(),
@@ -52,7 +59,11 @@ const image = box.extend({
   fit: z.enum(['cover', 'contain']),
 })
 
-export { frame, rect, text, image }
+const icon = box.extend({
+  kind: z.literal('icon'), icon: z.string().regex(/^[A-Z][A-Za-z0-9]{0,99}$/), color, strokeWidth: z.number().min(.25).max(6),
+})
+
+export { frame, rect, text, image, icon }
 
 export function sidesOf(value: number | Sides): Sides {
   return typeof value === 'number' ? { top: value, right: value, bottom: value, left: value } : value
@@ -76,7 +87,7 @@ export function withAlpha(color: string, alpha: number) {
 }
 
 export type Frame = z.infer<typeof frame> & { children: Layer[] }
-export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image>
+export type Layer = Frame | z.infer<typeof rect> | z.infer<typeof text> | z.infer<typeof image> | z.infer<typeof icon>
 export type Migration = (design: Record<string, unknown>) => Record<string, unknown>
 type Stored = Record<string, unknown>
 
@@ -88,10 +99,13 @@ function paddingToSides(layer: Stored): Stored {
   return { ...rest, padding: padX === padY ? padX : { top: padY, right: padX, bottom: padY, left: padX }, children }
 }
 
+const richText: Migration = design => design
+
 export const migrations: readonly Migration[] = [
   design => ({ ...design, layers: Array.isArray(design.layers) ? design.layers.map(layer => paddingToSides(layer as Stored)) : design.layers }),
+  richText,
 ]
-export const formatVersion = 2
+export const formatVersion = 3
 
 export class NewerFormatError extends Error {
   readonly version: number
@@ -119,7 +133,7 @@ export function previewDesign(input: unknown): Design {
 
 export type Design = { version: typeof formatVersion; layers: Layer[] }
 const layerSchema: z.ZodType<Layer> = z.lazy(() => z.discriminatedUnion('kind', [
-  frame.extend({ children: z.array(layerSchema) }), rect, text, image,
+  frame.extend({ children: z.array(layerSchema) }), rect, text, image, icon,
 ]))
 const schema = z.object({ version: z.literal(formatVersion), layers: z.array(layerSchema) })
 export const maxDepth = 32
@@ -132,6 +146,9 @@ export function parseDesign(input: unknown): Design {
     for (const layer of layers) {
       if (ids.has(layer.id)) throw new Error('Duplicate layer')
       ids.add(layer.id)
+      if (layer.kind === 'text' && layer.runs && layer.runs.map(run => run.text).join('') !== layer.text) {
+        throw new Error('Text runs must join to the layer text')
+      }
       if (layer.kind === 'frame') check(layer.children, depth + 1)
     }
   }
@@ -161,6 +178,10 @@ export function newRect(): Layer {
 
 export function newImage(asset: string): Extract<Layer, { kind: 'image' }> {
   return { ...base('Image', 280, 180), kind: 'image', asset, fit: 'cover' }
+}
+
+export function newIcon(name = 'Star', color = '#202025'): Extract<Layer, { kind: 'icon' }> {
+  return { ...base('Icon', 24, 24), kind: 'icon', icon: name, color, strokeWidth: 2 }
 }
 
 export function layerName(layer: Layer) {

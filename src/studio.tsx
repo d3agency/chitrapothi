@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Maximize, Minus, MousePointer2, Play, Plug, Plus, Redo2, Square, Type, Undo2, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Download, Frame, Hand, ImagePlus, Maximize, Minus, MousePointer2, Play, Plug, Plus, Redo2, Shapes, Square, Type, Undo2, X } from 'lucide-react'
 import { Stage, type Tool } from './stage'
 import { Tree, Inspector } from './panels'
 import { LayerView } from './layers'
@@ -19,6 +19,7 @@ const tools: { id: Tool; key: string; name: string; icon: typeof Frame }[] = [
   { id: 'frame', key: 'F', name: 'Frame', icon: Frame },
   { id: 'rect', key: 'R', name: 'Rectangle', icon: Square },
   { id: 'text', key: 'T', name: 'Text', icon: Type },
+  { id: 'icon', key: 'I', name: 'Icon', icon: Shapes },
 ]
 
 function Status({ node }: { node: HTMLElement }) {

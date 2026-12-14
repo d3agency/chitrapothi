@@ -1,5 +1,6 @@
 import { colorAlpha, indexDesign, sidesOf, type Entry, type Frame, type Layer, type Sides } from '../src/model.ts'
 import type { z } from 'zod'
+import { describeCharacters, uncoveredCharacters } from './coverage.ts'
 import type { operationsSchema } from './operations.ts'
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -8,7 +9,7 @@ export type Measured = { bounds: Record<string, Box>; content?: Record<string, C
 type Operation = z.infer<typeof operationsSchema>[number]
 type Props = Extract<Operation, { op: 'update' }>['props']
 export type Rule = 'text-overflow' | 'text-clipped' | 'clipped' | 'fixed-height-overflow' | 'zero-size' | 'hidden'
-  | 'low-contrast' | 'overlap' | 'fractional' | 'default-name'
+  | 'low-contrast' | 'missing-glyphs' | 'overlap' | 'fractional' | 'default-name'
 export type Finding = { rule: Rule; layerId: string; name: string; message: string; fix?: Operation }
 
 const tolerance = .5
@@ -66,7 +67,7 @@ function suggestedName(layer: Layer, parent: Frame | undefined) {
   if (layer.kind === 'text') return layer.text.trim().slice(0, 60) || undefined
   if (layer.kind === 'rect' && (layer.h <= 2 || layer.w <= 2)) return 'Divider'
   const label = layer.kind === 'frame' ? firstText(layer)?.slice(0, 40) : undefined
-  const noun = layer.kind === 'frame' ? 'group' : layer.kind === 'rect' ? 'background' : 'image'
+  const noun = layer.kind === 'frame' ? 'group' : layer.kind === 'rect' ? 'background' : layer.kind
   if (label) return `${label} ${noun}`
   return parent && !isDefaultName(parent.name) ? `${parent.name.slice(0, 100)} ${noun}` : undefined
 }
@@ -100,6 +101,15 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
       }
       continue
     }
+    if (layer.kind === 'text') {
+      const uncovered = (layer.runs ?? [{ text: layer.text }]).map(run => ({ font: run.font ?? layer.font, chars: uncoveredCharacters(run.font ?? layer.font, run.text) }))
+      const missing = [...new Set(uncovered.flatMap(run => run.chars))]
+      const font = uncovered.find(run => run.chars.length)?.font ?? layer.font
+      const kept = layer.text.replace(/[^\n]/gu, char => missing.includes(char) ? '' : char).replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+|[ \t]+$/gm, '')
+      if (missing.length) report(entry, 'missing-glyphs', `${font} does not bundle ${describeCharacters(missing)}, so each machine draws them with its own fallback font and the text changes width. Use an icon (create_icon) or a character the font covers.`,
+        kept.trim() ? update(layer.id, { text: kept }) : undefined)
+    }
+
     const b = box(layer.id)
     if (!b) continue
     const content = measured.content?.[layer.id]
@@ -165,7 +175,7 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
           backgrounds = undefined
           continue
         }
-        if (under.kind === 'text' || under.transparent) continue
+        if (under.kind === 'text' || under.kind === 'icon' || under.transparent) continue
         const colors = under.gradient ? [under.gradient.from, under.gradient.to] : [under.fill]
         if (!backgrounds && colors.some(fill => colorAlpha(fill) * opacity < 1)) continue
         backgrounds = (backgrounds ?? [[255, 255, 255]]).flatMap(color => colors.map(fill => mix(color, rgb(fill), colorAlpha(fill) * opacity))).slice(0, 16)
@@ -174,22 +184,30 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
       if (backgrounds) {
         const opacity = alpha(entry)
         const ratio = (color: Rgb, alpha = opacity) => Math.min(...(backgrounds ?? []).map(bg => contrast(mix(bg, color, alpha), bg)))
-        const large = layer.fontSize >= 24 || (layer.fontSize >= 18.66 && layer.weight >= 700)
-        const needed = large ? 3 : 4.5
-        const translucent = colorAlpha(layer.color) < 1
-        const actual = ratio(rgb(layer.color), opacity * colorAlpha(layer.color))
-        if (actual < needed) {
+        const ranges = (layer.runs ?? [{ text: layer.text }]).filter(run => run.text.trim()).map(run => {
+          const weight = run.weight ?? layer.weight
+          const large = layer.fontSize >= 24 || (layer.fontSize >= 18.66 && weight >= 700)
+          const needed = large ? 3 : 4.5
+          const color = run.color ?? layer.color
+          return { run, color, large, needed, actual: ratio(rgb(color), opacity * colorAlpha(color)) }
+        })
+        const worst = ranges.filter(range => range.actual < range.needed).sort((a, b) => a.actual / a.needed - b.actual / b.needed)[0]
+        if (worst) {
+          const { run, color: current, large, needed, actual } = worst
           const average = luminance(backgrounds.reduce((sum, c) => mix(sum, c, 1 / backgrounds!.length), backgrounds[0] ?? [255, 255, 255]))
           const target: Rgb = average > .179 ? [0, 0, 0] : [255, 255, 255]
           let fix: Operation | undefined
-          for (let step = translucent ? 0 : 1; step <= 20; step++) {
-            const color = mix(rgb(layer.color), target, step / 20)
-            if (ratio(color) >= needed) {
-              fix = update(layer.id, { color: hex(color) })
+          for (let step = colorAlpha(current) < 1 ? 0 : 1; step <= 20; step++) {
+            const color = hex(mix(rgb(current), target, step / 20))
+            if (ratio(rgb(color)) >= needed) {
+              fix = run.color && layer.runs
+                ? update(layer.id, { runs: layer.runs.map(item => item.color === run.color ? { ...item, color } : item) })
+                : update(layer.id, { color })
               break
             }
           }
-          report(entry, 'low-contrast', `Contrast is ${actual.toFixed(2)}:1 on ${backdrop}; ${large ? 'large' : 'body'} text needs ${needed}:1.`, fix)
+          const where = run.color && layer.runs ? `"${run.text.trim().slice(0, 40)}" has contrast` : 'Contrast is'
+          report(entry, 'low-contrast', `${where} ${actual.toFixed(2)}:1 on ${backdrop}; ${large ? 'large' : 'body'} text needs ${needed}:1.`, fix)
         }
       }
     }

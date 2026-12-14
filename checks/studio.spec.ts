@@ -881,6 +881,89 @@ test('per-side padding, per-corner radius and per-side borders edit linked or sp
   await offline.close()
 })
 
+async function fringe(input: string | Buffer) {
+  const { data, info } = await sharp(input).flatten({ background: '#ffffff' }).raw().toBuffer({ resolveWithObject: true })
+  let ink = 0, solid = 0
+  for (let i = 0; i < data.length; i += info.channels) {
+    const cover = (255 - data[i + 1]!) / (255 - 72)
+    if (cover > .05) ink++
+    if (cover > .95) solid++
+  }
+  return { ink, ratio: (ink - solid) / ink }
+}
+
+test('an icon layer recolors and restrokes from the inspector, stays vector at 400% and in 2x PNG, and exports as inline SVG', async ({ studio: page }, info) => {
+  await open(page, true)
+  await page.getByTitle('Actual size', { exact: true }).click()
+  const card = await rect(page.locator('.plane > div'))
+  await page.getByRole('button', { name: 'Icon', exact: true }).click()
+  await page.mouse.click(card.x + card.width + 80, card.y + 40)
+  await page.getByLabel('Search icons', { exact: true }).fill('bell')
+  await page.getByRole('option', { name: 'Bell', exact: true }).click()
+  const icon = page.locator('.plane [data-icon="Bell"]')
+  await expect(icon.locator('svg')).toHaveCount(1)
+  await setNumber(page, 'W', 96)
+  await setNumber(page, 'H', 96)
+  const color = page.locator('label.color', { hasText: 'Color' }).locator('input.hex')
+  await color.fill('#e5484d')
+  await color.press('Enter')
+  await setNumber(page, 'Stroke width', 1.5)
+  await expect(icon.locator('svg')).toHaveAttribute('stroke', '#e5484d')
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '1.5')
+  await page.keyboard.press('Meta+z')
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '2')
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '1.5')
+  await expect(page.getByRole('status')).toHaveText('Saved')
+
+  await page.keyboard.press('Escape')
+  const actual = await fringe(await icon.screenshot())
+  const center = await rect(icon)
+  await page.mouse.move(center.x + center.width / 2, center.y + center.height / 2)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -180 * Math.log(4))
+  await page.keyboard.up('Control')
+  await expect(page.getByTitle('Actual size', { exact: true })).toHaveText('400%')
+  expect((await rect(icon)).width).toBeCloseTo(384, 0)
+  const zoomed = await fringe(await icon.screenshot())
+  expect(zoomed.ink).toBeGreaterThan(actual.ink * 12)
+  expect(zoomed.ratio).toBeLessThan(actual.ratio * .5)
+  await page.getByTitle('Actual size', { exact: true }).click()
+
+  await page.locator('.tree').getByText('Icon', { exact: true }).click()
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'PNG 2×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Icon', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    saved[label] = info.outputPath(label === 'HTML + CSS' ? 'icon.zip' : label === 'PNG 1×' ? 'icon.png' : 'icon@2x.png')
+    await (await download).saveAs(saved[label])
+  }
+  const [one, two] = await Promise.all([saved['PNG 1×']!, saved['PNG 2×']!].map(async path => ({ meta: await sharp(path).metadata(), ...await fringe(path) })))
+  expect([one!.meta.width, two!.meta.width]).toEqual([96, 192])
+  expect(two!.ink).toBeGreaterThan(one!.ink * 3)
+  expect(two!.ratio).toBeLessThan(one!.ratio * .75)
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  const html = new TextDecoder().decode(zip['index.html'])
+  expect(html).toMatch(/<svg[^>]*stroke="#e5484d"[^>]*>/)
+  expect(html).toContain('stroke-width="1.5"')
+  expect(Object.keys(zip)).toContain('images/Lucide-LICENSE.txt')
+  for (const [name, data] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, data)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  const exported = await rect(offline.locator('body > div svg'))
+  expect([Math.round(exported.width), Math.round(exported.height)]).toEqual([96, 96])
+  const shot = await fringe(await offline.locator('body > div').screenshot())
+  expect(Math.abs(shot.ink - one!.ink)).toBeLessThan(one!.ink * .05)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
 test('the weight range and presets follow the font, and a font switch clamps in one undo step', async ({ studio: page }) => {
   await open(page, true)
   const price = page.locator('.plane').getByText('$24')
@@ -1088,6 +1171,126 @@ test('dragging an auto layout child follows the pointer and can leave its frame'
   await page.keyboard.press('Meta+z')
   await expect(page.locator('.plane > [data-id]')).toHaveCount(1)
   expect(await rect(price)).toEqual(start)
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+
+test('rich text runs wrap identically on canvas, in the offline ZIP and in the PNG', async ({ studio: page }, info) => {
+  const origin = new URL(page.url()).origin
+  const sheet = { ...newFrame('Rich text'), layout: 'column' as const, w: 360, h: 320, padding: 24, gap: 16 }
+  const { layers, warnings } = importHtml('<p style="width:300px">By continuing you agree to our <u>Terms of Service</u> and <a href="https://example.com/privacy" style="color:#1f4fd1">Privacy Policy</a>, which explain how we use data.</p>' +
+    '<p style="width:300px;font-size:18px">Set in <span style="font-family:Lora;font-style:italic">Lora italic</span> with <strong>bold</strong>, <s>struck</s> and <code>mono code</code> runs that wrap.</p>')
+  expect(warnings).toEqual([])
+  sheet.children = layers
+  const id = await page.evaluate(async document => {
+    const response = await fetch('/api/files', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Rich text', document }),
+    })
+    return (await response.json()).id
+  }, { version: formatVersion, layers: [sheet] })
+  await page.goto(`${origin}/#file/${id}`)
+  const frame = page.locator('.plane > div')
+  await expect(frame).toBeVisible()
+  await page.getByTitle('Actual size', { exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const lines = (root: Element) => Array.from(root.querySelectorAll('span, a'), span => {
+    const origin = root.getBoundingClientRect()
+    return { text: span.textContent, rects: Array.from(span.getClientRects(), r => [r.x - origin.x, r.y - origin.y, r.width].map(Math.round)) }
+  })
+  const onCanvas = await frame.evaluate(lines)
+  expect(onCanvas.find(run => run.text === 'Terms of Service')?.rects.length).toBeGreaterThan(0)
+  expect(new Set(onCanvas.flatMap(run => run.rects.map(rect => rect[1]))).size).toBeGreaterThan(4)
+  await expect(page.locator('.plane').getByText('Terms of Service')).toHaveCSS('text-decoration-line', 'underline')
+  await expect(page.locator('.plane').getByText('Privacy Policy')).toHaveCSS('color', 'rgb(31, 79, 209)')
+
+  const saved: Record<string, string> = {}
+  for (const label of ['PNG 1×', 'HTML + CSS']) {
+    await page.getByRole('button', { name: 'Export Rich text', exact: true }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: label }).click()
+    const file = await download
+    saved[label] = info.outputPath(file.suggestedFilename())
+    await file.saveAs(saved[label])
+  }
+  const zip = unzipSync(await readFile(saved['HTML + CSS']!))
+  const css = new TextDecoder().decode(zip['fonts/fonts.css'])
+  expect(css).toMatch(/font-family: "Lora"; font-style: italic/)
+  expect(css).toMatch(/font-family: "JetBrains Mono"; font-style: normal/)
+  expect(new TextDecoder().decode(zip['index.html'])).toContain('<a href="https://example.com/privacy"')
+  for (const [name, content] of Object.entries(zip)) {
+    const target = info.outputPath('unpacked', name)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, content)
+  }
+  const offline = await page.context().newPage()
+  await offline.context().setOffline(true)
+  await offline.goto(pathToFileURL(info.outputPath('unpacked', 'index.html')).href)
+  await offline.evaluate(() => document.fonts.ready)
+  const exported = offline.locator('body > div')
+  expect(await exported.evaluate(lines)).toEqual(onCanvas)
+  const reference = await exported.screenshot()
+  const [png, zipShot] = await Promise.all([saved['PNG 1×']!, reference].map(input =>
+    sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  expect(png!.info.width).toBe(zipShot!.info.width)
+  expect(png!.info.height).toBe(zipShot!.info.height)
+  let difference = 0
+  for (let i = 0; i < png!.data.length; i++) difference += Math.abs(png!.data[i]! - zipShot!.data[i]!)
+  expect(difference / png!.data.length).toBeLessThan(1)
+  await offline.context().setOffline(false)
+  await offline.close()
+})
+
+test('select a word on canvas, Cmd+B bolds only that word, and undo reverts it in one step', async ({ studio: page }) => {
+  await open(page, true)
+  const plane = page.locator('.plane')
+  const feature = plane.getByText('Priority support')
+  await feature.dblclick()
+  const editor = plane.locator('[contenteditable]')
+  await expect(editor).toBeFocused()
+  const select = (from: number, to: number) => editor.evaluate((node, [from, to]) => {
+    const text = node.firstChild!
+    const range = document.createRange()
+    range.setStart(text, from!)
+    range.setEnd(text, to!)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+  }, [from, to])
+  await select(0, 8)
+  await page.keyboard.press('Meta+B')
+  await expect(editor).toBeFocused()
+  await expect(editor.locator('span').first()).toHaveText('Priority')
+  await expect(editor.locator('span').first()).toHaveCSS('font-weight', '700')
+  await expect(editor.locator('span').nth(1)).toHaveCSS('font-weight', '400')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.insertText('!')
+  await page.keyboard.press('Meta+z')
+  await expect(editor).toHaveText('Priority support, replies within 4 hours')
+  await page.keyboard.press('Meta+z')
+  await expect(editor.locator('span')).toHaveCount(0)
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(editor.locator('span').first()).toHaveCSS('font-weight', '700')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  const bold = plane.locator('span', { hasText: /^Priority$/ })
+  await expect(bold).toHaveCSS('font-weight', '700')
+  await expect(plane.getByText('Priority support')).toBeVisible()
+  await expect(page.getByLabel('Content', { exact: true })).toHaveValue('Priority support, replies within 4 hours')
+  await page.keyboard.press('Meta+z')
+  await expect(bold).toHaveCount(0)
+  await expect(plane.getByText('Priority support')).toHaveCSS('font-weight', '400')
+  await page.keyboard.press('Meta+Shift+z')
+  await expect(bold).toHaveCSS('font-weight', '700')
+
+  await plane.getByText('Priority support').dblclick()
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('all day')
+  await page.keyboard.press('Meta+Enter')
+  await expect(page.getByLabel('Content', { exact: true })).toHaveValue('Priority support, replies within 4 hours\nall day')
+  await expect(bold).toHaveCSS('font-weight', '700')
+  await page.getByLabel('Content', { exact: true }).fill('Priority help, replies within 4 hours\nall day')
+  await expect(bold).toHaveCSS('font-weight', '700')
   await expect(page.getByRole('status')).toHaveText('Saved')
 })
 

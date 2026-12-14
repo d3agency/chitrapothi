@@ -1,13 +1,15 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Link, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlink, Unlock } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Link, Lock, Shapes, Square, Strikethrough, Trash2, Type, Underline, Unlink, Unlock } from 'lucide-react'
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
+import { findIcons, iconComponent } from './icons'
 import { shortcutHint } from './text-shortcuts'
+import { retext } from './rich-text'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
 import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, textTransforms, sideKeys, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
-const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image }
+const icons = { text: Type, rect: Square, frame: FrameIcon, image: Image, icon: Shapes }
 
 type TreeProps = {
   session: Session
@@ -335,6 +337,25 @@ function Split<K extends string>({ title, noun, keys, labels, names, linked, val
   </div>
 }
 
+function IconPicker({ icon, choose }: { icon: string; choose: (icon: string) => void }) {
+  const [query, setQuery] = useState('')
+  const Current = iconComponent(icon)
+  const results = query.trim() ? findIcons(query.trim(), 48) : []
+  return <div className="icon-picker">
+    <div className="icon-current">{Current && <Current size={18} aria-hidden/>}<span>{icon}</span></div>
+    <input aria-label="Search icons" placeholder="Search icons" value={query} onChange={e => setQuery(e.target.value)}
+      onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); e.currentTarget.blur() } }}/>
+    {query.trim() && <div className="icon-results" role="listbox" aria-label="Icons">
+      {results.map(name => {
+        const Icon = iconComponent(name)
+        return <button key={name} role="option" aria-label={name} title={name} aria-selected={name === icon}
+          onClick={() => { choose(name); setQuery('') }}>{Icon && <Icon size={18} aria-hidden/>}</button>
+      })}
+      {!results.length && <span className="icon-empty">No icons match.</span>}
+    </div>}
+  </div>
+}
+
 type TextLayer = Extract<Layer, { kind: 'text' }>
 const categories = [['sans', 'Sans serif'], ['serif', 'Serif'], ['display', 'Display'], ['mono', 'Monospace']] as const
 
@@ -584,7 +605,11 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
           {layer.kind === 'text' && <section>
             <h3>Typography</h3>
             <textarea aria-label="Content" rows={3} maxLength={50000} value={layer.text}
-              onChange={e => { live.begin(); patch({ text: e.target.value }) }}
+              onChange={e => {
+                live.begin()
+                const text = e.target.value
+                session.modify(item => { if (item.kind === 'text') retext(item, text) }, pending.current)
+              }}
               onBlur={() => live.end()}
               onKeyDown={e => {
                 if (e.key === 'Escape') { live.cancel(); e.currentTarget.blur() }
@@ -611,6 +636,12 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
               title={shortcutHint('Align left', 'Align center', 'Align right')}/>
             <Color label="Color" color={layer.color} change={color => patch({ color })}/>
             <TextStyle layer={layer} patch={patch}/>
+          </section>}
+          {layer.kind === 'icon' && <section>
+            <h3>Icon</h3>
+            <IconPicker icon={layer.icon} choose={icon => { live.begin(); patch({ icon }); live.end() }}/>
+            <Color label="Color" color={layer.color} change={color => patch({ color })}/>
+            <Value label="Stroke width" value={layer.strokeWidth} min={.25} max={6} step={.25} onChange={strokeWidth => patch({ strokeWidth })}/>
           </section>}
           {layer.kind === 'image' && <section>
             <h3>Image</h3>
