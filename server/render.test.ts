@@ -8,21 +8,13 @@ import { closeRenderer, renderFrame } from './render.ts'
 after(closeRenderer)
 
 const [layer] = buildLayers([{
-  kind: 'frame', name: 'Note', w: 480, h: 120, fill: '#ffffff', layout: 'column', padX: 16, padY: 16,
+  kind: 'frame', name: 'Note', w: 480, h: 120, fill: '#ffffff', layout: 'column', padding: 16,
   children: [{ kind: 'text', name: 'Body', text: 'Grey body text at 15 px shows colour fringes if subpixel antialiasing is on.', fontSize: 15, color: '#202025', width: 'fill' }],
 }])
 assert(layer)
 const render = (format: 'png' | 'png2x' | 'html') => renderFrame({ targets: [{ layer }], format, distDir: resolve('dist'), asset: () => undefined })
 
 test('PNG renders antialias text in grayscale, without LCD colour fringes', async () => {
-<<<<<<< HEAD
-=======
-  const [layer] = buildLayers([{
-    kind: 'frame', name: 'Note', w: 480, h: 120, fill: '#ffffff', layout: 'column', padding: 16,
-    children: [{ kind: 'text', name: 'Body', text: 'Grey body text at 15 px shows colour fringes if subpixel antialiasing is on.', fontSize: 15, color: '#202025', width: 'fill' }],
-  }])
-  assert(layer)
->>>>>>> origin/main
   for (const format of ['png', 'png2x'] as const) {
     const [png] = await render(format)
     assert(png)
