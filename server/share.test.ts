@@ -10,7 +10,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { newFrame, newImage, newText, type Design } from '../src/model.ts'
+import { formatVersion, newFrame, newImage, newText, type Design } from '../src/model.ts'
 import { createApp } from './app.ts'
 
 const password = randomUUID()
@@ -111,7 +111,7 @@ function design(images: { visible?: string; hidden?: string } = {}) {
     picture.hidden = true
     board.children.push(picture)
   }
-  const document: Design = { version: 1, layers: [board, hiddenBoard] }
+  const document: Design = { version: formatVersion, layers: [board, hiddenBoard] }
   return { document, board, title, secret, hiddenBoard }
 }
 

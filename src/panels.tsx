@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlock } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Frame as FrameIcon, Image, Italic, Layers, Link, Lock, Square, Strikethrough, Trash2, Type, Underline, Unlink, Unlock } from 'lucide-react'
 import { fitWeight, fontInfo, fontLibrary, fontStack, weightPresets, type FontFamily } from './fonts'
 import { shortcutHint } from './text-shortcuts'
 import { bounds, free, origin, planeBox, type Axis, type Point } from './geometry'
-import { colorAlpha, colorPattern, decorationLines, decorationStyles, layerName, textTransforms, withAlpha, type Layer } from './model'
+import { borderStyles, colorAlpha, colorPattern, cornerKeys, decorationLines, decorationStyles, layerName, textTransforms, sideKeys, withAlpha, type Layer } from './model'
 import type { Session, Snapshot } from './session'
 
 type PanelProps = { session: Session; plane: React.RefObject<HTMLDivElement | null>; zoom: number }
@@ -108,8 +108,8 @@ export function Tree({ session, plane, zoom, menu }: PanelProps & { menu: (id: s
 
 const Live = createContext({ begin() {}, end() {}, cancel() {} })
 
-function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1, auto, title }: {
-  label: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number; title?: string
+function Value({ label, name, value: current, onChange, min = 0, max = 16000, step = 1, auto, title }: {
+  label: string; name?: string; value: number | undefined; onChange: (value: number) => void; min?: number; max?: number; step?: number; title?: string
   auto?: { from: number; clear: () => void; label?: string }
 }) {
   const live = useContext(Live)
@@ -152,7 +152,7 @@ function Value({ label, value: current, onChange, min = 0, max = 16000, step = 1
     if (scrubbed.current) e.preventDefault()
     scrubbed.current = false
   }}><span className="scrub" onPointerDown={scrub}>{label}</span>
-    <input type="number" step={step} min={min} max={max} placeholder={auto && (auto.label ?? 'Auto')}
+    <input type="number" aria-label={name} step={step} min={min} max={max} placeholder={auto && (auto.label ?? 'Auto')}
       value={draft ?? (current === undefined ? '' : String(Number(current.toFixed(2))))}
       onChange={e => {
         setDraft(e.target.value)
@@ -242,6 +242,33 @@ function Color({ label, color, change }: { label: string; color: string; change:
         live.end()
       }} onKeyDown={keys(() => setAlphaDraft(undefined))}/>%
   </label>
+}
+
+function Split<K extends string>({ title, noun, keys, labels, names, linked, value, onChange }: {
+  title: string; noun: string; keys: readonly K[]; labels: readonly string[]; names: readonly string[]
+  linked: { label: string; keys: readonly K[] }[]
+  value: number | Record<K, number>; onChange: (value: number | Record<K, number>) => void
+}) {
+  const all = (typeof value === 'number' ? Object.fromEntries(keys.map(key => [key, value])) : value) as Record<K, number>
+  const fits = linked.every(group => group.keys.every(key => all[key] === all[group.keys[0]!]))
+  const [split, setSplit] = useState(!fits)
+  useEffect(() => { if (!fits) setSplit(true) }, [fits])
+  const set = (next: Record<K, number>) => {
+    const values = keys.map(key => next[key])
+    onChange(values.every(v => v === values[0]) ? values[0]! : next)
+  }
+  const fields = split ? keys.map((key, i) => ({ label: labels[i]!, name: names[i], keys: [key] })) : linked.map(group => ({ ...group, name: undefined }))
+  return <div className="split">
+    <div className={fields.length > 1 ? 'pair' : 'single'}>
+      {fields.map(field => <Value key={field.label} label={field.label} name={field.name} value={all[field.keys[0]!]} max={2000}
+        onChange={n => set({ ...all, ...Object.fromEntries(field.keys.map(key => [key, n])) })}/>)}
+    </div>
+    <button className="link" aria-label={`${title} per ${noun}`} aria-pressed={split}
+      title={split ? `Use one ${title.toLowerCase()} value` : `Set each ${noun}`} onClick={() => {
+        if (split && !fits) set(Object.fromEntries(linked.flatMap(group => group.keys.map(key => [key, all[group.keys[0]!]]))) as Record<K, number>)
+        setSplit(!split)
+      }}>{split ? <Unlink size={14}/> : <Link size={14}/>}</button>
+  </div>
 }
 
 type TextLayer = Extract<Layer, { kind: 'text' }>
@@ -484,10 +511,9 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 <Value label="Gap" value={layer.gap} max={2000} onChange={gap => patch({ gap })}/>
                 <Choice label="Align" value={layer.align} options={['start', 'center', 'end']} onChange={align => patch({ align })}/>
               </div>
-              <div className="pair">
-                <Value label="Pad X" value={layer.padX} max={2000} onChange={padX => patch({ padX })}/>
-                <Value label="Pad Y" value={layer.padY} max={2000} onChange={padY => patch({ padY })}/>
-              </div>
+              <Split key={layer.id} title="Padding" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Pad top', 'Pad right', 'Pad bottom', 'Pad left']}
+                linked={[{ label: 'Pad X', keys: ['left', 'right'] }, { label: 'Pad Y', keys: ['top', 'bottom'] }]}
+                value={layer.padding} onChange={padding => patch({ padding })}/>
               <Choice label="Justify" value={layer.justify} options={['start', 'center', 'end', 'space-between']} onChange={justify => patch({ justify })}/>
             </>}
           </section>}
@@ -541,8 +567,12 @@ export function Inspector({ session, plane, zoom, replaceImage }: PanelProps & {
                 <Color label="To" color={layer.gradient.to} change={to => layer.gradient && patch({ gradient: { ...layer.gradient, to } })}/>
                 <Value label="Angle" min={-360} max={360} value={layer.gradient.angle} onChange={angle => layer.gradient && patch({ gradient: { ...layer.gradient, angle } })}/>
               </> : !layer.transparent && <Color label="Fill" color={layer.fill} change={fill => patch({ fill })}/>}
-              <Value label="Radius" value={layer.radius} max={2000} onChange={radius => patch({ radius })}/>
-              <Value label="Stroke" value={layer.stroke} max={2000} onChange={stroke => patch({ stroke })}/>
+              <Split key={`${layer.id} radius`} title="Radius" noun="corner" keys={cornerKeys} labels={['TL', 'TR', 'BR', 'BL']} names={['Radius top left', 'Radius top right', 'Radius bottom right', 'Radius bottom left']}
+                linked={[{ label: 'Radius', keys: cornerKeys }]} value={layer.radius} onChange={radius => patch({ radius })}/>
+              <Split key={`${layer.id} stroke`} title="Stroke" noun="side" keys={sideKeys} labels={['Top', 'Right', 'Bottom', 'Left']} names={['Stroke top', 'Stroke right', 'Stroke bottom', 'Stroke left']}
+                linked={[{ label: 'Stroke', keys: sideKeys }]} value={layer.stroke} onChange={stroke => patch({ stroke })}/>
+              <Choice label="Border style" value={layer.borderStyle ?? 'solid'} options={[...borderStyles]}
+                onChange={style => patch({ borderStyle: style === 'solid' ? undefined : style })}/>
               <Color label="Border" color={layer.border} change={border => patch({ border })}/>
             </>}
             <button className="replace" onClick={() => patch({ shadow: layer.shadow ? undefined :

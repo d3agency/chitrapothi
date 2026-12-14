@@ -1,4 +1,4 @@
-import { colorAlpha, indexDesign, type Entry, type Frame, type Layer } from '../src/model.ts'
+import { colorAlpha, indexDesign, sidesOf, type Entry, type Frame, type Layer, type Sides } from '../src/model.ts'
 import type { z } from 'zod'
 import type { operationsSchema } from './operations.ts'
 
@@ -27,8 +27,8 @@ const contains = (outer: Box, inner: Box) => inner.x >= outer.x - tolerance && i
 const intersection = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
 
-function inset(box: Box, by: number): Box {
-  return { x: box.x + by, y: box.y + by, w: Math.max(0, box.w - 2 * by), h: Math.max(0, box.h - 2 * by) }
+function inset(box: Box, by: Sides): Box {
+  return { x: box.x + by.left, y: box.y + by.top, w: Math.max(0, box.w - by.left - by.right), h: Math.max(0, box.h - by.top - by.bottom) }
 }
 
 type Rgb = [number, number, number]
@@ -72,10 +72,10 @@ function suggestedName(layer: Layer, parent: Frame | undefined) {
 }
 
 export function checkLayers(root: Layer, scopeId: string, measured: Measured): Finding[] {
-  const index = indexDesign({ version: 1, layers: [root] })
+  const index = indexDesign({ layers: [root] })
   const scope = index.get(scopeId)
   if (!scope) throw new Error('Layer not found. Read get_tree for current IDs.')
-  const inScope = new Set(indexDesign({ version: 1, layers: [scope.layer] }).keys())
+  const inScope = new Set(indexDesign({ layers: [scope.layer] }).keys())
   const order = [...index.values()]
   const findings: Finding[] = []
   const flagged = new Map<string, Set<Rule>>()
@@ -121,7 +121,7 @@ export function checkLayers(root: Layer, scopeId: string, measured: Measured): F
 
     if (parent && !has(parent.id, 'fixed-height-overflow', 'zero-size')) {
       const parentBox = box(parent.id)
-      const clip = parentBox && inset(parentBox, parent.stroke)
+      const clip = parentBox && inset(parentBox, sidesOf(parent.stroke))
       if (clip && !(b.w < tolerance || b.h < tolerance) && !contains(clip, b)) {
         const horizontal = b.x < clip.x - tolerance || b.x + b.w > clip.x + clip.w + tolerance
         const vertical = b.y < clip.y - tolerance || b.y + b.h > clip.y + clip.h + tolerance

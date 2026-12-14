@@ -105,6 +105,10 @@ body { margin: 0; }
 .studio .tools button { padding: 8px; }
 .studio h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
 .studio .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.studio .split { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.studio .split .single { display: grid; }
+.studio .split .link { height: 33px; width: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+.studio .split .link[aria-pressed="true"] { background: var(--soft); color: #22222a; }
 .studio :is(.choice, .value, .color) {
   background: var(--soft);
   border-radius: 7px;
